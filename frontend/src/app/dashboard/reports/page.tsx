@@ -4,6 +4,9 @@ import StatCard from "@/components/dashboard/StatCard";
 import { BoltIcon, BoxIcon, ChartIcon, TruckIcon } from "@/components/dashboard/icons";
 import { getReportSummary } from "@/server/reports";
 
+// Số liệu đọc từ database theo từng lượt xem, không dựng sẵn lúc build (xem `app/dashboard/page.tsx`).
+export const dynamic = "force-dynamic";
+
 function formatVnd(value: number) {
   return `${value.toLocaleString("vi-VN")}₫`;
 }
