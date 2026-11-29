@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { readChatHealth } from "./brainChatHealth.mjs";
 
 /**
  * Khung hỏi đáp với Brain — nút nổi, dùng được ở mọi trang trong dashboard.
@@ -31,10 +32,23 @@ const SUGGESTIONS = [
 
 export default function BrainChat() {
   const [open, setOpen] = useState(false);
+  const [health, setHealth] = useState<"checking" | Awaited<ReturnType<typeof readChatHealth>>>("checking");
+  const chatLocked = health === "checking" || health === "off";
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void readChatHealth().then((state) => {
+      if (current) setHealth(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -42,7 +56,7 @@ export default function BrainChat() {
 
   async function send(text: string) {
     const question = text.trim();
-    if (!question || busy) return;
+    if (!question || busy || chatLocked) return;
 
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
@@ -87,7 +101,10 @@ export default function BrainChat() {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setHealth("checking");
+          setOpen(true);
+        }}
         className="fixed right-6 bottom-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-2xl shadow-lg shadow-violet-900/40 transition-transform hover:-translate-y-0.5"
         title="Hỏi ANSER"
         aria-label="Hỏi ANSER"
@@ -115,7 +132,15 @@ export default function BrainChat() {
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.length === 0 && (
+        {health === "checking" && (
+          <p role="status" className="text-sm text-zinc-400">Đang kiểm tra trạng thái trò chuyện…</p>
+        )}
+        {health === "off" && (
+          <p role="status" className="text-sm text-zinc-300">
+            Trò chuyện cần mô hình ngôn ngữ, hiện đang tắt. Các công cụ kiểm sổ và báo cáo vẫn dùng được.
+          </p>
+        )}
+        {messages.length === 0 && !chatLocked && (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-zinc-500">Thử hỏi:</p>
             {SUGGESTIONS.map((s) => (
@@ -187,6 +212,7 @@ export default function BrainChat() {
       >
         <input
           value={input}
+          disabled={chatLocked}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi về doanh thu, tồn kho, lãi lỗ..."
           maxLength={4000}
@@ -194,7 +220,7 @@ export default function BrainChat() {
         />
         <button
           type="submit"
-          disabled={busy || !input.trim()}
+          disabled={chatLocked || busy || !input.trim()}
           className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black disabled:opacity-40"
         >
           Gửi
