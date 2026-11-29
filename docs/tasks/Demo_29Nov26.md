@@ -12,7 +12,7 @@ Chạy thử cả chuỗi Body, database và Brain trên máy demo trước khi 
 | Ai | Việc | Biết là xong khi | Trạng thái tối 28/11 |
 |---|---|---|---|
 | Trưởng nhóm Body | Duyệt và gộp PR sửa ba lỗi hiển thị (PR chứa tệp này) | PR được gộp vào `master` | chờ duyệt |
-| Chủ dự án | Bật GPU trên Google Colab (A100 hoặc L4) và chạy ô nạp mô hình | ô in `BRAIN_URL`, `BRAIN_API_TOKEN` | **chưa chạy được**: tối 28/11 Colab hết GPU L4 |
+| Chủ dự án | Chạy notebook Colab để có Brain (có mô hình thì cần GPU L4 hoặc A100) | ô in `BRAIN_URL`, `BRAIN_API_TOKEN` | **sáng 29/11 không lấy được GPU L4/A100**, dùng phương án lùi ở mục 3 |
 | Chủ dự án | Bật demo trên máy, nối Body sang Brain trên Colab | hai bộ kiểm cuối cùng báo đạt | chờ dòng trên |
 | Cả hai | Đi một lượt kịch bản ở mục 4 | mọi cột "Phải thấy" đúng | chưa làm |
 
@@ -31,7 +31,7 @@ Máy demo chạy database và Body tại chỗ (không dùng Neon). Brain và ha
 
 4. Mở `http://localhost:3100`, bấm **Người dùng demo**.
 
-**Phương án lùi** (không có GPU): thay `-BrainColab D:\anser-demo\brain_colab.env` bằng `-BrainTaiCho`. Brain khi đó chạy ngay trên máy demo, không mô hình, tốn khoảng 1,2 GB bộ nhớ (đóng bớt trình duyệt trước). Chỉ demo được phần tính bằng mã (bước 1 đến 6), không mở khung chat, không nạp tài liệu hay ảnh.
+**Phương án lùi** (không lấy được GPU, tình trạng sáng 29/11): chạy notebook **không cần GPU** (ô có `DEMO_KHONG_MODEL=1`, xem README, mục "Không lấy được GPU"), rồi nối bằng đúng các lệnh trên. Brain vẫn ở Colab, không mô hình. Chỉ demo được phần tính bằng mã (**bước 1 đến 6**), không mở khung chat, không nạp tài liệu hay ảnh.
 
 Nếu Body chạy ở máy khác, `frontend/.env.local` cần: `BRAIN_URL`, `BRAIN_API_TOKEN` (đúng hai giá trị ô Colab in), `BRAIN_CHAT_TIMEOUT_MS=240000`; để trống `BRAIN_KB_WORKSPACE`.
 
