@@ -31,7 +31,7 @@ Máy demo chạy database và Body tại chỗ (không dùng Neon). Brain và ha
 
 4. Mở `http://localhost:3100`, bấm **Người dùng demo**.
 
-**Phương án lùi** (không có GPU): chạy lệnh bật **bỏ** `-BrainColab`. Khi đó chỉ demo được phần tính bằng mã (bước 1 đến 6), không mở khung chat, không nạp tài liệu hay ảnh.
+**Phương án lùi** (không có GPU): thay `-BrainColab D:\anser-demo\brain_colab.env` bằng `-BrainTaiCho`. Brain khi đó chạy ngay trên máy demo, không mô hình, tốn khoảng 1,2 GB bộ nhớ (đóng bớt trình duyệt trước). Chỉ demo được phần tính bằng mã (bước 1 đến 6), không mở khung chat, không nạp tài liệu hay ảnh.
 
 Nếu Body chạy ở máy khác, `frontend/.env.local` cần: `BRAIN_URL`, `BRAIN_API_TOKEN` (đúng hai giá trị ô Colab in), `BRAIN_CHAT_TIMEOUT_MS=240000`; để trống `BRAIN_KB_WORKSPACE`.
 
