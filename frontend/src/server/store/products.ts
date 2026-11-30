@@ -103,9 +103,14 @@ export async function getProductById(id: string): Promise<Product | undefined> {
   };
 }
 
+// Mã mới = số lớn nhất đang có trong các mã dạng SP-<số>, cộng 1. Đếm số dòng thì trùng mã
+// sau khi xoá sản phẩm; và Postgres trả `count`, `max` kiểu số lớn dưới dạng CHUỖI, nên phải
+// `Number()` trước khi cộng (`"6" + 1` ra "61").
 async function generateProductCode() {
-  const rows = await db.select({ count: sql<number>`count(*)` }).from(products);
-  const next = (rows[0]?.count ?? 0) + 1;
+  const rows = await db
+    .select({ max: sql<string | null>`max(substring(${products.code} from '^SP-([0-9]{1,15})$')::bigint)` })
+    .from(products);
+  const next = Number(rows[0]?.max ?? 0) + 1;
   return `SP-${String(next).padStart(3, "0")}`;
 }
 
