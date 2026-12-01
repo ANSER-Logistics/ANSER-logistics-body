@@ -29,7 +29,7 @@ const navItems = [
   { label: "Dòng tiền", icon: ChartIcon, href: "/dashboard/cashflow" },
   { label: "Cảnh báo sổ sách", icon: AlertTriangleIcon, href: "/dashboard/audit" },
   { label: "Tài liệu", icon: ReceiptIcon, href: "/dashboard/documents" },
-  { label: "Văn bản mới", icon: BellIcon, href: "/dashboard/legal" },
+  { label: "Hạn & văn bản", icon: BellIcon, href: "/dashboard/legal" },
   { label: "Báo cáo", icon: ChartIcon, href: "/dashboard/reports" },
   { label: "Tự động hoá", icon: BoltIcon, href: "/dashboard/automation" },
   { label: "Nhân sự", icon: StaffIcon, href: "/dashboard/staff" },

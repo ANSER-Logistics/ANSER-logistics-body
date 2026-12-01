@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { lienKetAnToan } from "@/lib/lienKetAnToan";
 import type { BrainLegalDocument, BrainLegalUpdates } from "@/server/brain";
 
 /**
@@ -154,7 +155,7 @@ export default function LegalUpdatesPanel() {
                 }`}
               >
                 <p className="flex items-center justify-between gap-3 text-sm font-semibold text-zinc-100">
-                  <a href={n.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  <a href={lienKetAnToan(n.url)} target="_blank" rel="noopener noreferrer" className="hover:underline">
                     {n.ten}
                   </a>
                   <span
@@ -210,7 +211,7 @@ export default function LegalUpdatesPanel() {
                 <li key={v.khoa} className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
                   <p className="flex flex-wrap items-center justify-between gap-2">
                     <a
-                      href={v.url}
+                      href={lienKetAnToan(v.url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm font-semibold text-sky-300 hover:underline"
@@ -223,6 +224,11 @@ export default function LegalUpdatesPanel() {
                   <p className="mt-1.5">
                     <HieuLuc v={v} bayGio={bayGio} />
                   </p>
+                  {v.han_can_ra_lai?.length ? (
+                    <p className="mt-1.5 text-xs text-amber-300">
+                      Tiêu đề nhắc tới căn cứ của: {v.han_can_ra_lai.join("; ")}. Cần rà lại các hạn này.
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
