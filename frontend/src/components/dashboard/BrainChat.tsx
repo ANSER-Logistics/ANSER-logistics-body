@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { readChatHealth } from "./brainChatHealth.mjs";
+import { CHAT_OFF_MESSAGE, isMockReply, readChatHealth } from "./brainChatHealth.mjs";
 
 /**
  * Khung hỏi đáp với Brain — nút nổi, dùng được ở mọi trang trong dashboard.
@@ -83,6 +83,12 @@ export default function BrainChat() {
         return;
       }
 
+      if (isMockReply(data.reply)) {
+        setMessages((m) => [...m, { role: "error", text: CHAT_OFF_MESSAGE }]);
+        setHealth("off");
+        return;
+      }
+
       setMessages((m) => [
         ...m,
         { role: "brain", text: data.reply ?? "", confidence: data.confidence, sources: data.sources },
@@ -137,7 +143,7 @@ export default function BrainChat() {
         )}
         {health === "off" && (
           <p role="status" className="text-sm text-zinc-300">
-            Trò chuyện cần mô hình ngôn ngữ, hiện đang tắt. Các công cụ kiểm sổ và báo cáo vẫn dùng được.
+            {CHAT_OFF_MESSAGE}
           </p>
         )}
         {messages.length === 0 && !chatLocked && (

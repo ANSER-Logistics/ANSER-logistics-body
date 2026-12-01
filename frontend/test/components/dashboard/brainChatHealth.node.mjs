@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readChatHealth } from "../../../src/components/dashboard/brainChatHealth.mjs";
+import { isMockReply, readChatHealth } from "../../../src/components/dashboard/brainChatHealth.mjs";
 
 const cases = [
   ["mô hình tắt", { engine_ready: false }, "off"],
@@ -33,4 +33,13 @@ test("mở lại khung chat lấy trạng thái mới sau khi Brain khởi độ
   assert.equal(await readChatHealth(), "off");
   ready = true;
   assert.equal(await readChatHealth(), "ready");
+});
+
+test("câu giả của Brain không mô hình bị nhận ra, dù là chuỗi JSON hay object", () => {
+  assert.equal(isMockReply('{"mock_response": "LOCAL mock chat response."}'), true);
+  assert.equal(isMockReply({ mock_response: "LOCAL mock chat response." }), true);
+  assert.equal(isMockReply("Doanh thu tháng này là 12.000.000 đ."), false);
+  assert.equal(isMockReply(""), false);
+  assert.equal(isMockReply(null), false);
+  assert.equal(isMockReply(undefined), false);
 });
