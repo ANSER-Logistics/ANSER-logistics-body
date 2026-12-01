@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
+import { kiemMaSoThue } from "@/lib/maSoThue";
 import type { CustomerWithStats } from "@/server/store/customers";
 
 function customerType(invoiceCount: number) {
@@ -17,8 +18,15 @@ function formatVnd(value: number) {
   return `${value.toLocaleString("vi-VN")}₫`;
 }
 
-type FormState = { name: string; phone: string; email: string; address: string; note: string };
-const emptyForm: FormState = { name: "", phone: "", email: "", address: "", note: "" };
+type FormState = {
+  name: string;
+  taxCode: string;
+  phone: string;
+  email: string;
+  address: string;
+  note: string;
+};
+const emptyForm: FormState = { name: "", taxCode: "", phone: "", email: "", address: "", note: "" };
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<CustomerWithStats[]>([]);
@@ -29,6 +37,8 @@ export default function CustomersPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [canhBao, setCanhBao] = useState<string | null>(null);
+  const mst = kiemMaSoThue(form.taxCode);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +66,7 @@ export default function CustomersPage() {
     setEditingId(customer.id);
     setForm({
       name: customer.name,
+      taxCode: customer.taxCode ?? "",
       phone: customer.phone ?? "",
       email: customer.email ?? "",
       address: customer.address ?? "",
@@ -72,6 +83,8 @@ export default function CustomersPage() {
 
     const payload = {
       name: form.name,
+      // Gửi cả chuỗi rỗng để sửa được "xoá mã số thuế".
+      taxCode: form.taxCode.trim(),
       phone: form.phone || undefined,
       email: form.email || undefined,
       address: form.address || undefined,
@@ -86,11 +99,12 @@ export default function CustomersPage() {
 
     setSubmitting(false);
 
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
       setError(data.message ?? "Có lỗi xảy ra.");
       return;
     }
+    setCanhBao(data.warning ?? null);
 
     setModalOpen(false);
     await load();
@@ -117,6 +131,15 @@ export default function CustomersPage() {
           Thêm khách hàng
         </button>
       </div>
+
+      {canhBao && (
+        <p className="flex items-start justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4 text-sm text-amber-300">
+          <span>Đã lưu. {canhBao}</span>
+          <button type="button" onClick={() => setCanhBao(null)} className="font-semibold">
+            Đóng
+          </button>
+        </p>
+      )}
 
       <input
         value={search}
@@ -150,7 +173,14 @@ export default function CustomersPage() {
                 const type = customerType(c.invoiceCount);
                 return (
                   <tr key={c.id} className="border-b border-white/[0.05] last:border-0">
-                    <td className="px-5 py-3 font-medium">{c.name}</td>
+                    <td className="px-5 py-3 font-medium">
+                      {c.name}
+                      {c.taxCode ? (
+                        <span className="block font-mono text-xs font-normal text-zinc-500">
+                          MST {c.taxCode}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-5 py-3 text-zinc-400">
                       {c.phone || "—"}
                       {c.email ? ` · ${c.email}` : ""}
@@ -209,6 +239,32 @@ export default function CustomersPage() {
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 />
+              </div>
+
+              <div>
+                <label htmlFor="mst" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Mã số thuế (tuỳ chọn)
+                </label>
+                <input
+                  id="mst"
+                  inputMode="numeric"
+                  value={form.taxCode}
+                  onChange={(e) => setForm((f) => ({ ...f, taxCode: e.target.value }))}
+                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                />
+                {mst.chuan ? (
+                  <p
+                    className={`mt-1.5 text-xs ${
+                      mst.hopLe === false
+                        ? "text-red-400"
+                        : mst.hopLe
+                          ? "text-emerald-400"
+                          : "text-amber-300"
+                    }`}
+                  >
+                    {mst.hopLe ? "Đúng số kiểm tra (chưa tra xem doanh nghiệp còn hoạt động)." : mst.lyDo}
+                  </p>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
