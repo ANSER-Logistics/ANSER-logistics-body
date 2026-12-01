@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
 import ProfileModal from "@/components/dashboard/ProfileModal";
 
@@ -13,6 +14,26 @@ export default function Topbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [tuKhoa, setTuKhoa] = useState("");
+  // `null` = chưa biết (đang tải hoặc lỗi): không hiện số, cũng không giả là 0.
+  const [quaHan, setQuaHan] = useState<number | null>(null);
+  const trang = usePathname();
+
+  useEffect(() => {
+    let conSong = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/receivables", { cache: "no-store" });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (conSong) setQuaHan(d.summary?.overdue?.count ?? null);
+      } catch {
+        /* chuông là phụ: lỗi thì không hiện số */
+      }
+    })();
+    return () => {
+      conSong = false;
+    };
+  }, [trang]);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/auth/me");
@@ -58,13 +79,19 @@ export default function Topbar() {
       </form>
 
       <div className="flex items-center gap-4">
-        <button
-          type="button"
+        <Link
+          href="/dashboard/receivables"
+          aria-label={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
+          title={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
           className="relative rounded-full p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
         >
           <BellIcon className="h-5 w-5" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+          {quaHan ? (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white">
+              {quaHan > 99 ? "99+" : quaHan}
+            </span>
+          ) : null}
+        </Link>
 
         <div className="relative">
           <button
