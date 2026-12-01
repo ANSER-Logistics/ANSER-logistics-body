@@ -1,4 +1,5 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, isNotNull, sql } from "drizzle-orm";
+import { kiemMaSoThue } from "@/lib/maSoThue";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
 import { customers, salesInvoices } from "@/server/db/schema";
@@ -43,12 +44,22 @@ export async function getCustomerById(id: string) {
   return customer;
 }
 
+/** Khách khác đang mang cùng mã số thuế (so sau khi chuẩn hoá cả hai bên). */
+export async function khachTrungMaSoThue(maChuan: string, boQuaId?: string) {
+  const rows = await db
+    .select({ id: customers.id, name: customers.name, taxCode: customers.taxCode })
+    .from(customers)
+    .where(isNotNull(customers.taxCode));
+  return rows.filter((r) => r.id !== boQuaId && kiemMaSoThue(r.taxCode).chuan === maChuan);
+}
+
 export async function createCustomer(input: {
   name: string;
   phone?: string;
   email?: string;
   address?: string;
   note?: string;
+  taxCode?: string | null;
 }) {
   const [customer] = await db.insert(customers).values(input).returning();
   return customer;
@@ -56,7 +67,14 @@ export async function createCustomer(input: {
 
 export async function updateCustomer(
   id: string,
-  patch: Partial<{ name: string; phone: string | null; email: string | null; address: string | null; note: string | null }>,
+  patch: Partial<{
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    note: string | null;
+    taxCode: string | null;
+  }>,
 ) {
   const [customer] = await db.update(customers).set(patch).where(eq(customers.id, id)).returning();
   return customer;
