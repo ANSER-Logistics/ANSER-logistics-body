@@ -121,7 +121,7 @@ export default function CustomersPage() {
       <input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Tìm theo tên khách hàng..."
+        placeholder="Tìm theo tên, số điện thoại, mã số thuế..."
         className="w-full max-w-sm rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-sky-500"
       />
 
