@@ -54,6 +54,7 @@ export async function listReceivables(bayGio = new Date()) {
         conNgay < 0 ? "qua_han" : conNgay <= SAP_DEN_HAN_NGAY ? "sap_den_han" : "chua_den_han";
       return {
         invoiceId: h.id,
+        customerId: h.customerId,
         customerName: h.customerName,
         createdAt: h.createdAt,
         dueDate: hanNgay,
