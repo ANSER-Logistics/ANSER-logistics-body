@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { getCustomerById } from "@/server/store/customers";
+import { searchInvoices } from "@/server/store/history";
 import { InsufficientStockError } from "@/server/store/inventory";
+import { docThamSoTraCuu } from "@/server/thamSoTraCuu";
 import { createInvoice, CrossWarehouseError, listInvoices, NoItemError, ProductNotFoundError } from "@/server/store/sales";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
+  // Có `page` là trang lịch sử: lọc ngày, tìm chữ, chia trang. Không có thì giữ cách trả cũ.
+  if (searchParams.has("page")) {
+    const doc = docThamSoTraCuu(searchParams);
+    if (doc.loi !== undefined) return NextResponse.json({ message: doc.loi }, { status: 400 });
+    return NextResponse.json(await searchInvoices(doc.loc));
+  }
   const limitParam = searchParams.get("limit");
   const invoices = await listInvoices({ limit: limitParam ? Number(limitParam) : undefined });
   return NextResponse.json({ invoices });
