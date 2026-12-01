@@ -38,8 +38,17 @@ const navItems = [
   { label: "Hướng dẫn dùng", icon: BookIcon, href: "/dashboard/huong-dan" },
 ];
 
-export default function Sidebar() {
+// Các trang mà nhân viên không dùng được (route phía sau chỉ cho quản trị viên).
+const CHI_QUAN_TRI = new Set([
+  "/dashboard/reports",
+  "/dashboard/automation",
+  "/dashboard/staff",
+  "/dashboard/settings",
+]);
+
+export default function Sidebar({ laAdmin = false }: { laAdmin?: boolean }) {
   const pathname = usePathname();
+  const muc = navItems.filter((item) => laAdmin || !item.href || !CHI_QUAN_TRI.has(item.href));
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-white/[0.02] p-4 sm:flex">
@@ -51,7 +60,7 @@ export default function Sidebar() {
       </Link>
 
       <nav className="flex flex-1 flex-col gap-1">
-        {navItems.map((item) => {
+        {muc.map((item) => {
           const Icon = item.icon;
           const content = (
             <>
