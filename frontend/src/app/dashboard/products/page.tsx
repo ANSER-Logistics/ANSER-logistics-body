@@ -171,7 +171,12 @@ function ProductsView() {
 
   async function handleDelete(id: string) {
     if (!confirm("Xoá sản phẩm này? Hành động không thể hoàn tác.")) return;
-    await fetch(`/api/products/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      // Không báo thì tài khoản không đủ quyền bấm Xoá và tưởng là đã xoá.
+      const data = await res.json().catch(() => ({}));
+      alert(data.message ?? "Không xoá được sản phẩm.");
+    }
     await load();
   }
 
