@@ -513,6 +513,92 @@ async function uploadToBrain<T>(path: string, form: FormData): Promise<T> {
 }
 
 // ---------------------------------------------------------------------------
+// Hoá đơn điện tử XML: Brain đọc bằng mã, kiểm số học, dựng bản nháp. Không ghi gì.
+// ---------------------------------------------------------------------------
+
+export type BrainEinvoiceParty = { ten: string; ma_so_thue: string; dia_chi: string };
+
+export type BrainEinvoiceLine = {
+  stt: string;
+  tinh_chat: number | null;
+  ma: string;
+  ten: string;
+  don_vi: string;
+  so_luong: number | null;
+  thanh_tien: number | null;
+  thue_suat: string;
+};
+
+export type BrainEinvoiceDraftLine = {
+  stt: string;
+  ma_ben_ban: string;
+  ten: string;
+  don_vi: string;
+  so_luong: number | null;
+  /** `null` = chưa đề xuất được, không phải 0. */
+  don_gia_von: number | null;
+  thanh_tien_truoc_thue: number | null;
+  thue_suat: string;
+  ghi_chu: string[];
+};
+
+export type BrainEinvoice = {
+  hoa_don: {
+    mau_so: string;
+    ky_hieu: string;
+    so: string;
+    ngay_lap: string;
+    tien_te: string | null;
+    ben_ban: BrainEinvoiceParty;
+    ben_mua: BrainEinvoiceParty;
+    dong: BrainEinvoiceLine[];
+    tong_chua_thue: number | null;
+    tong_thue: number | null;
+    tong_thanh_toan: number | null;
+    co_chu_ky_nguoi_ban: boolean;
+    co_ma_co_quan_thue: boolean;
+  };
+  khoa: string | null;
+  chieu: "mua" | "ban" | null;
+  ly_do_chieu: string;
+  findings: BrainFinding[];
+  co_loi_nang: boolean;
+  nhap: {
+    trang_thai: "cho_duyet";
+    dong: BrainEinvoiceDraftLine[];
+    dong_bo_qua: { stt: string; ten: string; ly_do: string }[];
+    canh_bao: string[];
+  } | null;
+  ly_do_khong_nhap: string | null;
+  luu_y: string[];
+};
+
+export type BrainEinvoiceMatch = {
+  index: number;
+  status: "exact_code" | "exact_name" | "none";
+  ref: string | null;
+  reason: string;
+};
+
+export async function importEinvoice(file: File, companyTaxId: string): Promise<BrainEinvoice> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  form.append("company_tax_id", companyTaxId);
+  return uploadToBrain<BrainEinvoice>("/tools/einvoice-import", form);
+}
+
+export async function matchEinvoice(body: {
+  direction: "mua" | "ban";
+  lines: { index: number; code: string; name: string; unit: string }[];
+  products: { ref: string; code: string; name: string; unit: string }[];
+}): Promise<{ matches: BrainEinvoiceMatch[] }> {
+  return callBrain<{ matches: BrainEinvoiceMatch[] }>("/tools/einvoice-match", "tool", {
+    method: "POST",
+    body,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Hoá đơn cước vận tải — ảnh chụp của nhà xe
 // ---------------------------------------------------------------------------
 
@@ -870,91 +956,5 @@ export async function comparePeriods(
   return callBrain<BrainPeriodDiff>("/tools/period-diff", "tool", {
     method: "POST",
     body: { truoc, sau },
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Hoá đơn điện tử XML: Brain đọc bằng mã, kiểm số học, dựng bản nháp. Không ghi gì.
-// ---------------------------------------------------------------------------
-
-export type BrainEinvoiceParty = { ten: string; ma_so_thue: string; dia_chi: string };
-
-export type BrainEinvoiceLine = {
-  stt: string;
-  tinh_chat: number | null;
-  ma: string;
-  ten: string;
-  don_vi: string;
-  so_luong: number | null;
-  thanh_tien: number | null;
-  thue_suat: string;
-};
-
-export type BrainEinvoiceDraftLine = {
-  stt: string;
-  ma_ben_ban: string;
-  ten: string;
-  don_vi: string;
-  so_luong: number | null;
-  /** `null` = chưa đề xuất được, không phải 0. */
-  don_gia_von: number | null;
-  thanh_tien_truoc_thue: number | null;
-  thue_suat: string;
-  ghi_chu: string[];
-};
-
-export type BrainEinvoice = {
-  hoa_don: {
-    mau_so: string;
-    ky_hieu: string;
-    so: string;
-    ngay_lap: string;
-    tien_te: string | null;
-    ben_ban: BrainEinvoiceParty;
-    ben_mua: BrainEinvoiceParty;
-    dong: BrainEinvoiceLine[];
-    tong_chua_thue: number | null;
-    tong_thue: number | null;
-    tong_thanh_toan: number | null;
-    co_chu_ky_nguoi_ban: boolean;
-    co_ma_co_quan_thue: boolean;
-  };
-  khoa: string | null;
-  chieu: "mua" | "ban" | null;
-  ly_do_chieu: string;
-  findings: BrainFinding[];
-  co_loi_nang: boolean;
-  nhap: {
-    trang_thai: "cho_duyet";
-    dong: BrainEinvoiceDraftLine[];
-    dong_bo_qua: { stt: string; ten: string; ly_do: string }[];
-    canh_bao: string[];
-  } | null;
-  ly_do_khong_nhap: string | null;
-  luu_y: string[];
-};
-
-export type BrainEinvoiceMatch = {
-  index: number;
-  status: "exact_code" | "exact_name" | "none";
-  ref: string | null;
-  reason: string;
-};
-
-export async function importEinvoice(file: File, companyTaxId: string): Promise<BrainEinvoice> {
-  const form = new FormData();
-  form.append("file", file, file.name);
-  form.append("company_tax_id", companyTaxId);
-  return uploadToBrain<BrainEinvoice>("/tools/einvoice-import", form);
-}
-
-export async function matchEinvoice(body: {
-  direction: "mua" | "ban";
-  lines: { index: number; code: string; name: string; unit: string }[];
-  products: { ref: string; code: string; name: string; unit: string }[];
-}): Promise<{ matches: BrainEinvoiceMatch[] }> {
-  return callBrain<{ matches: BrainEinvoiceMatch[] }>("/tools/einvoice-match", "tool", {
-    method: "POST",
-    body,
   });
 }
