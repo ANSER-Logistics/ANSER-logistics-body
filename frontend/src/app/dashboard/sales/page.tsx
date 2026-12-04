@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
+import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
 import type { CustomerWithStats } from "@/server/store/customers";
 import type { Product } from "@/server/store/products";
 import type { SalesInvoice } from "@/server/store/sales";
@@ -24,6 +25,8 @@ export default function SalesPage() {
   const [items, setItems] = useState<ItemRow[]>([{ productId: "", quantity: "1" }]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Tăng sau mỗi hoá đơn mới để bảng lịch sử đọc lại.
+  const [soHoaDonMoi, setSoHoaDonMoi] = useState(0);
 
   const load = useCallback(async () => {
     const [productsRes, invoicesRes, customersRes, warehousesRes] = await Promise.all([
@@ -106,6 +109,7 @@ export default function SalesPage() {
     setCustomerName("");
     setNote("");
     setItems([{ productId: products[0]?.id ?? "", quantity: "1" }]);
+    setSoHoaDonMoi((n) => n + 1);
     await load();
   }
 
@@ -243,6 +247,8 @@ export default function SalesPage() {
           </div>
         </div>
       </div>
+
+      <LichSuHoaDon khoaTaiLai={soHoaDonMoi} />
     </div>
   );
 }
