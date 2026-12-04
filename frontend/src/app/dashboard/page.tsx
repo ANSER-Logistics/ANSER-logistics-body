@@ -12,6 +12,10 @@ import {
 import { getReportSummary } from "@/server/reports";
 import { productStatus } from "@/server/store/products";
 
+// Số liệu đọc từ database theo từng lượt xem. Thiếu dòng này, bản build production dựng sẵn trang lúc build:
+// số không đổi cho tới lần build sau, và build hỏng khi database chưa chạy.
+export const dynamic = "force-dynamic";
+
 const statusStyles: Record<string, string> = {
   "Còn hàng": "bg-emerald-500/15 text-emerald-400",
   "Sắp hết": "bg-amber-500/15 text-amber-400",
