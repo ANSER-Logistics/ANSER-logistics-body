@@ -3,8 +3,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "@/components/dashboard/icons";
 import InventoryAuditPanel from "@/components/dashboard/InventoryAuditPanel";
+import LichSuPhieu from "@/components/dashboard/LichSuPhieu";
 import WarehouseSwitcher from "@/components/dashboard/WarehouseSwitcher";
-import type { InventoryTransactionWithProduct, TransactionType } from "@/server/store/inventory";
+import type { TransactionType } from "@/server/store/inventory";
 import type { Product } from "@/server/store/products";
 import type { Warehouse } from "@/server/store/warehouses";
 
@@ -47,7 +48,8 @@ export default function InventoryPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [selectedWarehouseIds, setSelectedWarehouseIds] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [transactions, setTransactions] = useState<InventoryTransactionWithProduct[]>([]);
+  // Tăng sau mỗi phiếu mới để bảng lịch sử đọc lại.
+  const [soPhieuMoi, setSoPhieuMoi] = useState(0);
   const [tab, setTab] = useState<Tab>("stock");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -68,15 +70,10 @@ export default function InventoryPage() {
   const load = useCallback(async () => {
     if (selectedWarehouseIds.length === 0) return;
     const warehouseQuery = `warehouseIds=${selectedWarehouseIds.join(",")}`;
-    const [productsRes, txRes] = await Promise.all([
-      fetch(`/api/products?${warehouseQuery}`),
-      fetch(`/api/inventory/transactions?${warehouseQuery}`),
-    ]);
+    const productsRes = await fetch(`/api/products?${warehouseQuery}`);
     const productsData = await productsRes.json();
-    const txData = await txRes.json();
     const nextProducts: Product[] = productsData.products ?? [];
     setProducts(nextProducts);
-    setTransactions(txData.transactions ?? []);
     setForm((f) =>
       nextProducts.some((p) => p.id === f.productId) ? f : { ...f, productId: nextProducts[0]?.id ?? "" },
     );
@@ -134,6 +131,7 @@ export default function InventoryPage() {
 
     setForm((f) => ({ ...f, quantity: "1", unitCost: "", counterparty: "", note: "" }));
     setModalOpen(false);
+    setSoPhieuMoi((n) => n + 1);
     await load();
   }
 
@@ -256,60 +254,10 @@ export default function InventoryPage() {
           </div>
           </div>
         </div>
+      ) : selectedWarehouseIds.length > 0 ? (
+        <LichSuPhieu warehouseIds={selectedWarehouseIds} khoaTaiLai={soPhieuMoi} />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-xs text-zinc-500 uppercase">
-                  <th className="px-5 py-3 font-medium">Loại</th>
-                  <th className="px-5 py-3 font-medium">Sản phẩm</th>
-                  <th className="px-5 py-3 font-medium">Kho</th>
-                  <th className="px-5 py-3 font-medium">Số lượng</th>
-                  <th className="px-5 py-3 font-medium">Đơn giá vốn</th>
-                  <th className="px-5 py-3 font-medium">Đối tác</th>
-                  <th className="px-5 py-3 font-medium">Thời gian</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
-                      Chưa có giao dịch nào.
-                    </td>
-                  </tr>
-                )}
-                {transactions.map((t) => (
-                  <tr key={t.id} className="border-b border-white/[0.05] last:border-0">
-                    <td className="px-5 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          t.type === "import" ? "bg-sky-500/15 text-sky-400" : "bg-violet-500/15 text-violet-400"
-                        }`}
-                      >
-                        {t.type === "import" ? "Nhập" : "Xuất"}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className="font-mono text-xs text-zinc-500">{t.productCode}</span> {t.productName}
-                    </td>
-                    <td className="px-5 py-3 text-zinc-400">{t.warehouseName}</td>
-                    <td className="px-5 py-3 text-zinc-400">{t.quantity}</td>
-                    <td className="px-5 py-3 text-zinc-400">
-                      {t.unitCost === null || t.unitCost === undefined ? (
-                        <span className="text-zinc-600">—</span>
-                      ) : (
-                        `${vnd(t.unitCost)} ₫`
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-zinc-400">{t.counterparty || "—"}</td>
-                    <td className="px-5 py-3 text-zinc-500">{new Date(t.createdAt).toLocaleString("vi-VN")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <p className="text-sm text-zinc-500">Chọn ít nhất một kho để xem lịch sử.</p>
       )}
 
       {modalOpen && (
