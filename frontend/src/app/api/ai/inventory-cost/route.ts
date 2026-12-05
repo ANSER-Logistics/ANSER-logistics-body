@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionUser } from "@/server/session";
+import { requireAdminUser } from "@/server/session";
 import {
   applyCostImport,
   previewCostImport,
@@ -37,8 +37,9 @@ function parseRows(raw: unknown): UnitCostRow[] | null {
 }
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  // Ghi giá vốn hàng loạt: chỉ quản trị viên, giống /api/import.
+  const { response } = await requireAdminUser();
+  if (response) return response;
 
   let body: Record<string, unknown>;
   try {

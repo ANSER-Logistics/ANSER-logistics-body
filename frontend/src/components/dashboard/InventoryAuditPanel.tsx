@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { BrainInventoryImport } from "@/server/brain";
 // Trỏ thẳng vào module THUẦN, không qua `inventoryCostImport` — file đó kéo
 // theo DB client, và một lỡ tay bỏ chữ `type` là lôi cả driver Postgres vào
@@ -71,6 +71,21 @@ export default function InventoryAuditPanel() {
   const [costError, setCostError] = useState<string | null>(null);
   const [applied, setApplied] = useState<{ updated: number; skipped: number } | null>(null);
 
+  // Ghi giá vốn hàng loạt chỉ quản trị viên được làm (route trả 403 với nhân viên): không hiện nút mà bấm vào mới báo không có quyền.
+  const [laAdmin, setLaAdmin] = useState(false);
+  useEffect(() => {
+    let huy = false;
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!huy) setLaAdmin(d?.user?.role === "admin");
+      })
+      .catch(() => {});
+    return () => {
+      huy = true;
+    };
+  }, []);
+
   async function handleUpload() {
     if (!file) return;
     setBusy(true);
@@ -109,7 +124,7 @@ export default function InventoryAuditPanel() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setCostError(data.detail ?? data.error ?? `Lỗi ${res.status}`);
+        setCostError(data.detail ?? data.message ?? data.error ?? `Lỗi ${res.status}`);
         return null;
       }
       return data;
@@ -243,7 +258,7 @@ export default function InventoryAuditPanel() {
       )}
 
       {/* --- nạp giá vốn ----------------------------------------------------- */}
-      {unitCosts.length > 0 && (
+      {laAdmin && unitCosts.length > 0 && (
         <div className="rounded-2xl border border-sky-500/20 bg-sky-500/[0.06] p-5">
           <h3 className="text-sm font-bold">Lấy giá vốn từ file này</h3>
           <p className="mt-1 text-sm text-zinc-400">

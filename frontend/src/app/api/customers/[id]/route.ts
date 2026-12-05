@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
+import { docMaSoThue } from "@/server/maSoThueDauVao";
 import { deleteCustomer, getCustomerById, updateCustomer } from "@/server/store/customers";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -32,6 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     email: string | null;
     address: string | null;
     note: string | null;
+    taxCode: string | null;
   }> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.phone !== undefined) patch.phone = body.phone || null;
@@ -39,8 +41,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (body.address !== undefined) patch.address = body.address || null;
   if (body.note !== undefined) patch.note = body.note || null;
 
+  // Chỉ kiểm khi mã số thuế ĐỔI: bản ghi cũ nhập từ Excel mà sai mã không được chặn việc sửa số điện thoại.
+  let warning: string | undefined;
+  if (body.taxCode !== undefined && (body.taxCode || null) !== existing.taxCode) {
+    const mst = await docMaSoThue(body.taxCode, id);
+    if (mst.loi) return NextResponse.json({ message: mst.loi }, { status: 400 });
+    patch.taxCode = mst.luu;
+    warning = mst.canhBao;
+  }
+
   const customer = await updateCustomer(id, patch);
-  return NextResponse.json({ customer });
+  return NextResponse.json({ customer, warning });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {

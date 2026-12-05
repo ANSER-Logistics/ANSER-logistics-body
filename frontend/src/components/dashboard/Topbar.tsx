@@ -1,17 +1,39 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
 import ProfileModal from "@/components/dashboard/ProfileModal";
 
-type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null };
+type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null; role?: string };
 
 export default function Topbar() {
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tuKhoa, setTuKhoa] = useState("");
+  // `null` = chưa biết (đang tải hoặc lỗi): không hiện số, cũng không giả là 0.
+  const [quaHan, setQuaHan] = useState<number | null>(null);
+  const trang = usePathname();
+
+  useEffect(() => {
+    let conSong = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/receivables", { cache: "no-store" });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (conSong) setQuaHan(d.summary?.overdue?.count ?? null);
+      } catch {
+        /* chuông là phụ: lỗi thì không hiện số */
+      }
+    })();
+    return () => {
+      conSong = false;
+    };
+  }, [trang]);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/auth/me");
@@ -36,23 +58,40 @@ export default function Topbar() {
   return (
     <>
       <header className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
-      <div className="relative hidden max-w-xs flex-1 sm:block">
+      <form
+        role="search"
+        className="relative hidden max-w-xs flex-1 sm:block"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = tuKhoa.trim();
+          if (q) router.push(`/dashboard/products?q=${encodeURIComponent(q)}`);
+        }}
+      >
         <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
         <input
-          type="text"
-          placeholder="Tìm kiếm..."
+          type="search"
+          value={tuKhoa}
+          onChange={(e) => setTuKhoa(e.target.value)}
+          aria-label="Tìm sản phẩm"
+          placeholder="Tìm sản phẩm theo mã hoặc tên, bấm Enter"
           className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-sky-500"
         />
-      </div>
+      </form>
 
       <div className="flex items-center gap-4">
-        <button
-          type="button"
+        <Link
+          href="/dashboard/receivables"
+          aria-label={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
+          title={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
           className="relative rounded-full p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
         >
           <BellIcon className="h-5 w-5" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+          {quaHan ? (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white">
+              {quaHan > 99 ? "99+" : quaHan}
+            </span>
+          ) : null}
+        </Link>
 
         <div className="relative">
           <button
@@ -65,7 +104,9 @@ export default function Topbar() {
             </div>
             <div className="hidden text-left sm:block">
               <p className="text-sm font-semibold">{fullName}</p>
-              <p className="text-xs text-zinc-500">Quản trị viên</p>
+              <p className="text-xs text-zinc-500">
+                {user?.role ? (user.role === "admin" ? "Quản trị viên" : "Nhân viên") : ""}
+              </p>
             </div>
             <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
           </button>

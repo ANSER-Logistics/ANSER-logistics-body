@@ -1,11 +1,14 @@
 import BrainChat from "@/components/dashboard/BrainChat";
 import Sidebar from "@/components/dashboard/Sidebar";
 import Topbar from "@/components/dashboard/Topbar";
+import { requireAdmin } from "@/server/session";
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // Mục không có quyền thì ẩn hẳn. Đây chỉ là thực đơn: quyền thật kiểm ở từng trang và route.
+  const laAdmin = Boolean(await requireAdmin());
   return (
     <div className="flex min-h-screen bg-[#030305] text-white">
-      <Sidebar />
+      <Sidebar laAdmin={laAdmin} />
       <div className="flex min-h-screen flex-1 flex-col">
         <Topbar />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
