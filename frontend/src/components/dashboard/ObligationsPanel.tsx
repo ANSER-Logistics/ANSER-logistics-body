@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import HoSoNghiaVu from "@/components/dashboard/HoSoNghiaVu";
 import { lienKetAnToan } from "@/lib/lienKetAnToan";
+import { docLoiBrain } from "@/lib/loiBrain";
 import type { BrainObligation, BrainObligationProfile, BrainObligations } from "@/server/brain";
 
 /**
@@ -19,9 +20,33 @@ const KHOA_NHO = "anser.hoSoNghiaVu.v1";
 const ngayVN = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const vnd = (n: number) => `${n.toLocaleString("vi-VN")}₫`;
 
-/** Bỏ dòng xe chưa đặt tên: Brain từ chối tên rỗng và người dùng đang gõ dở. */
+// Chỉ các khoá Brain nhận. Brain từ chối khoá lạ (422), nên hồ sơ nhớ từ một bản cũ hay bị sửa tay mà gửi nguyên thì người dùng
+// bị lỗi mãi, không có cách tự gỡ.
+const KHOA_HO_SO = [
+  "ky_khai_thue",
+  "loai_hinh",
+  "tinh",
+  "co_lao_dong",
+  "dong_bhxh_hang_thang",
+  "cho_thue_lai_lao_dong",
+  "pccc",
+  "co_giay_phep_moi_truong",
+  "nop_phi_duong_bo_theo_nam",
+  "dung_hoa_don_dien_tu",
+  "ngay_bat_dau_nghi_tet",
+  "tong_tai_san",
+  "phuong_tien",
+] as const;
+
+function locKhoa(hoSo: object): BrainObligationProfile {
+  const co = hoSo as Record<string, unknown>;
+  return Object.fromEntries(KHOA_HO_SO.filter((k) => k in co).map((k) => [k, co[k]])) as BrainObligationProfile;
+}
+
+/** Bỏ khoá lạ và dòng xe chưa đặt tên (Brain từ chối tên rỗng, người dùng đang gõ dở). */
 function guiDi(hoSo: BrainObligationProfile): BrainObligationProfile {
-  return { ...hoSo, phuong_tien: (hoSo.phuong_tien ?? []).filter((x) => x.ten.trim()) };
+  const sach = locKhoa(hoSo);
+  return { ...sach, phuong_tien: (sach.phuong_tien ?? []).filter((x) => typeof x?.ten === "string" && x.ten.trim()) };
 }
 
 function ConLai({ m }: { m: BrainObligation }) {
@@ -110,15 +135,13 @@ export default function ObligationsPanel() {
         body: JSON.stringify({ hoSo: guiDi(h), soNgay: n }),
         cache: "no-store",
       });
-      const d = await r.json().catch(() => ({}));
       if (r.ok) {
-        setData(d as BrainObligations);
+        setData((await r.json()) as BrainObligations);
         setLoi(null);
       } else {
         // Không giữ danh sách cũ: nó tính từ hồ sơ khác, dễ bị đọc nhầm là mới.
         setData(null);
-        const noiHong = d.kind === "unreachable" || d.kind === "timeout" || d.kind === "not_configured";
-        setLoi(noiHong ? "chưa nối được dịch vụ tính hạn." : (d.detail ?? d.error ?? `Lỗi ${r.status}`));
+        setLoi(await docLoiBrain(r, "dịch vụ tính hạn"));
       }
     } catch (e) {
       setData(null);
@@ -134,7 +157,7 @@ export default function ObligationsPanel() {
       try {
         const chu = window.localStorage.getItem(KHOA_NHO);
         const doc = chu ? JSON.parse(chu) : null;
-        if (doc && typeof doc === "object") nho = doc as BrainObligationProfile;
+        if (doc && typeof doc === "object" && !Array.isArray(doc)) nho = locKhoa(doc);
       } catch {
         // Cửa sổ ẩn danh hoặc dữ liệu hỏng: coi như chưa có hồ sơ.
       }
@@ -148,11 +171,22 @@ export default function ObligationsPanel() {
   const luuVaTinh = (n: number) => {
     if (!hoSo) return;
     try {
-      window.localStorage.setItem(KHOA_NHO, JSON.stringify(hoSo));
+      window.localStorage.setItem(KHOA_NHO, JSON.stringify(locKhoa(hoSo)));
     } catch {
       // Không nhớ được thì lần sau nhập lại; kết quả lần này vẫn đúng.
     }
     tinh(hoSo, n);
+  };
+
+  const xoaHoSo = () => {
+    try {
+      window.localStorage.removeItem(KHOA_NHO);
+    } catch {
+      // Không xoá được ở bộ nhớ trình duyệt thì vẫn bỏ hồ sơ đang mở.
+    }
+    setHoSo({});
+    setMoHoSo(true);
+    tinh({}, soNgay);
   };
 
   const daQua = data?.muc.filter((m) => m.tinh_trang === "da_qua") ?? [];
@@ -183,6 +217,9 @@ export default function ObligationsPanel() {
             >
               {busy ? "Đang tính…" : "Lưu và tính lại"}
             </button>
+            <button type="button" onClick={xoaHoSo} disabled={busy} className="ml-3 text-xs text-zinc-500 hover:text-red-300">
+              Xoá hồ sơ đã nhớ
+            </button>
           </div>
         ) : null}
       </section>
@@ -210,6 +247,9 @@ export default function ObligationsPanel() {
       {loi ? (
         <p className="rounded-xl border border-red-500/25 bg-red-500/[0.07] p-4 text-sm text-red-300">
           Chưa tính được hạn: {loi}
+          <button type="button" onClick={xoaHoSo} className="ml-3 text-xs font-semibold text-red-200 underline">
+            Xoá hồ sơ đã nhớ và thử lại
+          </button>
         </p>
       ) : null}
       {busy && !data ? <p className="text-sm text-zinc-500">Đang tính…</p> : null}
