@@ -22,7 +22,7 @@ export default function Topbar() {
     let conSong = true;
     (async () => {
       try {
-        const r = await fetch("/api/receivables", { cache: "no-store" });
+        const r = await fetch("/api/receivables?chiDem=1", { cache: "no-store" });
         if (!r.ok) return;
         const d = await r.json();
         if (conSong) setQuaHan(d.summary?.overdue?.count ?? null);
