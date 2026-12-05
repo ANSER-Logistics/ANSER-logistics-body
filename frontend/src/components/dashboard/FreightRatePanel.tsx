@@ -3,6 +3,7 @@
 import { useState } from "react";
 import FindingList, { TuChoiKiem } from "@/components/dashboard/FindingList";
 import FreightRateResult from "@/components/dashboard/FreightRateResult";
+import { docSoGio } from "@/lib/soGio.mjs";
 import type { BrainRateComparison, BrainRateImport } from "@/server/brain";
 
 /**
@@ -38,7 +39,16 @@ export default function FreightRatePanel() {
   const [tep, setTep] = useState<File | null>(null);
   const [khai, setKhai] = useState(KHAI_TRONG);
   const [daNap, setDaNap] = useState<Tep[]>([]);
-  const [hoi, setHoi] = useState({ diem_di: "", diem_den: "", tai_trong: "", loai_thung: "", gio_cho: "0", ngay: "", biDanh: "" });
+  const [hoi, setHoi] = useState({
+    diem_di: "",
+    diem_den: "",
+    tai_trong: "",
+    loai_thung: "",
+    don_vi: "chuyen",
+    gio_cho: "0",
+    ngay: "",
+    biDanh: "",
+  });
   const [kq, setKq] = useState<BrainRateComparison | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,12 +58,26 @@ export default function FreightRatePanel() {
 
   const nap = async () => {
     if (!tep) return;
+    // Hai ô giờ gõ được "8,5". Có chữ mà không ra số thì báo, không bỏ qua rồi nạp như chưa khai.
+    const gio: Record<string, string> = {};
+    for (const [k, nhan, toiDa] of [
+      ["gio_ca", "Một ca lưu xe dài", 48],
+      ["gio_mien_phi", "Số giờ chờ miễn phí", 240],
+    ] as const) {
+      if (!khai[k].trim()) continue;
+      const n = docSoGio(khai[k], toiDa);
+      if (n === null) {
+        setLoi(`${nhan} phải là số giờ từ 0 trở lên (ví dụ 8 hoặc 8,5), hoặc để trống nếu chưa biết.`);
+        return;
+      }
+      gio[k] = String(n);
+    }
     setBusy(true);
     setLoi(null);
     try {
       const form = new FormData();
       form.append("file", tep, tep.name);
-      for (const [k, v] of Object.entries(khai)) if (v) form.append(k, v);
+      for (const [k, v] of Object.entries({ ...khai, ...gio })) if (v) form.append(k, v);
       const r = await fetch("/api/ai/freight-rates", { method: "POST", body: form });
       if (!r.ok) {
         setLoi(await docLoi(r));
@@ -74,9 +98,15 @@ export default function FreightRatePanel() {
   };
 
   const so = async () => {
+    setKq(null);
+    // Không điền 0 khi không đọc được: 0 giờ chờ là "không tốn phí lưu ca" và làm bảng xếp hạng sai mà không báo.
+    const gioCho = docSoGio(hoi.gio_cho);
+    if (gioCho === null) {
+      setLoi("Số giờ chờ phải là số từ 0 trở lên, ví dụ 13 hoặc 13,5. Nhập 0 nếu không chờ.");
+      return;
+    }
     setBusy(true);
     setLoi(null);
-    setKq(null);
     try {
       const biDanh: Record<string, string> = {};
       for (const d of hoi.biDanh.split("\n")) {
@@ -92,7 +122,8 @@ export default function FreightRatePanel() {
           diem_den: hoi.diem_den,
           tai_trong: hoi.tai_trong,
           loai_thung: hoi.loai_thung,
-          gio_cho: Number(hoi.gio_cho) || 0,
+          don_vi: hoi.don_vi,
+          gio_cho: gioCho,
           ...(hoi.ngay ? { ngay: hoi.ngay } : {}),
           bi_danh: biDanh,
         }),
@@ -202,6 +233,14 @@ export default function FreightRatePanel() {
             {oChu("Điểm đến", "diem_den", { list: "diem-den" })}
             {oChu("Tải trọng hoặc cỡ container", "tai_trong", { placeholder: "5 tấn, 1T25, cont 20" })}
             {oChu("Loại thùng (bỏ trống để xem mọi loại)", "loai_thung")}
+            <label className="space-y-1 text-xs text-zinc-400">
+              So giá tính theo
+              <select className={O_NHAP} value={hoi.don_vi} onChange={(e) => setHoi({ ...hoi, don_vi: e.target.value })}>
+                <option value="chuyen">Một chuyến</option>
+                <option value="tan">Một tấn</option>
+                <option value="km">Một km</option>
+              </select>
+            </label>
             {oChu("Số giờ chờ dự kiến", "gio_cho", { inputMode: "decimal" })}
             {oChu("Ngày áp dụng (trống là hôm nay)", "ngay", { type: "date" })}
           </div>
