@@ -46,6 +46,8 @@ export async function POST(request: Request) {
 
   const dong = dongCanKhop(hd);
   let khop: {
+    /** Vị trí dòng trong danh sách đã gửi sang Brain (và trong bản nháp): khoá ghép duy nhất, vì STT trong XML có thể trùng. */
+    viTri: number;
     stt: string;
     ten: string;
     trangThai: string;
@@ -76,6 +78,7 @@ export async function POST(request: Request) {
       khop = matches.map((m) => {
         const p = m.ref ? theoId.get(m.ref) : undefined;
         return {
+          viTri: m.index,
           stt: dong[m.index]?.stt ?? String(m.index + 1),
           ten: dong[m.index]?.name ?? "",
           trangThai: m.status,
