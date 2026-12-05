@@ -110,6 +110,7 @@ const TIMEOUT_MS = {
   tool: 30_000,
   upload: 60_000, // tải file + đọc Excel + kiểm sổ trong một lượt
   vision: 120_000,
+  legal: 90_000, // Brain đọc hai trang nhà nước rồi mở từng văn bản để lấy ngày hiệu lực
 } as const;
 
 type Op = keyof typeof TIMEOUT_MS;
@@ -870,5 +871,123 @@ export async function comparePeriods(
   return callBrain<BrainPeriodDiff>("/tools/period-diff", "tool", {
     method: "POST",
     body: { truoc, sau },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Văn bản pháp luật mới (Brain đọc Cổng văn bản Chính phủ và Công báo điện tử)
+// ---------------------------------------------------------------------------
+
+export type BrainLegalSource = {
+  ma: string;
+  ten: string;
+  url: string;
+  /** `false` nghĩa là lượt đọc này KHÔNG tin được — không phải "không có gì mới". */
+  ok: boolean;
+  loi: string[];
+  doc_tot_luc: string | null;
+  /** `true`: lần này đọc lỗi, các văn bản của nguồn này là của lần đọc trước. */
+  du_lieu_cu: boolean;
+  moi_nhat: string | null;
+};
+
+export type BrainLegalDocument = {
+  khoa: string;
+  so_hieu: string;
+  ngay_ban_hanh: string;
+  /** `null` = chưa biết. Không suy từ ngày ban hành. */
+  ngay_hieu_luc: string | null;
+  trang_thai_hieu_luc: "da_doc" | "chua_doc" | "khong_hoi";
+  trich_yeu: string;
+  url: string;
+  nguon: string[];
+  /** Gợi ý theo từ khoá, không phải kết luận văn bản áp cho doanh nghiệp này. */
+  co_the_lien_quan: boolean;
+  /** Hạn nghĩa vụ có căn cứ được tiêu đề nhắc tới. Brain cũ không trả trường này. */
+  han_can_ra_lai?: string[];
+};
+
+export type BrainLegalUpdates = {
+  ok: boolean;
+  kiem_luc: string;
+  tu_bo_nho_dem: boolean;
+  nguon: BrainLegalSource[];
+  van_ban: BrainLegalDocument[];
+  luu_y: string[];
+};
+
+/** `lamMoi`: khách bấm "Kiểm ngay". Brain vẫn không hỏi trang nhà nước dày hơn một phút một lần. */
+export async function getLegalUpdates(lamMoi: boolean): Promise<BrainLegalUpdates> {
+  return callBrain<BrainLegalUpdates>("/tools/legal-updates", "legal", {
+    method: "POST",
+    body: { lam_moi: lamMoi },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hạn nghĩa vụ sắp tới (Brain tính bằng mã từ bảng quy tắc có nguồn)
+// ---------------------------------------------------------------------------
+
+/** Trường nào không gửi (hoặc `null`) nghĩa là CHƯA BIẾT, không phải "không". */
+export type BrainObligationProfile = {
+  ky_khai_thue?: "thang" | "quy" | null;
+  loai_hinh?: "dntn_hop_danh" | "khac" | null;
+  tinh?: string | null;
+  co_lao_dong?: boolean | null;
+  dong_bhxh_hang_thang?: boolean | null;
+  cho_thue_lai_lao_dong?: boolean | null;
+  pccc?: "phu_luc_2" | "phu_luc_1" | "khong" | null;
+  co_giay_phep_moi_truong?: boolean | null;
+  nop_phi_duong_bo_theo_nam?: boolean | null;
+  dung_hoa_don_dien_tu?: boolean | null;
+  ngay_bat_dau_nghi_tet?: string | null;
+  tong_tai_san?: { nam: number; so_tien: number }[];
+  phuong_tien?: {
+    ten: string;
+    phu_hieu_het_han?: string | null;
+    kiem_dinh_het_han?: string | null;
+    bao_hiem_het_han?: string | null;
+  }[];
+};
+
+export type BrainObligation = {
+  ma: string;
+  ten: string;
+  ky: string;
+  han: string;
+  con_ngay: number;
+  tinh_trang: "da_qua" | "hom_nay" | "trong_7_ngay" | "sap_toi";
+  ap_dung: "co" | "chua_biet";
+  cau_hoi: string | null;
+  duyet: "da_duyet" | "can_xac_nhan";
+  nguoi_duyet: string | null;
+  can_cu: string;
+  nguon: string;
+  bang_chung_nghia: string;
+  lich_nghi_da_biet: boolean;
+  ghi_chu: string[];
+  /** Chỉ có ở quỹ phòng chống thiên tai; `null` = chưa biết, không phải 0. */
+  so_tien_ca_nam?: number | null;
+  so_tien_toi_thieu_dot_nay?: number | null;
+  /** Chỉ có ở giấy tờ xe. */
+  nhac_tu?: string;
+};
+
+export type BrainObligations = {
+  ok: boolean;
+  tinh_den: string;
+  den_ngay: string;
+  muc: BrainObligation[];
+  can_bo_sung: { truong: string; cau_hoi: string }[];
+  luu_y: string[];
+};
+
+export async function getObligations(
+  hoSo: BrainObligationProfile,
+  soNgay: number,
+): Promise<BrainObligations> {
+  return callBrain<BrainObligations>("/tools/obligations-upcoming", "tool", {
+    method: "POST",
+    body: { ho_so: hoSo, so_ngay: soNgay },
   });
 }
