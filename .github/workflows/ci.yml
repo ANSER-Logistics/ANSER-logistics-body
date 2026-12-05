@@ -65,6 +65,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Trạng thái khung chat Brain
+        run: node --test test/components/dashboard/brainChatHealth.node.mjs
+
       # PHẢI sau setup-node. Chạy trước thì corepack cài shim cho bản Node có
       # sẵn của runner, rồi setup-node thay Node đi và shim biến mất.
       #
