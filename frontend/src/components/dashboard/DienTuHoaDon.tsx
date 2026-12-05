@@ -65,7 +65,13 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
   const daGo = dangCo.taxCode.trim() ? soGon(dangCo.taxCode) : "";
   const khop = cacBen.filter(([, b]) => daGo && soGon(b.ma_so_thue) === daGo);
   const hien = khop.length ? khop : cacBen;
-  const khac = chon ? (Object.keys(NHAN) as O[]).filter((o) => chon[o] && dangCo[o].trim() && dangCo[o].trim() !== chon[o]) : [];
+  // Mã số thuế so ở dạng chuẩn hoá ("0101234567-001" và "0101234567001" là một); tên và địa chỉ so nguyên văn.
+  const khac = chon
+    ? (Object.keys(NHAN) as O[]).filter((o) => {
+        if (!chon[o] || !dangCo[o].trim()) return false;
+        return o === "taxCode" ? soGon(dangCo[o]) !== soGon(chon[o]) : dangCo[o].trim() !== chon[o];
+      })
+    : [];
 
   return (
     <div className="space-y-2 rounded-xl border border-white/[0.08] bg-black/20 p-3">
@@ -76,7 +82,10 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
           accept=".xml"
           disabled={busy}
           onChange={(e) => {
-            const f = e.target.files?.[0];
+            const o = e.currentTarget;
+            const f = o.files?.[0];
+            // Xoá lựa chọn để chọn lại đúng tệp đó (sau một lần lỗi) vẫn đọc lại; không thì trình duyệt không báo thay đổi.
+            o.value = "";
             if (f) doc(f);
           }}
           className="mt-1.5 block w-full text-xs font-normal text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-zinc-200"
