@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireSessionUser } from "@/server/session";
 import { getCustomerById } from "@/server/store/customers";
 import { InsufficientStockError } from "@/server/store/inventory";
 import { createInvoice, CrossWarehouseError, listInvoices, NoItemError, ProductNotFoundError } from "@/server/store/sales";
 
 export async function GET(request: Request) {
+  const { response } = await requireSessionUser();
+  if (response) return response;
+
   const { searchParams } = new URL(request.url);
   const limitParam = searchParams.get("limit");
   const invoices = await listInvoices({ limit: limitParam ? Number(limitParam) : undefined });
@@ -11,7 +15,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const { customerId, customerName, employeeId, note, items } = await request.json().catch(() => ({}));
+  const { user, response } = await requireSessionUser();
+  if (response) return response;
+
+  const { customerId, customerName, note, items } = await request.json().catch(() => ({}));
 
   if ((!customerId && !customerName) || !Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ message: "Thiếu tên khách hàng hoặc danh sách sản phẩm." }, { status: 400 });
@@ -36,7 +43,8 @@ export async function POST(request: Request) {
     const invoice = await createInvoice({
       customerId: customerId || undefined,
       customerName: resolvedCustomerName,
-      employeeId: employeeId || undefined,
+      // Người lập lấy từ phiên đăng nhập, không nhận từ trình duyệt (giống phiếu kho).
+      employeeId: user.employeeId ?? undefined,
       note: note || undefined,
       items: items.map((item: { productId: string; quantity: number }) => ({
         productId: item.productId,

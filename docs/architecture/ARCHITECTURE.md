@@ -31,8 +31,7 @@ nắm nhanh hiện trạng code mà không cần đọc lại toàn bộ lịch 
 - **Nhân sự & phân quyền**: hồ sơ nhân viên (`employees`) tách riêng khỏi tài khoản đăng nhập
   (`users`, có `role`: staff/admin). Trang `/dashboard/staff` (chỉ admin) quản lý cả
   hai. `src/proxy.ts` chặn `/dashboard/**` chưa đăng nhập; mọi route `/api/**` trừ vài route
-  công khai và `api/sales/invoices`/`api/products/**` (đang chờ Việc 1 — giá nhiều mức) đòi
-  `requireSessionUser()`/`requireAdminUser()`. Xem mục 4.3.
+  công khai hoặc dùng token riêng đòi `requireSessionUser()`/`requireAdminUser()`. Xem mục 4.3.
 
 > **Lịch sử**: project này *từng* tách thành 2 (`frontend` Next.js + `backend` Express),
 > giao tiếp qua REST API chéo-origin. Đã gộp lại thành 1 Next.js fullstack để đơn giản hóa
@@ -263,13 +262,13 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/app/api/n8n/internal/warehouses/route.ts` | `GET` → `{ warehouses: [{id, name, notification_email}] }` — không cần cookie đăng nhập (n8n gọi server-to-server). |
 | `src/app/api/n8n/internal/low-stock/route.ts` | `GET ?warehouseId=` → tái dùng `evaluateAlerts()`, trả `{warehouseId, warehouseName, count, items}`. |
 | `src/app/api/n8n/internal/daily-sales/route.ts` | `GET ?period=day\|week\|month` → `{period, summary, top_products}` từ `getSalesReportForPeriod()`. |
-| `src/app/api/products/route.ts`, `.../[id]/route.ts` | CRUD sản phẩm — `GET` chỉ lọc theo kho khi URL có `?warehouseIds=` tường minh (trang Quản lý kho tự truyền), không có thì trả tất cả. |
+| `src/app/api/products/route.ts`, `.../[id]/route.ts` | CRUD sản phẩm — `GET` chỉ lọc theo kho khi URL có `?warehouseIds=` tường minh (trang Quản lý kho tự truyền), không có thì trả tất cả. `GET` cần đăng nhập; `POST`/`PATCH`/`DELETE` cần admin. |
 | `src/app/api/inventory/transactions/route.ts` | `GET` lịch sử giao dịch (cũng nhận `?warehouseIds=` tường minh), `POST` tạo phiếu nhập/xuất. |
 | `src/app/api/automation/rules/route.ts`, `.../[id]/route.ts`, `.../alerts/route.ts` | CRUD quy tắc (có thể gán 1 kho cụ thể) + danh sách cảnh báo đang kích hoạt. `PATCH /[id]` gọi n8n activate/deactivate thật nếu rule đã liên kết `n8nWorkflowId` (xem mục 4.2). |
 | `src/app/api/automation/rules/[id]/executions/route.ts` | `GET` → lịch sử chạy thật từ n8n (`listN8nExecutions()`) cho rule đã liên kết `n8nWorkflowId`. |
 | `src/app/api/automation/rules/deploy/route.ts` | `POST {type}` → tự tìm/tạo workflow trong n8n từ file template + tự liên kết + tự activate, không cần nhập tay ID (xem mục 4.2). |
 | `src/app/api/customers/route.ts`, `.../[id]/route.ts` | CRUD khách hàng (`GET` hỗ trợ `?search=`). `POST` sau khi tạo xong gọi `triggerN8nWebhook("new-customer", ...)` (fire-and-forget). |
-| `src/app/api/sales/invoices/route.ts` | `GET` danh sách hoá đơn, `POST` tạo hoá đơn bán hàng (`customerId` tuỳ chọn; `409` nếu tồn kho không đủ hoặc sản phẩm khác kho). |
+| `src/app/api/sales/invoices/route.ts` | `GET` danh sách hoá đơn, `POST` tạo hoá đơn bán hàng (`customerId` tuỳ chọn; `409` nếu tồn kho không đủ hoặc sản phẩm khác kho). Cả hai cần đăng nhập; người lập lấy từ phiên, không nhận từ trình duyệt. |
 | `src/app/api/reports/summary/route.ts` | `GET` bản JSON của `getReportSummary()` (trang Báo cáo/Dashboard tự import thẳng hàm này vì là Server Component, route này dành cho việc gọi lại từ client nếu cần). |
 | `src/app/api/settings/company/route.ts` | `GET`/`PATCH` thông tin doanh nghiệp (singleton, xem `server/store/settings.ts`). |
 | `src/app/api/auth/me/route.ts` | `GET` thông tin tài khoản đang đăng nhập (đọc cookie qua `getSessionUser()`), `PATCH` sửa tên/SĐT và/hoặc đổi mật khẩu (yêu cầu đúng `currentPassword`). |
@@ -399,10 +398,11 @@ kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`r
 
 **Đã xử lý (Việc 3 — Siết xác thực & phân quyền, 02–04/11/2026):** `JWT_SECRET` fallback dev giờ
 chặn boot production nếu thiếu (`src/instrumentation.ts`); `/dashboard` đã chặn qua
-`src/proxy.ts`; rate-limit `/api/auth/login` đã có; mọi route `/api/**` **trừ
-`api/sales/invoices` và `api/products/**`** đã kiểm tra `requireSessionUser()`/
-`requireAdminUser()` thay vì chỉ trang Nhân sự; `/api/n8n/internal/*` đổi sang token riêng
-(`requireInternalToken()`); bỏ tự đăng ký công khai. 2 route loại trừ trên **cố ý chưa đụng** —
-tính năng giá nhiều mức (Việc 1) đang sửa đúng 2 chỗ đó cùng lúc; bảng quyền cho chúng chờ
-Việc 1 xong rồi làm tiếp (xem `Backend_Task_Board_1Nov26.md` Việc 3, hạn 11/11 và 15/11). Xem
-`BLOCKERS.md` Q3.
+`src/proxy.ts`; rate-limit `/api/auth/login` đã có; mọi route `/api/**` đã kiểm tra
+`requireSessionUser()`/`requireAdminUser()` thay vì chỉ trang Nhân sự; `/api/n8n/internal/*`
+đổi sang token riêng (`requireInternalToken()`); bỏ tự đăng ký công khai.
+
+**Bổ sung 30/11/2026:** `api/sales/invoices` và `api/products/**` (trước để lại chờ Việc 1 —
+giá nhiều mức) đã được kiểm quyền: đọc và lập hoá đơn cần đăng nhập; tạo, sửa, xoá sản phẩm
+cần admin; người lập hoá đơn lấy từ phiên đăng nhập. Khi làm Việc 1, giữ các phép kiểm này.
+Xem `BLOCKERS.md` Q3.
