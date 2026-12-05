@@ -785,6 +785,8 @@ export type BrainDocumentRequest = {
   doi_tac: BrainDocumentParty;
   dong?: { ten: string; don_vi: string; so_luong: number; don_gia: number; thanh_tien: number }[];
   hoa_don?: { so: string; ngay: string; tong: number; da_thu: number }[];
+  /** In nguyên văn dưới bảng, trên chỗ ký: nói phạm vi số liệu (tối đa 5 dòng). */
+  ghi_chu?: string[];
   tong?: number;
   da_thu?: number;
   han_thanh_toan?: string | null;

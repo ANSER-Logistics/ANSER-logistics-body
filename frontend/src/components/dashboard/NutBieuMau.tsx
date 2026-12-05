@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { docLoiBrain } from "@/lib/loiBrain";
 import type { BrainRenderedDocument } from "@/server/brain";
 import type { YeuCauBieuMau } from "@/server/bieuMau";
 
@@ -31,16 +32,11 @@ export default function NutBieuMau({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(yeuCau()),
       });
-      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setLoi(
-          d.kind === "unreachable" || d.kind === "timeout"
-            ? "Chưa nối được dịch vụ tạo biểu mẫu."
-            : (d.error ?? d.detail ?? `Lỗi ${r.status}`),
-        );
+        setLoi(await docLoiBrain(r, "dịch vụ tạo biểu mẫu"));
         return;
       }
-      const tep = d as BrainRenderedDocument;
+      const tep = (await r.json()) as BrainRenderedDocument;
       const byte = Uint8Array.from(atob(tep.noi_dung_base64), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(
         new Blob([byte], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }),
@@ -74,7 +70,13 @@ export default function NutBieuMau({
           {kq.thieu.length ? (
             <p className="text-amber-300">Còn thiếu (đã tô vàng trong tệp): {kq.thieu.join(", ")}.</p>
           ) : null}
-          {[...kq.canh_bao, ...kq.luu_y].map((x) => (
+          {/* Cảnh báo (phạm vi số liệu, dòng lệch) đứng trước và nổi hơn lưu ý chung. */}
+          {kq.canh_bao.map((x) => (
+            <p key={x} className="text-amber-300">
+              {x}
+            </p>
+          ))}
+          {kq.luu_y.map((x) => (
             <p key={x} className="text-zinc-500">
               {x}
             </p>

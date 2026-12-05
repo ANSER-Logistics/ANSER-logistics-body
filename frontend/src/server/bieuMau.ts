@@ -1,8 +1,8 @@
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ngayCuaVN } from "@/lib/ngayVN";
 import type { BrainDocumentParty, BrainDocumentRequest } from "@/server/brain";
 import { db } from "@/server/db/client";
-import { products } from "@/server/db/schema";
+import { products, salesInvoices } from "@/server/db/schema";
 import { getCustomerById } from "@/server/store/customers";
 import { getInvoiceDetail } from "@/server/store/history";
 import { listReceivables } from "@/server/store/receivables";
@@ -27,6 +27,12 @@ export type YeuCauBieuMau =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const vnd = (n: number) => `${n.toLocaleString("vi-VN")}₫`;
+
+/** Giờ:phút:giây theo giờ Việt Nam: đúng thứ người dùng thấy ở danh sách hoá đơn (ứng dụng chưa có số hoá đơn riêng). */
+const gioCuaVN = (t: Date) => new Date(t.getTime() + 7 * 3_600_000).toISOString().slice(11, 19);
+const nhanHoaDon = (t: Date) => `Bán lúc ${gioCuaVN(t)}`;
+
 async function benKhach(customerId: string | null | undefined, ten: string): Promise<BrainDocumentParty> {
   const k = customerId ? await getCustomerById(customerId) : undefined;
   if (!k) return { ten };
@@ -42,7 +48,16 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
     if (
       items.length === 0 ||
       items.length > 500 ||
-      !items.every((i) => UUID.test(i.productId) && Number.isFinite(i.quantity) && i.quantity > 0)
+      !items.every(
+        (i) =>
+          typeof i === "object" &&
+          i !== null &&
+          typeof i.productId === "string" &&
+          UUID.test(i.productId) &&
+          typeof i.quantity === "number" &&
+          Number.isFinite(i.quantity) &&
+          i.quantity > 0,
+      )
     ) {
       throw new YeuCauKhongHopLe("Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.");
     }
@@ -79,26 +94,58 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
   const doi_tac = await benKhach(invoice.customerId, invoice.customerName);
 
   if (yc.mau === "doi_chieu_cong_no") {
-    // Mọi hoá đơn ĐANG THEO DÕI công nợ của cùng khách: theo mã khách, hoặc theo tên với khách vãng lai.
+    // Khách KHÔNG có hồ sơ (vãng lai, hoặc hồ sơ đã bị xoá) không có gì nối các hoá đơn lại với nhau: hai người cùng ghi "Khách lẻ"
+    // là hai người. Chỉ lấy đúng hoá đơn đang mở, không gộp theo tên.
+    if (!invoice.customerId) {
+      return {
+        mau: yc.mau,
+        ben_lap,
+        doi_tac,
+        hoa_don: [
+          {
+            so: nhanHoaDon(invoice.createdAt),
+            ngay: ngayCuaVN(invoice.createdAt),
+            tong: invoice.total,
+            da_thu: ct.payments.reduce((s, p) => s + p.amount, 0),
+          },
+        ],
+        ghi_chu: [
+          "Khách không có hồ sơ trong hệ thống, nên biên bản chỉ gồm hoá đơn này. Tạo hồ sơ khách để đối chiếu nhiều hoá đơn.",
+        ],
+      };
+    }
+
+    // Mọi hoá đơn ĐANG THEO DÕI công nợ của cùng khách (có hạn, còn nợ).
     const { items } = await listReceivables();
-    const cung = items.filter((x) =>
-      invoice.customerId
-        ? x.customerId === invoice.customerId
-        : !x.customerId && x.customerName === invoice.customerName,
-    );
+    const cung = items.filter((x) => x.customerId === invoice.customerId);
     if (cung.length === 0) {
       throw new YeuCauKhongHopLe("Khách này không còn hoá đơn có hạn nào chưa thu đủ.");
+    }
+
+    // Hai phần KHÔNG nằm trong bảng, nên biên bản phải nói ra: khách ký một số thấp hơn thực tế là sai sổ.
+    const ghi_chu: string[] = [];
+    const khach = await getCustomerById(invoice.customerId);
+    if (khach?.openingDebt && khach.openingDebt > 0) {
+      ghi_chu.push(`Chưa gồm nợ đầu kỳ ${vnd(khach.openingDebt)} ghi ở hồ sơ khách (không có hạn, chưa trừ khoản đã thu).`);
+    }
+    const [chuaHan] = await db
+      .select({ n: sql<number>`count(*)::integer` })
+      .from(salesInvoices)
+      .where(and(eq(salesInvoices.customerId, invoice.customerId), isNull(salesInvoices.dueDate)));
+    if (chuaHan?.n) {
+      ghi_chu.push(`Chưa gồm ${chuaHan.n} hoá đơn không đặt hạn thanh toán: chưa biết hoá đơn đó còn nợ hay không.`);
     }
     return {
       mau: yc.mau,
       ben_lap,
       doi_tac,
       hoa_don: cung.map((x) => ({
-        so: x.invoiceId.slice(0, 8).toUpperCase(),
+        so: nhanHoaDon(x.createdAt),
         ngay: ngayCuaVN(x.createdAt),
         tong: x.total,
         da_thu: x.paid,
       })),
+      ghi_chu,
     };
   }
 
