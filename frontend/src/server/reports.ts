@@ -70,7 +70,7 @@ export async function getReportSummary() {
     dailyFlow.push({
       label: WEEKDAY_LABELS[day.getDay()],
       a: dayTx.filter((t) => t.type === "import").reduce((s, t) => s + t.quantity, 0),
-      b: dayTx.filter((t) => t.type === "export").reduce((s, t) => s + t.quantity, 0),
+      b: dayTx.filter((t) => t.type === "export").reduce((s, t) => s + Math.abs(t.quantity), 0),
     });
   }
 
