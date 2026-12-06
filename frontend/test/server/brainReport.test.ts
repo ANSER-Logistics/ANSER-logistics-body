@@ -177,14 +177,10 @@ describe("collectSaleLines", () => {
     expect((await collectSaleLines({ warehouseIds: [kho.id] })).lines.map((l) => l.product)).toEqual(["hoá đơn cũ"]);
   });
 
-  // schema.ts: sales_invoice_items.product_id là ON DELETE SET NULL và comment
-  // "lịch sử doanh thu phải đúng kể cả khi sản phẩm ... bị xoá". collectSaleLines
-  // INNER JOIN products (và lọc kho qua products.warehouse_id) nên xoá sản phẩm
-  // làm doanh thu cũ của nó biến mất khỏi báo cáo.
-  it.todo("BUG: xoá sản phẩm (deleteProduct) làm mất toàn bộ doanh thu cũ của nó khỏi báo cáo");
-
-  // it.fails: đỏ khi bug trên được sửa — lúc đó đổi thành `it` thường.
-  it.fails("(tái hiện) xoá sản phẩm thì doanh thu cũ của nó vẫn còn trong báo cáo", async () => {
+  // Ba ca dưới từng là `it.fails` tái hiện lỗi: collectSaleLines INNER JOIN products và lọc kho qua
+  // products.warehouse_id, nên xoá hay chuyển kho sản phẩm làm mất doanh thu cũ. #37 đã sửa
+  // (LEFT JOIN + invoiceInWarehouses), nên nay là test thường, canh lỗi không quay lại.
+  it("(tái hiện) xoá sản phẩm thì doanh thu cũ của nó vẫn còn trong báo cáo", async () => {
     const kho = await taoKho("Kho Hà Nội");
     const sp = await taoSanPham(kho.id, "VT001", "Dầu nhớt", 5_000);
     await ban(kho.id, "2026-05-01T03:00:00Z", [dong(sp.id, "Dầu nhớt")]);
@@ -196,7 +192,7 @@ describe("collectSaleLines", () => {
   });
 
   // Cùng gốc: lọc kho theo products.warehouse_id hiện tại thay vì sales_invoices.warehouse_id lúc bán.
-  it.fails("(tái hiện) chuyển sản phẩm sang kho khác không kéo doanh thu cũ đi theo", async () => {
+  it("(tái hiện) chuyển sản phẩm sang kho khác không kéo doanh thu cũ đi theo", async () => {
     const hn = await taoKho("Kho Hà Nội");
     const hcm = await taoKho("Kho HCM");
     const sp = await taoSanPham(hn.id, "VT001", "Dầu nhớt", 5_000);
@@ -207,12 +203,10 @@ describe("collectSaleLines", () => {
     expect((await collectSaleLines({ warehouseIds: [hn.id] })).total).toBe(1);
   });
 
-  // `since` tính theo giờ địa phương (setHours) nhưng `date` lấy theo UTC
-  // (toISOString). Đơn bán 06:30 ngày 01/04 giờ VN (= 23:30Z 31/03) bị ghi
-  // "2026-03-31" → nhảy sang tháng 3 / quý 1.
-  it.todo("BUG: ngày bán lấy theo UTC nên đơn 00:00–06:59 giờ VN bị tính vào ngày (và tháng/quý) trước");
+  // Từng là lỗi: `date` lấy theo UTC nên đơn 06:30 ngày 01/04 giờ VN (= 23:30Z 31/03) bị ghi "2026-03-31".
+  // #37 đã sửa (vnIsoDate); ca dưới canh lỗi không quay lại.
 
-  it.fails("(tái hiện) đơn 06:30 sáng 01/04 giờ VN được ghi ngày 2026-04-01", async () => {
+  it("(tái hiện) đơn 06:30 sáng 01/04 giờ VN được ghi ngày 2026-04-01", async () => {
     const kho = await taoKho("Kho Hà Nội");
     const sp = await taoSanPham(kho.id, "VT001", "Dầu nhớt", 5_000);
     await ban(kho.id, "2026-03-31T23:30:00Z", [dong(sp.id, "Dầu nhớt")]);

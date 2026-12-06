@@ -136,7 +136,9 @@ export default function BrainChat() {
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {health === "checking" && (
-          <p role="status" className="text-sm text-zinc-400">Đang kiểm tra trạng thái trò chuyện…</p>
+          <p role="status" className="text-sm text-zinc-400">
+            Đang kiểm tra trạng thái trò chuyện…
+          </p>
         )}
         {health === "off" && (
           <p role="status" className="text-sm text-zinc-300">
