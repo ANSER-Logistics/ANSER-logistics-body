@@ -55,7 +55,7 @@ coi là yêu cầu đã xác nhận).
 |---|---|---|---|---|
 | K1 | ~~`frontend/src/server/brain.ts` được commit với line ending CRLF~~ — **Đã xử lý 17/11/2026**: renormalize về LF ngay sau khi Brain PR #3 merge; CI giờ chặn file lưu CRLF | — | — | `da9d889` |
 | K2 | `README.md` bảo copy `frontend/.env.local.example` — **file này không tồn tại**; còn ghi "user lưu trong bộ nhớ" (đã lỗi thời, giờ ở Postgres) | Không cần — chỉ cần làm | Mẫu `.env.local` đầy đủ nằm trong `docs/onboarding/Onboarding_Playbook.md` §2.3 | Kiểm tra 22/10 |
-| K3 | CI đã chạy `pnpm db:migrate` + `pnpm build` trên Postgres service (job `build`) và unit test trên PGlite (job `test`). **Còn lại**: test tích hợp gọi code app qua `src/server/db/client.ts` — driver `@neondatabase/serverless` đi qua WebSocket nên không nói chuyện được với Postgres thường. Cần chọn: thêm WebSocket proxy của Neon vào CI, hay chọn driver theo biến môi trường | Trưởng nhóm + Database Engineer | Unit test thay `client.ts` bằng PGlite (`frontend/test/db.ts`), không cần quyết định này | `.github/workflows/ci.yml` |
+| K3 | CI đã chạy `pnpm db:migrate` + `pnpm build` trên Postgres service (job `build`) và unit test trên PGlite (job `test`). **Còn lại**: test tích hợp gọi code app qua `src/server/db/client.ts` — driver `@neondatabase/serverless` đi qua WebSocket nên không nói chuyện được với Postgres thường. Cần chọn: thêm WebSocket proxy của Neon vào CI, hay chọn driver theo biến môi trường | Trưởng Nhóm | Unit test thay `client.ts` bằng PGlite (`frontend/test/db.ts`), không cần quyết định này | `.github/workflows/ci.yml` |
 | K4 | Workflow lịch sử thực thi (M2) và mô-đun vận tải | Chú Quyết | Ngoài phạm vi | [CL] |
 
 ## 6. Quy chuẩn làm việc
@@ -63,7 +63,7 @@ coi là yêu cầu đã xác nhận).
 | # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
 |---|---|---|---|---|
 | S1 | **Quy chuẩn viết code** (`docs/standards/`, file riêng — chưa viết) | Trưởng nhóm + cả nhóm bàn | Theo `docs/onboarding/Onboarding_Playbook.md` §3.2 và §8 | Bàn 01/11/2026 |
-| S2 | **`CLAUDE.md` cho AI assistant**: hiện `frontend/CLAUDE.md` là nhật ký phiên làm việc, không phải quy tắc — mà Claude Code nạp file này vào **mọi** phiên như chỉ dẫn | Trưởng nhóm | Giữ nguyên | Bàn 01/11/2026 |
+| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
 
 **Bản nháp S1 — gom từ những quy tắc đã có trong repo, để nhóm bàn, chưa phải quy chuẩn:**
 
