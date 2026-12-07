@@ -73,9 +73,7 @@ export default function LegalUpdatesPanel() {
       if (!r.ok) {
         // Lỗi nối giữa hai máy chủ mang địa chỉ nội bộ: khách chỉ cần biết là chưa kiểm được.
         const noiHong = d.kind === "unreachable" || d.kind === "timeout" || d.kind === "not_configured";
-        setLoi(
-          noiHong ? "chưa nối được dịch vụ đọc văn bản." : (d.detail ?? d.error ?? `Lỗi ${r.status}`),
-        );
+        setLoi(noiHong ? "chưa nối được dịch vụ đọc văn bản." : (d.detail ?? d.error ?? `Lỗi ${r.status}`));
         return;
       }
       setData(d as BrainLegalUpdates);
@@ -158,9 +156,7 @@ export default function LegalUpdatesPanel() {
                   <a href={lienKetAnToan(n.url)} target="_blank" rel="noopener noreferrer" className="hover:underline">
                     {n.ten}
                   </a>
-                  <span
-                    className={!n.ok ? "text-red-300" : ketQuaCu ? "text-amber-300" : "text-emerald-400"}
-                  >
+                  <span className={!n.ok ? "text-red-300" : ketQuaCu ? "text-amber-300" : "text-emerald-400"}>
                     {!n.ok ? "Chưa tin được" : ketQuaCu ? "Theo lần kiểm trước" : "Đọc được"}
                   </span>
                 </p>
@@ -190,9 +186,7 @@ export default function LegalUpdatesPanel() {
                 type="button"
                 onClick={() => setChiLienQuan(gia)}
                 className={`px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  chiLienQuan === gia
-                    ? "border-b-2 border-sky-500 text-white"
-                    : "text-zinc-500 hover:text-zinc-300"
+                  chiLienQuan === gia ? "border-b-2 border-sky-500 text-white" : "text-zinc-500 hover:text-zinc-300"
                 }`}
               >
                 {nhan}
@@ -202,8 +196,7 @@ export default function LegalUpdatesPanel() {
 
           {hien.length === 0 ? (
             <p className="text-sm text-zinc-400">
-              Không có văn bản nào trong mục này ở lần kiểm này. Điều đó không có nghĩa là không có quy
-              định mới.
+              Không có văn bản nào trong mục này ở lần kiểm này. Điều đó không có nghĩa là không có quy định mới.
             </p>
           ) : (
             <ul className="space-y-2">

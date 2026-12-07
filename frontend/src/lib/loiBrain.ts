@@ -7,7 +7,12 @@
  * lỗi 4xx của Brain (tổng không khớp, ngày sai) chỉ hiện nhãn đó.
  */
 export async function docLoiBrain(r: Response, nhanDichVu = "dịch vụ AI"): Promise<string> {
-  const d = (await r.json().catch(() => ({}))) as { kind?: unknown; detail?: unknown; error?: unknown; message?: unknown };
+  const d = (await r.json().catch(() => ({}))) as {
+    kind?: unknown;
+    detail?: unknown;
+    error?: unknown;
+    message?: unknown;
+  };
   if (d.kind === "unreachable" || d.kind === "timeout" || d.kind === "not_configured") {
     return `Chưa nối được ${nhanDichVu}.`;
   }

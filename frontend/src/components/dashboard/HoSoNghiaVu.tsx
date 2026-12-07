@@ -69,9 +69,7 @@ export default function HoSoNghiaVu({
           <select
             className={O_NHAP}
             value={hoSo.loai_hinh ?? ""}
-            onChange={(e) =>
-              dat({ loai_hinh: (e.target.value || null) as "dntn_hop_danh" | "khac" | null })
-            }
+            onChange={(e) => dat({ loai_hinh: (e.target.value || null) as "dntn_hop_danh" | "khac" | null })}
           >
             <option value="">Chưa rõ</option>
             <option value="dntn_hop_danh">Doanh nghiệp tư nhân, hợp danh</option>
@@ -106,9 +104,7 @@ export default function HoSoNghiaVu({
           <select
             className={O_NHAP}
             value={hoSo.pccc ?? ""}
-            onChange={(e) =>
-              dat({ pccc: (e.target.value || null) as BrainObligationProfile["pccc"] })
-            }
+            onChange={(e) => dat({ pccc: (e.target.value || null) as BrainObligationProfile["pccc"] })}
           >
             <option value="">Chưa rõ</option>
             <option value="phu_luc_2">Phụ lục II</option>
@@ -148,9 +144,7 @@ export default function HoSoNghiaVu({
                 className={O_NHAP}
                 maxLength={60}
                 value={x.ten}
-                onChange={(e) =>
-                  dat({ phuong_tien: xe.map((y, j) => (j === i ? { ...y, ten: e.target.value } : y)) })
-                }
+                onChange={(e) => dat({ phuong_tien: xe.map((y, j) => (j === i ? { ...y, ten: e.target.value } : y)) })}
               />
             </label>
             {GIAY_XE.map(([truong, nhan]) => (
@@ -162,9 +156,7 @@ export default function HoSoNghiaVu({
                   value={x[truong] ?? ""}
                   onChange={(e) =>
                     dat({
-                      phuong_tien: xe.map((y, j) =>
-                        j === i ? { ...y, [truong]: e.target.value || null } : y,
-                      ),
+                      phuong_tien: xe.map((y, j) => (j === i ? { ...y, [truong]: e.target.value || null } : y)),
                     })
                   }
                 />

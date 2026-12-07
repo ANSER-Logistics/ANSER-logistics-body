@@ -51,9 +51,7 @@ function guiDi(hoSo: BrainObligationProfile): BrainObligationProfile {
 
 function ConLai({ m }: { m: BrainObligation }) {
   if (m.tinh_trang === "da_qua") {
-    return (
-      <span className="font-semibold text-red-400">đã qua {-m.con_ngay} ngày, kiểm đã làm chưa</span>
-    );
+    return <span className="font-semibold text-red-400">đã qua {-m.con_ngay} ngày, kiểm đã làm chưa</span>;
   }
   if (m.tinh_trang === "hom_nay") return <span className="font-semibold text-red-400">hôm nay</span>;
   return (
@@ -88,9 +86,7 @@ function Dong({ m }: { m: BrainObligation }) {
         </p>
       ) : null}
       {m.ap_dung === "chua_biet" ? (
-        <p className="mt-1 text-xs text-amber-300/90">
-          Chưa biết có áp dụng không.{m.cau_hoi ? ` ${m.cau_hoi}` : ""}
-        </p>
+        <p className="mt-1 text-xs text-amber-300/90">Chưa biết có áp dụng không.{m.cau_hoi ? ` ${m.cau_hoi}` : ""}</p>
       ) : null}
       {m.ghi_chu.map((g) => (
         <p key={g} className="mt-1 text-xs text-zinc-500">
@@ -217,7 +213,12 @@ export default function ObligationsPanel() {
             >
               {busy ? "Đang tính…" : "Lưu và tính lại"}
             </button>
-            <button type="button" onClick={xoaHoSo} disabled={busy} className="ml-3 text-xs text-zinc-500 hover:text-red-300">
+            <button
+              type="button"
+              onClick={xoaHoSo}
+              disabled={busy}
+              className="ml-3 text-xs text-zinc-500 hover:text-red-300"
+            >
               Xoá hồ sơ đã nhớ
             </button>
           </div>
