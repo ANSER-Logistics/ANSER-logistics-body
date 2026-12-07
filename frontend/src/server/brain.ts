@@ -41,11 +41,7 @@ export class BrainError extends Error {
   /** Chỉ có khi kind === "overloaded" — số giây Brain đề nghị chờ. */
   readonly retryAfterSeconds?: number;
 
-  constructor(
-    kind: BrainErrorKind,
-    message: string,
-    opts: { status?: number; retryAfterSeconds?: number } = {},
-  ) {
+  constructor(kind: BrainErrorKind, message: string, opts: { status?: number; retryAfterSeconds?: number } = {}) {
     super(message);
     this.name = "BrainError";
     this.kind = kind;
@@ -96,9 +92,7 @@ export function brainErrorToHttp(error: unknown): {
       detail: err.message,
       ...(err.retryAfterSeconds ? { retry_after_s: err.retryAfterSeconds } : {}),
     },
-    ...(err.retryAfterSeconds
-      ? { headers: { "Retry-After": String(err.retryAfterSeconds) } }
-      : {}),
+    ...(err.retryAfterSeconds ? { headers: { "Retry-After": String(err.retryAfterSeconds) } } : {}),
   };
 }
 
@@ -143,10 +137,7 @@ export function isBrainConfigured(): boolean {
 function brainUrl(path: string): string {
   const base = process.env.BRAIN_URL;
   if (!base) {
-    throw new BrainError(
-      "not_configured",
-      "Chưa cấu hình BRAIN_URL — Body không biết gọi Brain ở đâu.",
-    );
+    throw new BrainError("not_configured", "Chưa cấu hình BRAIN_URL — Body không biết gọi Brain ở đâu.");
   }
   return `${base.replace(/\/$/, "")}${path}`;
 }
@@ -172,10 +163,7 @@ export type BrainIdentity = {
 function transportError(error: unknown, url: string, path: string, op: Op): BrainError {
   // AbortSignal.timeout() ném TimeoutError; mọi thứ khác là không nối được.
   if (error instanceof DOMException && error.name === "TimeoutError") {
-    return new BrainError(
-      "timeout",
-      `Brain không trả lời trong ${timeoutMs(op) / 1000}s (${path}).`,
-    );
+    return new BrainError("timeout", `Brain không trả lời trong ${timeoutMs(op) / 1000}s (${path}).`);
   }
   return new BrainError(
     "unreachable",
@@ -236,11 +224,7 @@ async function parseResponse<T>(response: Response, path: string): Promise<T> {
       } catch {
         /* không phải JSON — giữ nguyên văn */
       }
-      throw new BrainError(
-        "not_ready",
-        ly || "Một thành phần của Brain chưa sẵn sàng.",
-        { status: 503 },
-      );
+      throw new BrainError("not_ready", ly || "Một thành phần của Brain chưa sẵn sàng.", { status: 503 });
     }
     if (response.status === 401 || response.status === 403) {
       throw new BrainError("unauthorized", "BRAIN_API_TOKEN sai hoặc thiếu.", {
@@ -322,6 +306,9 @@ export async function checkBrainHealth(): Promise<
 // Hội thoại
 // ---------------------------------------------------------------------------
 
+/** Một lượt hội thoại trước câu hiện tại. Hợp đồng `history` của `/chat`: Body#28, Brain#128. */
+export type BrainChatTurn = { role: "user" | "assistant"; content: string };
+
 export type BrainChatResponse = {
   answer: string;
   sources?: string[] | null;
@@ -348,12 +335,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function askBrain(
   message: string,
   identity: BrainIdentity,
+  // Luôn gửi, kể cả rỗng: vắng trường thì Brain lùi về đọc 6 bảng chat không tồn tại (Body#28).
+  history: BrainChatTurn[] = [],
 ): Promise<BrainChatResponse & { taskId: string }> {
   const accepted = await callBrain<TaskAccepted>("/chat", "chat", {
     method: "POST",
     identity,
     // Brain lấy danh tính từ header khi có; thân request giữ cho tương thích.
-    body: { user_id: identity.userId, store_id: identity.warehouseId, message },
+    body: { user_id: identity.userId, store_id: identity.warehouseId, message, history },
   });
 
   if (!accepted?.task_id) {
@@ -419,7 +408,16 @@ export type BrainReport = {
   granularity: string;
   periods: Array<Record<string, number | string | null>>;
   products: Array<Record<string, number | string | boolean | null>>;
-  explain: { cogs_coverage_pct: number; confidence: string; formula: string; period_count: number };
+  explain: {
+    /**
+     * `null` = CHƯA ĐO ĐƯỢC tỷ lệ phủ giá vốn, không phải bằng 0. Brain trả `null`
+     * khi báo cáo không có dòng bán nào (rỗng, hoặc chỉ có chi phí).
+     */
+    cogs_coverage_pct: number | null;
+    confidence: string;
+    formula: string;
+    period_count: number;
+  };
   warnings: string[];
 };
 
@@ -483,7 +481,6 @@ export async function auditInventory(req: {
   });
 }
 
-
 /**
  * Gửi multipart lên Brain. Ba đường dùng chung: nạp bảng N-X-T, nạp tài liệu
  * vào kho tri thức, và đọc ảnh hoá đơn nhà xe.
@@ -491,7 +488,7 @@ export async function auditInventory(req: {
  * KHÔNG đặt Content-Type: fetch phải tự sinh boundary. Đặt tay là hỏng — server
  * không tách được các phần và báo "thiếu file", một lỗi rất khó đoán ra.
  */
-async function uploadToBrain<T>(path: string, form: FormData): Promise<T> {
+async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vision" = "upload"): Promise<T> {
   const url = brainUrl(path);
   const headers: Record<string, string> = {};
   const token = process.env.BRAIN_API_TOKEN;
@@ -503,11 +500,11 @@ async function uploadToBrain<T>(path: string, form: FormData): Promise<T> {
       method: "POST",
       headers,
       body: form,
-      signal: AbortSignal.timeout(TIMEOUT_MS.upload),
+      signal: AbortSignal.timeout(timeoutMs(op)),
       cache: "no-store",
     });
   } catch (error) {
-    throw transportError(error, url, path, "upload");
+    throw transportError(error, url, path, op);
   }
   return parseResponse<T>(response, path);
 }
@@ -644,7 +641,7 @@ export type BrainFreightInvoice = {
 export async function readFreightInvoice(file: File): Promise<BrainFreightInvoice> {
   const form = new FormData();
   form.append("file", file, file.name);
-  return uploadToBrain<BrainFreightInvoice>("/ocr/freight", form);
+  return uploadToBrain<BrainFreightInvoice>("/ocr/freight", form, "vision");
 }
 
 // ---------------------------------------------------------------------------
@@ -698,21 +695,19 @@ export async function uploadKnowledgeDocument(
 
 export async function listKnowledgeDocuments(workspaceId: string): Promise<BrainDocument[]> {
   const q = new URLSearchParams({ workspace_id: workspaceId });
-  const r = await callBrain<{ documents: BrainDocument[] }>(
-    `/knowledge/documents?${q}`, "tool", { method: "GET" },
-  );
+  const r = await callBrain<{ documents: BrainDocument[] }>(`/knowledge/documents?${q}`, "tool", { method: "GET" });
   return r.documents ?? [];
 }
 
-export async function deleteKnowledgeDocument(
-  workspaceId: string, source: string,
-): Promise<void> {
+export async function deleteKnowledgeDocument(workspaceId: string, source: string): Promise<void> {
   const q = new URLSearchParams({ workspace_id: workspaceId, source });
   await callBrain(`/knowledge/documents?${q}`, "tool", { method: "DELETE" });
 }
 
 export async function searchKnowledge(
-  workspaceId: string, query: string, topK = 5,
+  workspaceId: string,
+  query: string,
+  topK = 5,
 ): Promise<{ passages: BrainPassage[]; empty_reason: string | null }> {
   return callBrain("/knowledge/search", "tool", {
     method: "POST",
@@ -767,10 +762,7 @@ export type BrainInventoryImport = {
  * `audit` có thể là null — khi đó `audit_skipped_reason` nói vì sao, và giao
  * diện PHẢI hiện lý do đó chứ không được coi như "không có lỗi nào".
  */
-export async function importInventoryFile(
-  file: File,
-  opts: { sheet?: string } = {},
-): Promise<BrainInventoryImport> {
+export async function importInventoryFile(file: File, opts: { sheet?: string } = {}): Promise<BrainInventoryImport> {
   const form = new FormData();
   form.append("file", file, file.name);
   if (opts.sheet) form.append("sheet", opts.sheet);
@@ -898,10 +890,7 @@ export type BrainProductImport = {
   audit_skipped_reason: string | null;
 };
 
-export async function importProductFile(
-  file: File,
-  opts: { sheet?: string } = {},
-): Promise<BrainProductImport> {
+export async function importProductFile(file: File, opts: { sheet?: string } = {}): Promise<BrainProductImport> {
   const form = new FormData();
   form.append("file", file, file.name);
   if (opts.sheet) form.append("sheet", opts.sheet);
@@ -949,10 +938,7 @@ export type BrainPeriodDiff = {
  * `truoc` phải là bản xuất SỚM hơn. Truyền ngược thì Brain từ chối so và nói rõ
  * là nhầm thứ tự, chứ không im lặng cho ra kết quả vô nghĩa.
  */
-export async function comparePeriods(
-  truoc: BrainPeriodSide,
-  sau: BrainPeriodSide,
-): Promise<BrainPeriodDiff> {
+export async function comparePeriods(truoc: BrainPeriodSide, sau: BrainPeriodSide): Promise<BrainPeriodDiff> {
   return callBrain<BrainPeriodDiff>("/tools/period-diff", "tool", {
     method: "POST",
     body: { truoc, sau },

@@ -117,7 +117,10 @@ export default function EinvoicePanel() {
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <O nhan={`Ký hiệu ${hd.hoa_don.ky_hieu || "?"}, ngày ${hd.hoa_don.ngay_lap || "?"}`} gia_tri={`Số ${hd.hoa_don.so || "?"}`} />
+            <O
+              nhan={`Ký hiệu ${hd.hoa_don.ky_hieu || "?"}, ngày ${hd.hoa_don.ngay_lap || "?"}`}
+              gia_tri={`Số ${hd.hoa_don.so || "?"}`}
+            />
             <O nhan={hd.ly_do_chieu} gia_tri={hd.chieu ? CHIEU[hd.chieu] : "Chưa rõ chiều"} />
             <O nhan={`Tổng thanh toán (${hd.hoa_don.tien_te ?? "VND"})`} gia_tri={so(hd.hoa_don.tong_thanh_toan)} />
             <O
@@ -208,7 +211,10 @@ export default function EinvoicePanel() {
               {data.khop.length ? (
                 <ul className="space-y-1.5 text-sm">
                   {data.khop.map((k) => (
-                    <li key={`${k.viTri}-${k.stt}`} className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2">
+                    <li
+                      key={`${k.viTri}-${k.stt}`}
+                      className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2"
+                    >
                       Dòng {k.stt} “{k.ten}”: <KhopKho k={k} />
                     </li>
                   ))}
