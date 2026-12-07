@@ -50,7 +50,12 @@ export default function ReceivablesPanel() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <O nhan="Còn phải thu (có hạn)" gia_tri={vnd(s.all.amount)} phu={`${s.all.count} hoá đơn`} />
         <O nhan="Đã quá hạn" gia_tri={vnd(s.overdue.amount)} phu={`${s.overdue.count} hoá đơn`} tone="text-red-400" />
-        <O nhan="Đến hạn trong 7 ngày" gia_tri={vnd(s.dueSoon.amount)} phu={`${s.dueSoon.count} hoá đơn`} tone="text-amber-300" />
+        <O
+          nhan="Đến hạn trong 7 ngày"
+          gia_tri={vnd(s.dueSoon.amount)}
+          phu={`${s.dueSoon.count} hoá đơn`}
+          tone="text-amber-300"
+        />
         <O
           nhan="Nợ đầu kỳ (không có hạn)"
           gia_tri={data.openingDebt.count ? vnd(data.openingDebt.amount) : "chưa có"}
@@ -110,9 +115,9 @@ export default function ReceivablesPanel() {
 
       {data.noDueDate.count > 0 ? (
         <p className="text-xs leading-relaxed text-zinc-500">
-          {data.noDueDate.count.toLocaleString("vi-VN")} hoá đơn chưa đặt hạn thanh toán nên chưa xác định
-          được là còn nợ hay không, và không nằm trong các số ở trên. Muốn theo dõi khoản nào thì mở
-          hoá đơn đó ở trang Bán hàng và đặt hạn.
+          {data.noDueDate.count.toLocaleString("vi-VN")} hoá đơn chưa đặt hạn thanh toán nên chưa xác định được là còn
+          nợ hay không, và không nằm trong các số ở trên. Muốn theo dõi khoản nào thì mở hoá đơn đó ở trang Bán hàng và
+          đặt hạn.
         </p>
       ) : null}
 

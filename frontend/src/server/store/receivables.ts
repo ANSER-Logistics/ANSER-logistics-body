@@ -45,8 +45,7 @@ export async function listReceivables(bayGio = new Date()) {
       const paid = Number(h.daThu);
       const hanNgay = ngayCuaVN(h.dueDate as Date);
       const conNgay = cachNgay(homNay, hanNgay);
-      const nhom: Nhom =
-        conNgay < 0 ? "qua_han" : conNgay <= SAP_DEN_HAN_NGAY ? "sap_den_han" : "chua_den_han";
+      const nhom: Nhom = conNgay < 0 ? "qua_han" : conNgay <= SAP_DEN_HAN_NGAY ? "sap_den_han" : "chua_den_han";
       return {
         invoiceId: h.id,
         customerId: h.customerId,
@@ -147,7 +146,9 @@ export async function addPayment(input: {
     if (!h) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
     // Không có khoản thu trước ngày lập hoá đơn (so theo ngày Việt Nam).
     if (input.paidAt && ngayCuaVN(input.paidAt) < ngayCuaVN(h.createdAt)) {
-      throw new InvalidPaymentError(`Ngày thu không được trước ngày lập hoá đơn (${ngayCuaVN(h.createdAt).split("-").reverse().join("/")}).`);
+      throw new InvalidPaymentError(
+        `Ngày thu không được trước ngày lập hoá đơn (${ngayCuaVN(h.createdAt).split("-").reverse().join("/")}).`,
+      );
     }
 
     const [d] = await tx
@@ -157,9 +158,7 @@ export async function addPayment(input: {
     const daThu = Number(d?.tong ?? 0);
     const sau = daThu + amount;
     if (sau > h.total) {
-      throw new InvalidPaymentError(
-        `Thu vượt số còn nợ: còn ${(h.total - daThu).toLocaleString("vi-VN")} đồng.`,
-      );
+      throw new InvalidPaymentError(`Thu vượt số còn nợ: còn ${(h.total - daThu).toLocaleString("vi-VN")} đồng.`);
     }
     if (sau < 0) throw new InvalidPaymentError("Tổng đã thu không thể âm.");
 
@@ -178,11 +177,7 @@ export async function addPayment(input: {
 }
 
 export async function setDueDate(invoiceId: string, han: Date | null) {
-  const [h] = await db
-    .update(salesInvoices)
-    .set({ dueDate: han })
-    .where(eq(salesInvoices.id, invoiceId))
-    .returning();
+  const [h] = await db.update(salesInvoices).set({ dueDate: han }).where(eq(salesInvoices.id, invoiceId)).returning();
   if (!h) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
   return h;
 }

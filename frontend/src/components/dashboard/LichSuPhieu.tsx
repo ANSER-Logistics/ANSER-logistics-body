@@ -16,13 +16,7 @@ const LOAI: Record<string, { nhan: string; mau: string }> = {
 
 const so = (n: number) => n.toLocaleString("vi-VN");
 
-export default function LichSuPhieu({
-  warehouseIds,
-  khoaTaiLai,
-}: {
-  warehouseIds: string[];
-  khoaTaiLai: number;
-}) {
+export default function LichSuPhieu({ warehouseIds, khoaTaiLai }: { warehouseIds: string[]; khoaTaiLai: number }) {
   const [loai, setLoai] = useState("");
   const [hoaDon, setHoaDon] = useState<string | null>(null);
   const { loc, doi, data, loi, dangTai } = useLichSu<Ketqua>(
