@@ -177,9 +177,7 @@ export default function CustomersPage() {
                     <td className="px-5 py-3 font-medium">
                       {c.name}
                       {c.taxCode ? (
-                        <span className="block font-mono text-xs font-normal text-zinc-500">
-                          MST {c.taxCode}
-                        </span>
+                        <span className="block font-mono text-xs font-normal text-zinc-500">MST {c.taxCode}</span>
                       ) : null}
                     </td>
                     <td className="px-5 py-3 text-zinc-400">
@@ -258,11 +256,7 @@ export default function CustomersPage() {
                 {mst.chuan ? (
                   <p
                     className={`mt-1.5 text-xs ${
-                      mst.hopLe === false
-                        ? "text-red-400"
-                        : mst.hopLe
-                          ? "text-emerald-400"
-                          : "text-amber-300"
+                      mst.hopLe === false ? "text-red-400" : mst.hopLe ? "text-emerald-400" : "text-amber-300"
                     }`}
                   >
                     {mst.hopLe ? "Đúng số kiểm tra (chưa tra xem doanh nghiệp còn hoạt động)." : mst.lyDo}
