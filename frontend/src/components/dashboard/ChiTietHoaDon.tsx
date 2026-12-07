@@ -73,9 +73,7 @@ export default function ChiTietHoaDon({ id, dong }: { id: string; dong: () => vo
               <tbody>
                 {data.items.map((d) => (
                   <tr key={d.id} className="border-b border-white/[0.05]">
-                    <td className="py-2 pr-3 font-mono text-xs text-zinc-500">
-                      {d.productCode ?? "—"}
-                    </td>
+                    <td className="py-2 pr-3 font-mono text-xs text-zinc-500">{d.productCode ?? "—"}</td>
                     <td className="py-2 pr-3">{d.productName}</td>
                     <td className="py-2 pr-3 text-right text-zinc-400">
                       {d.quantity} {d.unit}

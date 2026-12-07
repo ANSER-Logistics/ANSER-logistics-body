@@ -24,17 +24,11 @@ export function boDau(chuoi: string): string {
  * Từ toàn chữ số còn được so với từng trường đã bỏ hết ký tự không phải số.
  * Từ khoá rỗng thì khớp tất cả.
  */
-export function khopTuKhoa(
-  tuKhoa: string,
-  ...truong: (string | null | undefined)[]
-): boolean {
+export function khopTuKhoa(tuKhoa: string, ...truong: (string | null | undefined)[]): boolean {
   const cacTu = boDau(tuKhoa).split(" ").filter(Boolean);
   if (cacTu.length === 0) return true;
 
   const chu = truong.map((t) => boDau(t ?? ""));
   const so = chu.map((t) => t.replace(/\D/g, ""));
-  return cacTu.every(
-    (tu) =>
-      chu.some((t) => t.includes(tu)) || (/^\d+$/.test(tu) && so.some((t) => t.includes(tu))),
-  );
+  return cacTu.every((tu) => chu.some((t) => t.includes(tu)) || (/^\d+$/.test(tu) && so.some((t) => t.includes(tu))));
 }

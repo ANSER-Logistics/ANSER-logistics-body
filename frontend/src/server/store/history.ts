@@ -1,13 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
-import {
-  inventoryTransactions,
-  products,
-  salesInvoiceItems,
-  salesInvoices,
-  warehouses,
-} from "@/server/db/schema";
+import { inventoryTransactions, products, salesInvoiceItems, salesInvoices, warehouses } from "@/server/db/schema";
 
 /**
  * Tra lại phiếu kho và hoá đơn của bất kỳ khoảng ngày nào, có tìm theo chữ và
@@ -66,9 +60,7 @@ export async function searchTransactions(loc: KhoangTraCuu & { type?: string }) 
 
   const khop = rows
     .slice(0, TRAN_DOC)
-    .filter((r) =>
-      khopTuKhoa(loc.tuKhoa ?? "", r.productCode, r.productName, r.counterparty, r.note),
-    );
+    .filter((r) => khopTuKhoa(loc.tuKhoa ?? "", r.productCode, r.productName, r.counterparty, r.note));
 
   return {
     transactions: catTrang(khop, loc.trang, loc.moiTrang),
@@ -77,9 +69,7 @@ export async function searchTransactions(loc: KhoangTraCuu & { type?: string }) 
   };
 }
 
-export type TransactionHistoryRow = Awaited<
-  ReturnType<typeof searchTransactions>
->["transactions"][number];
+export type TransactionHistoryRow = Awaited<ReturnType<typeof searchTransactions>>["transactions"][number];
 
 export async function searchInvoices(loc: KhoangTraCuu) {
   const dk: SQL[] = [];
@@ -106,7 +96,12 @@ export async function searchInvoices(loc: KhoangTraCuu) {
       })
       .from(salesInvoiceItems)
       .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
-      .where(inArray(salesInvoiceItems.invoiceId, trongTran.map((h) => h.id)));
+      .where(
+        inArray(
+          salesInvoiceItems.invoiceId,
+          trongTran.map((h) => h.id),
+        ),
+      );
     const theoHoaDon = new Map<string, string[]>();
     for (const d of dong) {
       const ds = theoHoaDon.get(d.invoiceId) ?? [];

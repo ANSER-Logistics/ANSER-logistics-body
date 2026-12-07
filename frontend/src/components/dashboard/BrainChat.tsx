@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { CHAT_OFF_MESSAGE, isMockReply, readChatHealth } from "./brainChatHealth.mjs";
 
 /**
  * Khung hỏi đáp với Brain — nút nổi, dùng được ở mọi trang trong dashboard.
@@ -31,10 +32,23 @@ const SUGGESTIONS = [
 
 export default function BrainChat() {
   const [open, setOpen] = useState(false);
+  const [health, setHealth] = useState<"checking" | Awaited<ReturnType<typeof readChatHealth>>>("checking");
+  const chatLocked = health === "checking" || health === "off";
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void readChatHealth().then((state) => {
+      if (current) setHealth(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -42,7 +56,21 @@ export default function BrainChat() {
 
   async function send(text: string) {
     const question = text.trim();
-    if (!question || busy) return;
+    if (!question || busy || chatLocked) return;
+
+    // Hội thoại chỉ sống trong state này (không lưu DB): gửi kèm các lượt trước để Brain hiểu câu
+    // nối tiếp. Bỏ bong bóng lỗi. `text` của Brain là nguyên `answer` — nhánh "giải thích số" bên
+    // Brain tìm khối JSON trong đó. Cắt 4000 ký tự vì route và Brain từ chối tin dài hơn.
+    const history = messages
+      .flatMap((m) =>
+        m.role === "user"
+          ? [{ role: "user", content: m.text }]
+          : m.role === "brain"
+            ? [{ role: "assistant", content: m.text }]
+            : [],
+      )
+      .slice(-6)
+      .map((t) => ({ ...t, content: t.content.slice(0, 4000) }));
 
     setMessages((m) => [...m, { role: "user", text: question }]);
     setInput("");
@@ -52,7 +80,7 @@ export default function BrainChat() {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: question }),
+        body: JSON.stringify({ message: question, history }),
       });
       const data = await res.json().catch(() => ({}));
 
@@ -69,15 +97,18 @@ export default function BrainChat() {
         return;
       }
 
+      if (isMockReply(data.reply)) {
+        setMessages((m) => [...m, { role: "error", text: CHAT_OFF_MESSAGE }]);
+        setHealth("off");
+        return;
+      }
+
       setMessages((m) => [
         ...m,
         { role: "brain", text: data.reply ?? "", confidence: data.confidence, sources: data.sources },
       ]);
     } catch (e) {
-      setMessages((m) => [
-        ...m,
-        { role: "error", text: e instanceof Error ? e.message : String(e) },
-      ]);
+      setMessages((m) => [...m, { role: "error", text: e instanceof Error ? e.message : String(e) }]);
     } finally {
       setBusy(false);
     }
@@ -87,7 +118,10 @@ export default function BrainChat() {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setHealth("checking");
+          setOpen(true);
+        }}
         className="fixed right-6 bottom-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-2xl shadow-lg shadow-violet-900/40 transition-transform hover:-translate-y-0.5"
         title="Hỏi ANSER"
         aria-label="Hỏi ANSER"
@@ -115,7 +149,17 @@ export default function BrainChat() {
       </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
-        {messages.length === 0 && (
+        {health === "checking" && (
+          <p role="status" className="text-sm text-zinc-400">
+            Đang kiểm tra trạng thái trò chuyện…
+          </p>
+        )}
+        {health === "off" && (
+          <p role="status" className="text-sm text-zinc-300">
+            {CHAT_OFF_MESSAGE}
+          </p>
+        )}
+        {messages.length === 0 && !chatLocked && (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-zinc-500">Thử hỏi:</p>
             {SUGGESTIONS.map((s) => (
@@ -148,9 +192,7 @@ export default function BrainChat() {
               <div key={i} className="rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5">
                 <p className="text-xs font-bold text-red-400">Không trả lời được</p>
                 <p className="mt-1 text-sm whitespace-pre-wrap text-red-300/90">{m.text}</p>
-                {m.retryAfter && (
-                  <p className="mt-1 text-xs text-red-300/70">Thử lại sau {m.retryAfter} giây.</p>
-                )}
+                {m.retryAfter && <p className="mt-1 text-xs text-red-300/70">Thử lại sau {m.retryAfter} giây.</p>}
               </div>
             );
           }
@@ -161,7 +203,8 @@ export default function BrainChat() {
               </p>
               {(m.confidence !== null && m.confidence !== undefined) || m.sources?.length ? (
                 <p className="pl-1 text-xs text-zinc-500">
-                  {m.confidence !== null && m.confidence !== undefined &&
+                  {m.confidence !== null &&
+                    m.confidence !== undefined &&
                     `độ tin cậy ${Math.round(m.confidence * 100)}%`}
                   {m.sources?.length ? ` · nguồn: ${m.sources.join(", ")}` : ""}
                 </p>
@@ -187,6 +230,7 @@ export default function BrainChat() {
       >
         <input
           value={input}
+          disabled={chatLocked}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi về doanh thu, tồn kho, lãi lỗ..."
           maxLength={4000}
@@ -194,7 +238,7 @@ export default function BrainChat() {
         />
         <button
           type="submit"
-          disabled={busy || !input.trim()}
+          disabled={chatLocked || busy || !input.trim()}
           className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black disabled:opacity-40"
         >
           Gửi
