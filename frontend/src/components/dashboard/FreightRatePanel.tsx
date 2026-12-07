@@ -140,7 +140,12 @@ export default function FreightRatePanel() {
   const oChu = (nhan: string, truong: keyof typeof hoi, them: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="space-y-1 text-xs text-zinc-400">
       {nhan}
-      <input className={O_NHAP} value={hoi[truong]} onChange={(e) => setHoi({ ...hoi, [truong]: e.target.value })} {...them} />
+      <input
+        className={O_NHAP}
+        value={hoi[truong]}
+        onChange={(e) => setHoi({ ...hoi, [truong]: e.target.value })}
+        {...them}
+      />
     </label>
   );
 
@@ -158,11 +163,20 @@ export default function FreightRatePanel() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="space-y-1 text-xs text-zinc-400">
             Tên nhà xe (nếu bảng không ghi)
-            <input className={O_NHAP} maxLength={100} value={khai.carrier} onChange={(e) => setKhai({ ...khai, carrier: e.target.value })} />
+            <input
+              className={O_NHAP}
+              maxLength={100}
+              value={khai.carrier}
+              onChange={(e) => setKhai({ ...khai, carrier: e.target.value })}
+            />
           </label>
           <label className="space-y-1 text-xs text-zinc-400">
             Giá tính theo
-            <select className={O_NHAP} value={khai.don_vi} onChange={(e) => setKhai({ ...khai, don_vi: e.target.value })}>
+            <select
+              className={O_NHAP}
+              value={khai.don_vi}
+              onChange={(e) => setKhai({ ...khai, don_vi: e.target.value })}
+            >
               <option value="">Chưa rõ</option>
               <option value="chuyen">Một chuyến</option>
               <option value="tan">Một tấn</option>
@@ -180,11 +194,21 @@ export default function FreightRatePanel() {
           </label>
           <label className="space-y-1 text-xs text-zinc-400">
             Một ca lưu xe dài (giờ)
-            <input className={O_NHAP} inputMode="decimal" value={khai.gio_ca} onChange={(e) => setKhai({ ...khai, gio_ca: e.target.value })} />
+            <input
+              className={O_NHAP}
+              inputMode="decimal"
+              value={khai.gio_ca}
+              onChange={(e) => setKhai({ ...khai, gio_ca: e.target.value })}
+            />
           </label>
           <label className="space-y-1 text-xs text-zinc-400">
             Số giờ chờ miễn phí
-            <input className={O_NHAP} inputMode="decimal" value={khai.gio_mien_phi} onChange={(e) => setKhai({ ...khai, gio_mien_phi: e.target.value })} />
+            <input
+              className={O_NHAP}
+              inputMode="decimal"
+              value={khai.gio_mien_phi}
+              onChange={(e) => setKhai({ ...khai, gio_mien_phi: e.target.value })}
+            />
           </label>
         </div>
         <button type="button" className={NUT} disabled={!tep || busy} onClick={nap}>
@@ -195,7 +219,10 @@ export default function FreightRatePanel() {
       {loi ? <TuChoiKiem lyDo={loi} /> : null}
 
       {daNap.map((t) => (
-        <section key={`${t.ten}-${t.nhaXe}`} className="space-y-2 rounded-xl border border-white/[0.08] bg-black/20 p-4">
+        <section
+          key={`${t.ten}-${t.nhaXe}`}
+          className="space-y-2 rounded-xl border border-white/[0.08] bg-black/20 p-4"
+        >
           <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-semibold text-zinc-100">{t.ten}</span>
             <span className={t.ok ? "text-zinc-400" : "text-amber-300"}>
@@ -226,8 +253,16 @@ export default function FreightRatePanel() {
       {dong.length ? (
         <section className="space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
           <h2 className="text-sm font-semibold text-zinc-200">2. So một tuyến ({dong.length} dòng giá đã nạp)</h2>
-          <datalist id="diem-di">{diaDanh("diem_di").map((x) => <option key={x} value={x} />)}</datalist>
-          <datalist id="diem-den">{diaDanh("diem_den").map((x) => <option key={x} value={x} />)}</datalist>
+          <datalist id="diem-di">
+            {diaDanh("diem_di").map((x) => (
+              <option key={x} value={x} />
+            ))}
+          </datalist>
+          <datalist id="diem-den">
+            {diaDanh("diem_den").map((x) => (
+              <option key={x} value={x} />
+            ))}
+          </datalist>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {oChu("Điểm đi", "diem_di", { list: "diem-di" })}
             {oChu("Điểm đến", "diem_den", { list: "diem-den" })}
@@ -235,7 +270,11 @@ export default function FreightRatePanel() {
             {oChu("Loại thùng (bỏ trống để xem mọi loại)", "loai_thung")}
             <label className="space-y-1 text-xs text-zinc-400">
               So giá tính theo
-              <select className={O_NHAP} value={hoi.don_vi} onChange={(e) => setHoi({ ...hoi, don_vi: e.target.value })}>
+              <select
+                className={O_NHAP}
+                value={hoi.don_vi}
+                onChange={(e) => setHoi({ ...hoi, don_vi: e.target.value })}
+              >
                 <option value="chuyen">Một chuyến</option>
                 <option value="tan">Một tấn</option>
                 <option value="km">Một km</option>
@@ -246,7 +285,12 @@ export default function FreightRatePanel() {
           </div>
           <label className="block space-y-1 text-xs text-zinc-400">
             Địa danh coi là một (mỗi dòng: tên trong bảng = tên khi so)
-            <textarea className={O_NHAP} rows={2} value={hoi.biDanh} onChange={(e) => setHoi({ ...hoi, biDanh: e.target.value })} />
+            <textarea
+              className={O_NHAP}
+              rows={2}
+              value={hoi.biDanh}
+              onChange={(e) => setHoi({ ...hoi, biDanh: e.target.value })}
+            />
           </label>
           <button
             type="button"

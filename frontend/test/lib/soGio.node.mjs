@@ -15,10 +15,27 @@ for (const [chu, mong] of doc) {
   test(`đọc ${JSON.stringify(chu)}`, () => assert.equal(docSoGio(chu), mong));
 }
 
-const khongDoc = ["", " ", "13 giờ", "mười ba", "-1", "1,000,5", "1.000,5", "13,5,5", "NaN", "Infinity", "1e3", "721", "0x10", "13h", "٣"];
+const khongDoc = [
+  "",
+  " ",
+  "13 giờ",
+  "mười ba",
+  "-1",
+  "1,000,5",
+  "1.000,5",
+  "13,5,5",
+  "NaN",
+  "Infinity",
+  "1e3",
+  "721",
+  "0x10",
+  "13h",
+  "٣",
+];
 
 for (const chu of khongDoc) {
-  test(`không đọc được ${JSON.stringify(chu)} thì trả null, không đổi thành 0`, () => assert.equal(docSoGio(chu), null));
+  test(`không đọc được ${JSON.stringify(chu)} thì trả null, không đổi thành 0`, () =>
+    assert.equal(docSoGio(chu), null));
 }
 
 test("giá trị không phải chuỗi", () => {

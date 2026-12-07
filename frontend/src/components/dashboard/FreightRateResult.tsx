@@ -23,7 +23,10 @@ function BangXep({ cac }: { cac: BrainRankedRate[] }) {
         </thead>
         <tbody>
           {cac.map((m) => (
-            <tr key={`${m.nha_xe}-${m.nguon}-${m.tong_truoc_thue}`} className="border-b border-white/[0.05] last:border-0">
+            <tr
+              key={`${m.nha_xe}-${m.nguon}-${m.tong_truoc_thue}`}
+              className="border-b border-white/[0.05] last:border-0"
+            >
               <td className={TD}>{m.hang}</td>
               <td className={`${TD} font-medium text-zinc-100`}>{m.nha_xe}</td>
               <td className={`${TD} text-right font-semibold`}>{vnd(m.tong_truoc_thue)}</td>
@@ -52,18 +55,26 @@ export default function FreightRateResult({ kq }: { kq: BrainRateComparison }) {
       <p className="text-xs text-zinc-500">So cho ngày {kq.ngay_so.split("-").reverse().join("/")}.</p>
       {kq.so_dong_cung_tuyen === 0 ? (
         <p className="text-sm text-amber-300">
-          Không có dòng nào đúng tuyến và tải trọng này. Kiểm lại tên địa danh trong bảng, hoặc khai ở ô “Địa danh coi là một”.
+          Không có dòng nào đúng tuyến và tải trọng này. Kiểm lại tên địa danh trong bảng, hoặc khai ở ô “Địa danh coi
+          là một”.
         </p>
       ) : null}
       <FindingList findings={kq.findings} />
       {kq.nhom.map((n) => (
         <section key={n.loai_thung} className="space-y-2">
           <h3 className="text-sm font-semibold text-zinc-200">Loại thùng: {n.loai_thung}</h3>
-          {n.xep_hang.length ? <BangXep cac={n.xep_hang} /> : <p className="text-sm text-zinc-500">Chưa nhà xe nào xếp hạng được.</p>}
+          {n.xep_hang.length ? (
+            <BangXep cac={n.xep_hang} />
+          ) : (
+            <p className="text-sm text-zinc-500">Chưa nhà xe nào xếp hạng được.</p>
+          )}
           {n.chua_so_duoc.length ? (
             <ul className="space-y-1.5">
               {n.chua_so_duoc.map((m) => (
-                <li key={`${m.nha_xe}-${m.nguon}`} className="rounded-lg border border-amber-500/20 bg-amber-500/[0.05] px-3 py-2 text-sm">
+                <li
+                  key={`${m.nha_xe}-${m.nguon}`}
+                  className="rounded-lg border border-amber-500/20 bg-amber-500/[0.05] px-3 py-2 text-sm"
+                >
                   <span className="font-medium text-zinc-100">{m.nha_xe}</span>
                   <span className="text-amber-200/90"> chưa so được: {m.ly_do?.join("; ")}.</span>
                   <span className="block text-xs text-zinc-500">
