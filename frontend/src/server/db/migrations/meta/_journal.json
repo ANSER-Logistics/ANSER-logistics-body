@@ -113,6 +113,20 @@
       "when": 1793597674880,
       "tag": "0015_restrict-roles-staff-admin",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796637897185,
+      "tag": "0016_price-tiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796637907571,
+      "tag": "0017_seed-price-tiers",
+      "breakpoints": true
     }
   ]
 }

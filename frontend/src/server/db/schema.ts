@@ -106,6 +106,9 @@ export const products = pgTable("products", {
   // `mode: "number"` BẮT BUỘC: mặc định Drizzle trả numeric về CHUỖI, và
   // "38.4" + 12 ra "38.412".
   stock: numeric("stock", { precision: 14, scale: 3, mode: "number" }).notNull().default(0),
+  // ĐỀ XUẤT #65 — cột này BỊ BỎ trong migration của Việc 1 (chốt 22/10: giá lấy từ
+  // `product_prices`, giá cũ không chuyển sang). Còn giữ ở đây chỉ để code hiện tại
+  // còn biên dịch cho tới PR code; ERD vẽ KHÔNG có cột này.
   price: integer("price").notNull().default(0),
   // Giá vốn đơn vị hiện hành (VND). NULLABLE có chủ đích: `null` = CHƯA BIẾT,
   // khác hẳn 0 = "hàng không tốn đồng nào". Không có phân biệt này thì báo cáo
@@ -125,6 +128,59 @@ export const products = pgTable("products", {
   check("products_unit_factor_duong", sql`${t.unitFactor} > 0`),
   // Tự trỏ vào chính mình là một vòng lặp vô nghĩa.
   check("products_khong_tu_tro", sql`${t.linkedProductId} IS NULL OR ${t.linkedProductId} <> ${t.id}`),
+]);
+
+// ĐỀ XUẤT #65 (Việc 1) — CHƯA có migration. Số migration lấy sau khi #47–#57 gộp.
+//
+// Bảng tra cứu, không phải CHECK cứng: thêm mức (cấp 3, online...) là một câu
+// INSERT, không phải migration (BLOCKERS G1, G2). Migration seed đúng 3 mức đã
+// xác nhận: retail / agent_1 / agent_2. Không có giao diện quản lý mức.
+export const priceTiers = pgTable("price_tiers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  // Ngừng dùng thay vì xoá: hoá đơn cũ và lịch sử giá vẫn trỏ vào mức này.
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("price_tiers_code_unique").on(sql`lower(${t.code})`),
+]);
+
+// Giá HIỆN HÀNH: mỗi sản phẩm × mức giá tối đa một dòng.
+// "Chưa có giá" = KHÔNG có dòng (không phải price = 0) → staff không bán được
+// dòng đó, admin nhập tay. Không bao giờ bán 0₫ ngầm (bất biến 8).
+export const productPrices = pgTable("product_prices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id").notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  tierId: uuid("tier_id").notNull()
+    .references(() => priceTiers.id, { onDelete: "restrict" }),
+  price: integer("price").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("product_prices_product_tier_unique").on(t.productId, t.tierId),
+  check("product_prices_duong", sql`${t.price} > 0`),
+]);
+
+// Lịch sử sửa giá — ghi trong CÙNG transaction với lần sửa `product_prices`.
+// Không có hiệu lực theo thời gian (valid_from/valid_to, BLOCKERS G5): đây là
+// nhật ký, không phải bảng giá theo ngày.
+export const productPriceHistory = pgTable("product_price_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id").notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  tierId: uuid("tier_id").notNull()
+    .references(() => priceTiers.id, { onDelete: "restrict" }),
+  // NULL = chưa có giá (lần đặt giá đầu) / bị gỡ giá. Không ghi 0 thay NULL.
+  oldPrice: integer("old_price"),
+  newPrice: integer("new_price"),
+  changedBy: uuid("changed_by").references(() => users.id, { onDelete: "set null" }),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("price_history_co_thay_doi", sql`${t.oldPrice} IS DISTINCT FROM ${t.newPrice}`),
+  check("price_history_duong",
+    sql`(${t.oldPrice} IS NULL OR ${t.oldPrice} > 0) AND (${t.newPrice} IS NULL OR ${t.newPrice} > 0)`),
 ]);
 
 export const inventoryTransactions = pgTable("inventory_transactions", {
@@ -211,6 +267,10 @@ export const salesInvoiceItems = pgTable("sales_invoice_items", {
   productName: text("product_name").notNull(),
   unit: text("unit").notNull().default("Cái"),
   unitPrice: integer("unit_price").notNull(),
+  // ĐỀ XUẤT #65 — mức giá chọn cho dòng này (chọn theo TỪNG DÒNG, không theo hoá
+  // đơn). NULL = hoá đơn trước Việc 1, hoặc admin nhập giá tay không theo mức.
+  // `restrict`: mức giá chỉ ngừng dùng (`active = false`), không xoá.
+  priceTierId: uuid("price_tier_id").references(() => priceTiers.id, { onDelete: "restrict" }),
   // Giá vốn LÚC BÁN. Mất cột này thì lãi gộp lấy giá vốn HÔM NAY áp cho hoá đơn
   // QUÝ TRƯỚC. NULL = chưa biết giá vốn lúc bán.
   unitCost: integer("unit_cost"),
