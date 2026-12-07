@@ -65,7 +65,12 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
     const hang = await db
       .select()
       .from(products)
-      .where(inArray(products.id, items.map((i) => i.productId)));
+      .where(
+        inArray(
+          products.id,
+          items.map((i) => i.productId),
+        ),
+      );
     const theoId = new Map(hang.map((p) => [p.id, p]));
     const dong = items.map((i) => {
       const p = theoId.get(i.productId);
@@ -126,7 +131,9 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
     const ghi_chu: string[] = [];
     const khach = await getCustomerById(invoice.customerId);
     if (khach?.openingDebt && khach.openingDebt > 0) {
-      ghi_chu.push(`Chưa gồm nợ đầu kỳ ${vnd(khach.openingDebt)} ghi ở hồ sơ khách (không có hạn, chưa trừ khoản đã thu).`);
+      ghi_chu.push(
+        `Chưa gồm nợ đầu kỳ ${vnd(khach.openingDebt)} ghi ở hồ sơ khách (không có hạn, chưa trừ khoản đã thu).`,
+      );
     }
     const [chuaHan] = await db
       .select({ n: sql<number>`count(*)::integer` })

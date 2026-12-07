@@ -22,7 +22,7 @@ export default function Topbar() {
     let conSong = true;
     (async () => {
       try {
-        const r = await fetch("/api/receivables", { cache: "no-store" });
+        const r = await fetch("/api/receivables?chiDem=1", { cache: "no-store" });
         if (!r.ok) return;
         const d = await r.json();
         if (conSong) setQuaHan(d.summary?.overdue?.count ?? null);
@@ -58,81 +58,81 @@ export default function Topbar() {
   return (
     <>
       <header className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
-      <form
-        role="search"
-        className="relative hidden max-w-xs flex-1 sm:block"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const q = tuKhoa.trim();
-          if (q) router.push(`/dashboard/products?q=${encodeURIComponent(q)}`);
-        }}
-      >
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-        <input
-          type="search"
-          value={tuKhoa}
-          onChange={(e) => setTuKhoa(e.target.value)}
-          aria-label="Tìm sản phẩm"
-          placeholder="Tìm sản phẩm theo mã hoặc tên, bấm Enter"
-          className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-sky-500"
-        />
-      </form>
-
-      <div className="flex items-center gap-4">
-        <Link
-          href="/dashboard/receivables"
-          aria-label={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
-          title={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
-          className="relative rounded-full p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+        <form
+          role="search"
+          className="relative hidden max-w-xs flex-1 sm:block"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = tuKhoa.trim();
+            if (q) router.push(`/dashboard/products?q=${encodeURIComponent(q)}`);
+          }}
         >
-          <BellIcon className="h-5 w-5" />
-          {quaHan ? (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white">
-              {quaHan > 99 ? "99+" : quaHan}
-            </span>
-          ) : null}
-        </Link>
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+          <input
+            type="search"
+            value={tuKhoa}
+            onChange={(e) => setTuKhoa(e.target.value)}
+            aria-label="Tìm sản phẩm"
+            placeholder="Tìm sản phẩm theo mã hoặc tên, bấm Enter"
+            className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-sky-500"
+          />
+        </form>
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/[0.06]"
+        <div className="flex items-center gap-4">
+          <Link
+            href="/dashboard/receivables"
+            aria-label={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
+            title={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
+            className="relative rounded-full p-2 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-sm font-bold">
-              {initial}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-sm font-semibold">{fullName}</p>
-              <p className="text-xs text-zinc-500">Quản trị viên</p>
-            </div>
-            <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
-          </button>
+            <BellIcon className="h-5 w-5" />
+            {quaHan ? (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-500 px-1 text-center text-[10px] leading-4 font-bold text-white">
+                {quaHan > 99 ? "99+" : quaHan}
+              </span>
+            ) : null}
+          </Link>
 
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-white/[0.08] bg-zinc-950 p-1.5 shadow-xl">
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setProfileOpen(true);
-                  }}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.06] hover:text-white"
-                >
-                  Hồ sơ của tôi
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10"
-                >
-                  Đăng xuất
-                </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/[0.06]"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-sm font-bold">
+                {initial}
               </div>
-            </>
-          )}
+              <div className="hidden text-left sm:block">
+                <p className="text-sm font-semibold">{fullName}</p>
+                <p className="text-xs text-zinc-500">Quản trị viên</p>
+              </div>
+              <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
+            </button>
+
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
+                <div className="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-white/[0.08] bg-zinc-950 p-1.5 shadow-xl">
+                  <button
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setProfileOpen(true);
+                    }}
+                    className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+                  >
+                    Hồ sơ của tôi
+                  </button>
+                  <button
+                    onClick={handleLogout}
+                    className="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm text-red-400 hover:bg-red-500/10"
+                  >
+                    Đăng xuất
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
       </header>
 
       {profileOpen && user && (

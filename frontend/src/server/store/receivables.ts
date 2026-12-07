@@ -1,5 +1,5 @@
-import { asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
-import { ngayCuaVN } from "@/lib/ngayVN";
+import { and, asc, eq, getTableColumns, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { db } from "@/server/db/client";
 import { customers, invoicePayments, salesInvoices } from "@/server/db/schema";
 
@@ -24,34 +24,28 @@ function cachNgay(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 }
 
+/** Tổng đã thu của một hoá đơn, tính ngay trong truy vấn. Postgres trả `sum` kiểu số lớn dưới dạng CHUỖI. */
+const tongDaThu = sql<string>`coalesce(sum(${invoicePayments.amount}), 0)`;
+
 export async function listReceivables(bayGio = new Date()) {
   const homNay = ngayCuaVN(bayGio);
+  // MỘT truy vấn, chỉ giữ hoá đơn còn nợ. Bản trước nạp mọi hoá đơn có hạn (kể cả đã trả hết) rồi đưa cả danh sách id
+  // vào truy vấn thứ hai: quá 65.535 hoá đơn thì Postgres từ chối vì quá số tham số, trang Công nợ lỗi 500.
   const hoaDon = await db
-    .select()
+    .select({ ...getTableColumns(salesInvoices), daThu: tongDaThu })
     .from(salesInvoices)
+    .leftJoin(invoicePayments, eq(invoicePayments.invoiceId, salesInvoices.id))
     .where(isNotNull(salesInvoices.dueDate))
+    .groupBy(salesInvoices.id)
+    .having(sql`${salesInvoices.total} - ${tongDaThu} > 0`)
     .orderBy(asc(salesInvoices.dueDate), asc(salesInvoices.createdAt));
-
-  const daThu = hoaDon.length
-    ? await db
-        .select({
-          invoiceId: invoicePayments.invoiceId,
-          tong: sql<string>`sum(${invoicePayments.amount})`,
-        })
-        .from(invoicePayments)
-        .where(inArray(invoicePayments.invoiceId, hoaDon.map((h) => h.id)))
-        .groupBy(invoicePayments.invoiceId)
-    : [];
-  // Postgres trả `sum` kiểu số lớn dưới dạng CHUỖI.
-  const theoHoaDon = new Map(daThu.map((d) => [d.invoiceId, Number(d.tong)]));
 
   const items = hoaDon
     .map((h) => {
-      const paid = theoHoaDon.get(h.id) ?? 0;
+      const paid = Number(h.daThu);
       const hanNgay = ngayCuaVN(h.dueDate as Date);
       const conNgay = cachNgay(homNay, hanNgay);
-      const nhom: Nhom =
-        conNgay < 0 ? "qua_han" : conNgay <= SAP_DEN_HAN_NGAY ? "sap_den_han" : "chua_den_han";
+      const nhom: Nhom = conNgay < 0 ? "qua_han" : conNgay <= SAP_DEN_HAN_NGAY ? "sap_den_han" : "chua_den_han";
       return {
         invoiceId: h.id,
         customerId: h.customerId,
@@ -102,6 +96,26 @@ export async function listReceivables(bayGio = new Date()) {
 
 export type Receivables = Awaited<ReturnType<typeof listReceivables>>;
 
+/**
+ * Chỉ đếm hoá đơn có hạn đã qua (theo NGÀY VIỆT NAM) mà còn nợ, cho chuông ở thanh trên, nơi gọi mỗi lần chuyển trang.
+ * Không nạp danh sách: cùng kết quả với `listReceivables().summary.overdue`, nhưng chỉ trả hai con số.
+ */
+export async function demQuaHan(bayGio = new Date()) {
+  const dauHomNay = dauNgayVN(ngayCuaVN(bayGio)) as Date;
+  const conNo = db
+    .select({ conLai: sql<number>`${salesInvoices.total} - ${tongDaThu}`.as("con_lai") })
+    .from(salesInvoices)
+    .leftJoin(invoicePayments, eq(invoicePayments.invoiceId, salesInvoices.id))
+    .where(and(isNotNull(salesInvoices.dueDate), lt(salesInvoices.dueDate, dauHomNay)))
+    .groupBy(salesInvoices.id)
+    .having(sql`${salesInvoices.total} - ${tongDaThu} > 0`)
+    .as("con_no");
+  const [r] = await db
+    .select({ count: sql<number>`count(*)::integer`, amount: sql<string>`coalesce(sum(${conNo.conLai}), 0)` })
+    .from(conNo);
+  return { count: r?.count ?? 0, amount: Number(r?.amount ?? 0) };
+}
+
 export async function addPayment(input: {
   invoiceId: string;
   amount: number;
@@ -130,6 +144,12 @@ export async function addPayment(input: {
       .limit(1)
       .for("update");
     if (!h) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
+    // Không có khoản thu trước ngày lập hoá đơn (so theo ngày Việt Nam).
+    if (input.paidAt && ngayCuaVN(input.paidAt) < ngayCuaVN(h.createdAt)) {
+      throw new InvalidPaymentError(
+        `Ngày thu không được trước ngày lập hoá đơn (${ngayCuaVN(h.createdAt).split("-").reverse().join("/")}).`,
+      );
+    }
 
     const [d] = await tx
       .select({ tong: sql<string | null>`sum(${invoicePayments.amount})` })
@@ -138,9 +158,7 @@ export async function addPayment(input: {
     const daThu = Number(d?.tong ?? 0);
     const sau = daThu + amount;
     if (sau > h.total) {
-      throw new InvalidPaymentError(
-        `Thu vượt số còn nợ: còn ${(h.total - daThu).toLocaleString("vi-VN")} đồng.`,
-      );
+      throw new InvalidPaymentError(`Thu vượt số còn nợ: còn ${(h.total - daThu).toLocaleString("vi-VN")} đồng.`);
     }
     if (sau < 0) throw new InvalidPaymentError("Tổng đã thu không thể âm.");
 
@@ -159,11 +177,7 @@ export async function addPayment(input: {
 }
 
 export async function setDueDate(invoiceId: string, han: Date | null) {
-  const [h] = await db
-    .update(salesInvoices)
-    .set({ dueDate: han })
-    .where(eq(salesInvoices.id, invoiceId))
-    .returning();
+  const [h] = await db.update(salesInvoices).set({ dueDate: han }).where(eq(salesInvoices.id, invoiceId)).returning();
   if (!h) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
   return h;
 }

@@ -10,13 +10,21 @@ test("lỗi 4xx của Brain hiện lời thật chứ không phải nhãn brain_
 });
 
 test("lỗi kiểm đầu vào của Brain (chuỗi JSON pydantic) nêu ô sai, không in nguyên JSON", async () => {
-  const detail = JSON.stringify({ detail: [{ type: "less_than_equal", loc: ["body", "dong", 0, "so_luong"], msg: "x" }] });
-  assert.equal(await docLoiBrain(phanHoi({ error: "brain_unavailable", kind: "bad_request", detail })), "Có ô nhập không hợp lệ: dong.0.so_luong.");
+  const detail = JSON.stringify({
+    detail: [{ type: "less_than_equal", loc: ["body", "dong", 0, "so_luong"], msg: "x" }],
+  });
+  assert.equal(
+    await docLoiBrain(phanHoi({ error: "brain_unavailable", kind: "bad_request", detail })),
+    "Có ô nhập không hợp lệ: dong.0.so_luong.",
+  );
 });
 
 test("detail là JSON có lời dạng chuỗi thì lấy lời", async () => {
   const detail = JSON.stringify({ detail: "don_vi phải là chuyen, tan hoặc km" });
-  assert.equal(await docLoiBrain(phanHoi({ error: "brain_unavailable", detail })), "don_vi phải là chuyen, tan hoặc km");
+  assert.equal(
+    await docLoiBrain(phanHoi({ error: "brain_unavailable", detail })),
+    "don_vi phải là chuyen, tan hoặc km",
+  );
 });
 
 test("lỗi của chính Body chỉ có error", async () => {
@@ -25,7 +33,10 @@ test("lỗi của chính Body chỉ có error", async () => {
 
 test("lỗi nối Brain nói là chưa nối được, kèm tên dịch vụ", async () => {
   for (const kind of ["unreachable", "timeout", "not_configured"]) {
-    assert.equal(await docLoiBrain(phanHoi({ kind, detail: "http://10.0.0.5:8000 từ chối" }, 502), "dịch vụ so giá"), "Chưa nối được dịch vụ so giá.");
+    assert.equal(
+      await docLoiBrain(phanHoi({ kind, detail: "http://10.0.0.5:8000 từ chối" }, 502), "dịch vụ so giá"),
+      "Chưa nối được dịch vụ so giá.",
+    );
   }
 });
 
