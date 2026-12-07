@@ -31,9 +31,7 @@ export async function listCustomers(search?: string) {
     .orderBy(asc(customers.name));
 
   const tuKhoa = search ?? "";
-  return rows.filter((r) =>
-    khopTuKhoa(tuKhoa, r.name, r.code, r.phone, r.taxCode, r.email),
-  );
+  return rows.filter((r) => khopTuKhoa(tuKhoa, r.name, r.code, r.phone, r.taxCode, r.email));
 }
 
 export type CustomerWithStats = Awaited<ReturnType<typeof listCustomers>>[number];
@@ -56,7 +54,13 @@ export async function createCustomer(input: {
 
 export async function updateCustomer(
   id: string,
-  patch: Partial<{ name: string; phone: string | null; email: string | null; address: string | null; note: string | null }>,
+  patch: Partial<{
+    name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    note: string | null;
+  }>,
 ) {
   const [customer] = await db.update(customers).set(patch).where(eq(customers.id, id)).returning();
   return customer;
