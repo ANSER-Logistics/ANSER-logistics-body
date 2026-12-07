@@ -44,7 +44,11 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
       const r = await fetch("/api/ai/einvoice", { method: "POST", body: form });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setLoi(d.kind === "unreachable" || d.kind === "timeout" ? "Chưa nối được dịch vụ đọc hoá đơn." : (d.detail ?? d.error ?? `Lỗi ${r.status}`));
+        setLoi(
+          d.kind === "unreachable" || d.kind === "timeout"
+            ? "Chưa nối được dịch vụ đọc hoá đơn."
+            : (d.detail ?? d.error ?? `Lỗi ${r.status}`),
+        );
         return;
       }
       setHd(d.ketQua as BrainEinvoice);
@@ -104,7 +108,11 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
                 {b.ten || "không ghi tên"} · {b.ma_so_thue || "không ghi mã số thuế"}
                 <span className="block text-zinc-500">{b.dia_chi || "không ghi địa chỉ"}</span>
               </span>
-              <button type="button" onClick={() => dung(b)} className="shrink-0 font-semibold text-sky-400 hover:underline">
+              <button
+                type="button"
+                onClick={() => dung(b)}
+                className="shrink-0 font-semibold text-sky-400 hover:underline"
+              >
                 Dùng {nhan}
               </button>
             </div>
@@ -116,7 +124,11 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
           <span>
             {NHAN[o]} trên hoá đơn khác: {chon?.[o]}
           </span>
-          <button type="button" onClick={() => chon && dien({ [o]: chon[o] })} className="shrink-0 font-semibold hover:underline">
+          <button
+            type="button"
+            onClick={() => chon && dien({ [o]: chon[o] })}
+            className="shrink-0 font-semibold hover:underline"
+          >
             Thay
           </button>
         </p>
