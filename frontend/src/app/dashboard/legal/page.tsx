@@ -10,8 +10,8 @@ export default function LegalPage() {
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-white">Văn bản mới</h1>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-zinc-500">
-          Luật, nghị định, thông tư vừa xuất hiện trên Cổng văn bản Chính phủ và Công báo điện tử, kèm
-          đường dẫn tới bản gốc. Hệ thống chỉ báo văn bản mới, không kết luận doanh nghiệp phải làm gì.
+          Luật, nghị định, thông tư vừa xuất hiện trên Cổng văn bản Chính phủ và Công báo điện tử, kèm đường dẫn tới bản
+          gốc. Hệ thống chỉ báo văn bản mới, không kết luận doanh nghiệp phải làm gì.
         </p>
       </header>
       <LegalUpdatesPanel />

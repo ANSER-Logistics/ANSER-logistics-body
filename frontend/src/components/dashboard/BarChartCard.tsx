@@ -40,7 +40,7 @@ export default function BarChartCard({
 
       <div className="flex h-40 items-end justify-between gap-2 border-b border-white/[0.08] pb-2">
         {data.map((d) => (
-          <div key={d.label} className="flex flex-1 items-end justify-center gap-1">
+          <div key={d.label} className="flex h-full flex-1 items-end justify-center gap-1">
             <div
               className={`w-full rounded-t-md ${colorA}`}
               style={{ height: `${(d.a / max) * 100}%` }}
