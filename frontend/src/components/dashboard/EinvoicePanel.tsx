@@ -10,6 +10,8 @@ import type { BrainEinvoice } from "@/server/brain";
  */
 
 type Khop = {
+  /** Vị trí dòng: ghép theo đây, không theo STT (tệp có thể ghi trùng STT). */
+  viTri: number;
   stt: string;
   ten: string;
   trangThai: "exact_code" | "exact_name" | "none";
@@ -85,7 +87,7 @@ export default function EinvoicePanel() {
   };
 
   const hd = data?.ketQua;
-  const khopTheoStt = new Map((data?.khop ?? []).map((k) => [k.stt, k]));
+  const khopTheoViTri = new Map((data?.khop ?? []).map((k) => [k.viTri, k]));
 
   return (
     <div className="space-y-5">
@@ -115,7 +117,10 @@ export default function EinvoicePanel() {
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <O nhan={`Ký hiệu ${hd.hoa_don.ky_hieu || "?"}, ngày ${hd.hoa_don.ngay_lap || "?"}`} gia_tri={`Số ${hd.hoa_don.so || "?"}`} />
+            <O
+              nhan={`Ký hiệu ${hd.hoa_don.ky_hieu || "?"}, ngày ${hd.hoa_don.ngay_lap || "?"}`}
+              gia_tri={`Số ${hd.hoa_don.so || "?"}`}
+            />
             <O nhan={hd.ly_do_chieu} gia_tri={hd.chieu ? CHIEU[hd.chieu] : "Chưa rõ chiều"} />
             <O nhan={`Tổng thanh toán (${hd.hoa_don.tien_te ?? "VND"})`} gia_tri={so(hd.hoa_don.tong_thanh_toan)} />
             <O
@@ -167,8 +172,8 @@ export default function EinvoicePanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {hd.nhap.dong.map((d) => (
-                      <tr key={d.stt} className="border-b border-white/[0.05] last:border-0">
+                    {hd.nhap.dong.map((d, i) => (
+                      <tr key={`${d.stt}-${i}`} className="border-b border-white/[0.05] last:border-0">
                         <td className={TD}>{d.stt}</td>
                         <td className={TD}>
                           {d.ten}
@@ -187,7 +192,7 @@ export default function EinvoicePanel() {
                         <td className={`${TD} text-right`}>{so(d.don_gia_von)}</td>
                         <td className={`${TD} text-right`}>{so(d.thanh_tien_truoc_thue)}</td>
                         <td className={TD}>
-                          <KhopKho k={khopTheoStt.get(d.stt)} />
+                          <KhopKho k={khopTheoViTri.get(i)} />
                         </td>
                       </tr>
                     ))}
@@ -206,7 +211,10 @@ export default function EinvoicePanel() {
               {data.khop.length ? (
                 <ul className="space-y-1.5 text-sm">
                   {data.khop.map((k) => (
-                    <li key={`${k.stt}-${k.ten}`} className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2">
+                    <li
+                      key={`${k.viTri}-${k.stt}`}
+                      className="rounded-lg border border-white/[0.06] bg-black/20 px-3 py-2"
+                    >
                       Dòng {k.stt} “{k.ten}”: <KhopKho k={k} />
                     </li>
                   ))}
