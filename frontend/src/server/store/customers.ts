@@ -32,9 +32,7 @@ export async function listCustomers(search?: string) {
     .orderBy(asc(customers.name));
 
   const tuKhoa = search ?? "";
-  return rows.filter((r) =>
-    khopTuKhoa(tuKhoa, r.name, r.code, r.phone, r.taxCode, r.email),
-  );
+  return rows.filter((r) => khopTuKhoa(tuKhoa, r.name, r.code, r.phone, r.taxCode, r.email));
 }
 
 export type CustomerWithStats = Awaited<ReturnType<typeof listCustomers>>[number];

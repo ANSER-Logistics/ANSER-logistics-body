@@ -9,8 +9,7 @@ export type BoLoc = { tu: string; den: string; chu: string; trang: number };
 
 export const MOI_TRANG = 50;
 
-const O_NHAP =
-  "rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm outline-none focus:border-sky-500";
+const O_NHAP = "rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm outline-none focus:border-sky-500";
 
 function thang(lui: number): { tu: string; den: string } {
   const [n, t] = ngayCuaVN(new Date()).split("-").map(Number);
@@ -146,7 +145,12 @@ export function PhanTrang({
         <span className="text-xs text-zinc-500">
           Trang {loc.trang}/{soTrang}
         </span>
-        <button type="button" className={nut} disabled={loc.trang >= soTrang} onClick={() => doi({ trang: loc.trang + 1 })}>
+        <button
+          type="button"
+          className={nut}
+          disabled={loc.trang >= soTrang}
+          onClick={() => doi({ trang: loc.trang + 1 })}
+        >
           Trang sau
         </button>
       </div>

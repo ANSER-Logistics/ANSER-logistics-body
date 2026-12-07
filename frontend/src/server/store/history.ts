@@ -67,9 +67,7 @@ export async function searchTransactions(loc: KhoangTraCuu & { type?: string }) 
 
   const khop = rows
     .slice(0, TRAN_DOC)
-    .filter((r) =>
-      khopTuKhoa(loc.tuKhoa ?? "", r.productCode, r.productName, r.counterparty, r.note),
-    );
+    .filter((r) => khopTuKhoa(loc.tuKhoa ?? "", r.productCode, r.productName, r.counterparty, r.note));
 
   return {
     transactions: catTrang(khop, loc.trang, loc.moiTrang),
@@ -78,9 +76,7 @@ export async function searchTransactions(loc: KhoangTraCuu & { type?: string }) 
   };
 }
 
-export type TransactionHistoryRow = Awaited<
-  ReturnType<typeof searchTransactions>
->["transactions"][number];
+export type TransactionHistoryRow = Awaited<ReturnType<typeof searchTransactions>>["transactions"][number];
 
 export async function searchInvoices(loc: KhoangTraCuu) {
   const dk: SQL[] = [];
@@ -107,7 +103,12 @@ export async function searchInvoices(loc: KhoangTraCuu) {
       })
       .from(salesInvoiceItems)
       .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
-      .where(inArray(salesInvoiceItems.invoiceId, trongTran.map((h) => h.id)));
+      .where(
+        inArray(
+          salesInvoiceItems.invoiceId,
+          trongTran.map((h) => h.id),
+        ),
+      );
     const theoHoaDon = new Map<string, string[]>();
     for (const d of dong) {
       const ds = theoHoaDon.get(d.invoiceId) ?? [];

@@ -39,9 +39,7 @@ export default async function DashboardPage() {
   ]);
   // Số tiền chỉ tải cho quản trị viên: không có trong trang gửi cho nhân viên.
   const bayNgay = admin ? await layBayNgay() : null;
-  const sapHet = products
-    .filter((p) => productStatus(p.stock) !== "Còn hàng")
-    .sort((a, b) => a.stock - b.stock);
+  const sapHet = products.filter((p) => productStatus(p.stock) !== "Còn hàng").sort((a, b) => a.stock - b.stock);
 
   return (
     <div className="flex flex-col gap-6">

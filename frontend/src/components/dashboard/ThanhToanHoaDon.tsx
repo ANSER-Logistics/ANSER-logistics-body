@@ -7,8 +7,7 @@ import type { InvoiceDetail } from "@/server/store/history";
 const vnd = (n: number) => `${n.toLocaleString("vi-VN")}₫`;
 const ngayVN = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const CACH: Record<string, string> = { cash: "Tiền mặt", bank_transfer: "Chuyển khoản", other: "Khác" };
-const O_NHAP =
-  "rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm outline-none focus:border-sky-500";
+const O_NHAP = "rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm outline-none focus:border-sky-500";
 
 /** Hạn thanh toán, sổ thu và form ghi thu của một hoá đơn. */
 export default function ThanhToanHoaDon({ data, taiLai }: { data: InvoiceDetail; taiLai: () => Promise<void> }) {
