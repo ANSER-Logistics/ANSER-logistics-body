@@ -927,6 +927,44 @@ export async function auditPartners(req: {
 }
 
 // ---------------------------------------------------------------------------
+// Biểu mẫu Word: Brain dựng tệp, tính tổng và số tiền bằng chữ
+// ---------------------------------------------------------------------------
+
+export type BrainDocumentParty = {
+  ten?: string | null;
+  dia_chi?: string | null;
+  ma_so_thue?: string | null;
+  dien_thoai?: string | null;
+};
+
+export type BrainDocumentRequest = {
+  mau: "bao_gia" | "de_nghi_thanh_toan" | "bien_ban_giao_nhan" | "doi_chieu_cong_no";
+  ben_lap: BrainDocumentParty;
+  doi_tac: BrainDocumentParty;
+  dong?: { ten: string; don_vi: string; so_luong: number; don_gia: number; thanh_tien: number }[];
+  hoa_don?: { so: string; ngay: string; tong: number; da_thu: number }[];
+  /** In nguyên văn dưới bảng, trên chỗ ký: nói phạm vi số liệu (tối đa 5 dòng). */
+  ghi_chu?: string[];
+  tong?: number;
+  da_thu?: number;
+  han_thanh_toan?: string | null;
+  hieu_luc_den?: string | null;
+};
+
+export type BrainRenderedDocument = {
+  ten_tep: string;
+  noi_dung_base64: string;
+  /** Chỗ chưa có dữ liệu, đã in nhãn tô vàng trong tệp. */
+  thieu: string[];
+  canh_bao: string[];
+  luu_y: string[];
+};
+
+export async function renderDocument(body: BrainDocumentRequest): Promise<BrainRenderedDocument> {
+  return callBrain<BrainRenderedDocument>("/tools/document-render", "tool", { method: "POST", body });
+}
+
+// ---------------------------------------------------------------------------
 // Thuế suất GTGT — danh mục hàng hoá
 // ---------------------------------------------------------------------------
 

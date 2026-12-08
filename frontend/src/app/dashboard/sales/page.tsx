@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
 import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
+import NutBieuMau from "@/components/dashboard/NutBieuMau";
 import { congNgay, ngayCuaVN } from "@/lib/ngayVN";
 import type { CustomerWithStats } from "@/server/store/customers";
 import type { Product } from "@/server/store/products";
@@ -242,6 +243,20 @@ export default function SalesPage() {
               <span className="text-sm text-zinc-400">Tổng cộng</span>
               <span className="text-lg font-bold text-emerald-400">{formatVnd(total)}</span>
             </div>
+
+            {/* Báo giá lấy đúng các dòng đang chọn, không lập hoá đơn, không trừ kho. */}
+            <NutBieuMau
+              nhan="Tải báo giá (.docx) từ các dòng trên"
+              khoa={(!customerId && !customerName) || products.length === 0}
+              yeuCau={() => ({
+                mau: "bao_gia",
+                customerId: customerId || undefined,
+                customerName: customerId ? undefined : customerName,
+                items: items
+                  .filter((row) => row.productId && Number(row.quantity) > 0)
+                  .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+              })}
+            />
 
             <button
               type="submit"

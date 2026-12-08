@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { XIcon } from "@/components/dashboard/icons";
+import NutBieuMau from "@/components/dashboard/NutBieuMau";
 import ThanhToanHoaDon from "@/components/dashboard/ThanhToanHoaDon";
 import type { InvoiceDetail } from "@/server/store/history";
 
@@ -96,6 +97,22 @@ export default function ChiTietHoaDon({
               <span className="text-zinc-400">Tổng cộng</span>
               <span className="font-bold text-emerald-400">{vnd(data.invoice.total)}</span>
             </p>
+            <div className="flex flex-wrap items-start gap-3">
+              <NutBieuMau
+                nhan="Đề nghị thanh toán (.docx)"
+                yeuCau={() => ({ mau: "de_nghi_thanh_toan", invoiceId: data.invoice.id })}
+              />
+              <NutBieuMau
+                nhan="Biên bản giao nhận (.docx)"
+                yeuCau={() => ({ mau: "bien_ban_giao_nhan", invoiceId: data.invoice.id })}
+              />
+              {data.invoice.dueDate ? (
+                <NutBieuMau
+                  nhan="Đối chiếu công nợ với khách (.docx)"
+                  yeuCau={() => ({ mau: "doi_chieu_cong_no", invoiceId: data.invoice.id })}
+                />
+              ) : null}
+            </div>
             <ThanhToanHoaDon
               key={`${data.invoice.id}-${data.payments.length}-${String(data.invoice.dueDate)}`}
               data={data}
