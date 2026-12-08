@@ -104,6 +104,7 @@ const TIMEOUT_MS = {
   tool: 30_000,
   upload: 60_000, // tải file + đọc Excel + kiểm sổ trong một lượt
   vision: 120_000,
+  legal: 90_000, // Brain đọc hai trang nhà nước rồi mở từng văn bản để lấy ngày hiệu lực
 } as const;
 
 type Op = keyof typeof TIMEOUT_MS;
@@ -856,5 +857,53 @@ export async function comparePeriods(truoc: BrainPeriodSide, sau: BrainPeriodSid
   return callBrain<BrainPeriodDiff>("/tools/period-diff", "tool", {
     method: "POST",
     body: { truoc, sau },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Văn bản pháp luật mới (Brain đọc Cổng văn bản Chính phủ và Công báo điện tử)
+// ---------------------------------------------------------------------------
+
+export type BrainLegalSource = {
+  ma: string;
+  ten: string;
+  url: string;
+  /** `false` nghĩa là lượt đọc này KHÔNG tin được — không phải "không có gì mới". */
+  ok: boolean;
+  loi: string[];
+  doc_tot_luc: string | null;
+  /** `true`: lần này đọc lỗi, các văn bản của nguồn này là của lần đọc trước. */
+  du_lieu_cu: boolean;
+  moi_nhat: string | null;
+};
+
+export type BrainLegalDocument = {
+  khoa: string;
+  so_hieu: string;
+  ngay_ban_hanh: string;
+  /** `null` = chưa biết. Không suy từ ngày ban hành. */
+  ngay_hieu_luc: string | null;
+  trang_thai_hieu_luc: "da_doc" | "chua_doc" | "khong_hoi";
+  trich_yeu: string;
+  url: string;
+  nguon: string[];
+  /** Gợi ý theo từ khoá, không phải kết luận văn bản áp cho doanh nghiệp này. */
+  co_the_lien_quan: boolean;
+};
+
+export type BrainLegalUpdates = {
+  ok: boolean;
+  kiem_luc: string;
+  tu_bo_nho_dem: boolean;
+  nguon: BrainLegalSource[];
+  van_ban: BrainLegalDocument[];
+  luu_y: string[];
+};
+
+/** `lamMoi`: khách bấm "Kiểm ngay". Brain vẫn không hỏi trang nhà nước dày hơn một phút một lần. */
+export async function getLegalUpdates(lamMoi: boolean): Promise<BrainLegalUpdates> {
+  return callBrain<BrainLegalUpdates>("/tools/legal-updates", "legal", {
+    method: "POST",
+    body: { lam_moi: lamMoi },
   });
 }
