@@ -771,6 +771,85 @@ export async function importInventoryFile(file: File, opts: { sheet?: string } =
 }
 
 // ---------------------------------------------------------------------------
+// Bảng giá cước nhà xe: Brain đọc .xlsx và so theo tuyến bằng mã
+// ---------------------------------------------------------------------------
+
+/** Một dòng giá như Brain đọc ra. `null` ở đâu cũng là CHƯA BIẾT, không phải 0. */
+export type BrainRateRow = {
+  nha_xe: string;
+  diem_di: string;
+  diem_den: string;
+  loai_thung: string;
+  tai_tan: number | null;
+  container: "20" | "40" | "45" | null;
+  gia: number | null;
+  don_vi: "chuyen" | "tan" | "km" | null;
+  thue: "chua_gom" | "gom_8" | "gom_10" | "gom" | null;
+  phi_luu_ca: number | null;
+  gio_ca: number | null;
+  gio_mien_phi: number | null;
+  tu_ngay: string | null;
+  den_ngay: string | null;
+  ghi_chu: string;
+  nguon: string;
+};
+
+export type BrainRateImport = {
+  ok: boolean;
+  bo_cuc: "bang_dai" | "ma_tran" | null;
+  dong: BrainRateRow[];
+  cot_nhan_duoc: string[];
+  findings: BrainFinding[];
+  ly_do: string | null;
+};
+
+export type BrainRankedRate = BrainRateRow & {
+  hang?: number;
+  cuoc_truoc_thue: number | null;
+  tong_truoc_thue: number | null;
+  tien_cho: number | null;
+  cach_tinh_cho: string;
+  ghi_chu_tinh?: string[];
+  ly_do?: string[];
+};
+
+export type BrainRateComparison = {
+  ngay_so: string;
+  nhom: { loai_thung: string; xep_hang: BrainRankedRate[]; chua_so_duoc: BrainRankedRate[] }[];
+  bi_loai: (BrainRateRow & { ly_do: string })[];
+  findings: BrainFinding[];
+  so_dong_cung_tuyen: number;
+  luu_y: string[];
+};
+
+export type BrainRateQuery = {
+  dong: BrainRateRow[];
+  diem_di: string;
+  diem_den: string;
+  tai_trong: string;
+  loai_thung?: string;
+  don_vi?: "chuyen" | "tan" | "km";
+  gio_cho?: number;
+  ngay?: string;
+  bi_danh?: Record<string, string>;
+};
+
+/** `opts`: điều người dùng khai cho cả tệp (nhà xe, đơn vị, thuế, giờ một ca, giờ miễn phí). */
+export async function importFreightRates(file: File, opts: Record<string, string>): Promise<BrainRateImport> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  for (const [k, v] of Object.entries(opts)) if (v) form.append(k, v);
+  return uploadToBrain<BrainRateImport>("/tools/freight-rates-import", form);
+}
+
+export async function compareFreightRates(query: BrainRateQuery): Promise<BrainRateComparison> {
+  return callBrain<BrainRateComparison>("/tools/freight-rates-compare", "tool", {
+    method: "POST",
+    body: query,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Công nợ — danh sách khách hàng / nhà cung cấp
 // ---------------------------------------------------------------------------
 

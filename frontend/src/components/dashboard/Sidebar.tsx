@@ -29,6 +29,7 @@ const navItems = [
   // Đặt ngay dưới Khách hàng: cả hai nói về cùng một nhóm người, chỉ khác câu
   // hỏi — "họ là ai" và "họ đang giữ bao nhiêu tiền của mình".
   { label: "Dòng tiền", icon: ChartIcon, href: "/dashboard/cashflow" },
+  { label: "So giá nhà xe", icon: ChartIcon, href: "/dashboard/freight-rates" },
   { label: "Cảnh báo sổ sách", icon: AlertTriangleIcon, href: "/dashboard/audit" },
   { label: "Tài liệu", icon: ReceiptIcon, href: "/dashboard/documents" },
   { label: "Hạn & văn bản", icon: BellIcon, href: "/dashboard/legal" },

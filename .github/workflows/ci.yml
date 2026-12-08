@@ -85,6 +85,9 @@ jobs:
       - name: Trạng thái khung chat Brain
         run: node --test test/components/dashboard/brainChatHealth.node.mjs
 
+      - name: Đọc số giờ gõ tay (dấu phẩy, chữ không ra số)
+        run: node --test test/lib/soGio.node.mjs
+
       # PHẢI sau setup-node. Chạy trước thì corepack cài shim cho bản Node có
       # sẵn của runner, rồi setup-node thay Node đi và shim biến mất.
       #
