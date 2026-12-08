@@ -12,6 +12,7 @@ export default function Topbar() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tuKhoa, setTuKhoa] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/auth/me");
@@ -36,14 +37,25 @@ export default function Topbar() {
   return (
     <>
       <header className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
-        <div className="relative hidden max-w-xs flex-1 sm:block">
+        <form
+          role="search"
+          className="relative hidden max-w-xs flex-1 sm:block"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = tuKhoa.trim();
+            if (q) router.push(`/dashboard/products?q=${encodeURIComponent(q)}`);
+          }}
+        >
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
           <input
-            type="text"
-            placeholder="Tìm kiếm..."
+            type="search"
+            value={tuKhoa}
+            onChange={(e) => setTuKhoa(e.target.value)}
+            aria-label="Tìm sản phẩm"
+            placeholder="Tìm sản phẩm theo mã hoặc tên, bấm Enter"
             className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-sky-500"
           />
-        </div>
+        </form>
 
         <div className="flex items-center gap-4">
           <button

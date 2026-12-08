@@ -1,4 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
 import { customers, salesInvoices } from "@/server/db/schema";
 
@@ -12,7 +13,9 @@ export async function listCustomers(search?: string) {
   const rows = await db
     .select({
       id: customers.id,
+      code: customers.code,
       name: customers.name,
+      taxCode: customers.taxCode,
       phone: customers.phone,
       email: customers.email,
       address: customers.address,
@@ -24,11 +27,11 @@ export async function listCustomers(search?: string) {
     })
     .from(customers)
     .leftJoin(salesInvoices, eq(salesInvoices.customerId, customers.id))
-    .where(search ? sql`${customers.name} ilike ${`%${search}%`}` : undefined)
     .groupBy(customers.id)
     .orderBy(asc(customers.name));
 
-  return rows;
+  const tuKhoa = search ?? "";
+  return rows.filter((r) => khopTuKhoa(tuKhoa, r.name, r.code, r.phone, r.taxCode, r.email));
 }
 
 export type CustomerWithStats = Awaited<ReturnType<typeof listCustomers>>[number];
