@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import DienTuHoaDon from "@/components/dashboard/DienTuHoaDon";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
 import { kiemMaSoThue } from "@/lib/maSoThue";
 import type { CustomerWithStats } from "@/server/store/customers";
@@ -218,7 +219,7 @@ export default function CustomersPage() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
+          <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-bold">{editingId ? "Sửa khách hàng" : "Thêm khách hàng"}</h2>
               <button onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-zinc-400 hover:text-white">
@@ -228,6 +229,8 @@ export default function CustomersPage() {
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+
+              <DienTuHoaDon dangCo={form} dien={(moi) => setForm((f) => ({ ...f, ...moi }))} />
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên khách hàng</label>
