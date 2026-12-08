@@ -79,6 +79,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Đọc lời lỗi của Brain
+        run: node --test test/lib/loiBrain.node.mjs
+
       - name: Trạng thái khung chat Brain
         run: node --test test/components/dashboard/brainChatHealth.node.mjs
 
