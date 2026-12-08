@@ -8,12 +8,7 @@ export type Product = typeof products.$inferSelect & {
   category?: string;
 };
 
-export const PRODUCT_CATEGORIES = [
-  "Nguyên vật liệu",
-  "Bán thành phẩm",
-  "Thành phẩm",
-  "Phụ liệu",
-] as const;
+export const PRODUCT_CATEGORIES = ["Nguyên vật liệu", "Bán thành phẩm", "Thành phẩm", "Phụ liệu"] as const;
 
 export const LOW_STOCK_THRESHOLD = 20;
 
@@ -174,11 +169,7 @@ export async function updateProduct(
   }
   delete updateData.category;
 
-  const rows = await db
-    .update(products)
-    .set(updateData)
-    .where(eq(products.id, id))
-    .returning();
+  const rows = await db.update(products).set(updateData).where(eq(products.id, id)).returning();
   return rows[0];
 }
 

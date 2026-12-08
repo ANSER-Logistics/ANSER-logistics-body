@@ -40,9 +40,7 @@ export async function POST(request: Request) {
   const { response } = await requireAdminUser();
   if (response) return response;
 
-  const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request
-    .json()
-    .catch(() => ({}));
+  const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request.json().catch(() => ({}));
 
   if (!name || (!category && !categoryId) || !unit || !warehouseId) {
     return NextResponse.json({ message: "Thiếu tên, danh mục, đơn vị hoặc kho của sản phẩm." }, { status: 400 });
