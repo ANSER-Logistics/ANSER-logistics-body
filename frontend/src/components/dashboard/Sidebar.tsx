@@ -23,6 +23,7 @@ const navItems = [
   { label: "Sản phẩm", icon: BoxIcon, href: "/dashboard/products" },
   { label: "Quản lý kho", icon: WarehouseIcon, href: "/dashboard/inventory" },
   { label: "Bán hàng", icon: ReceiptIcon, href: "/dashboard/sales" },
+  { label: "Công nợ", icon: ReceiptIcon, href: "/dashboard/receivables" },
   { label: "Khách hàng", icon: UsersIcon, href: "/dashboard/customers" },
   // Đặt ngay dưới Khách hàng: cả hai nói về cùng một nhóm người, chỉ khác câu
   // hỏi — "họ là ai" và "họ đang giữ bao nhiêu tiền của mình".

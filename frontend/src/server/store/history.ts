@@ -1,7 +1,14 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
-import { inventoryTransactions, products, salesInvoiceItems, salesInvoices, warehouses } from "@/server/db/schema";
+import {
+  inventoryTransactions,
+  invoicePayments,
+  products,
+  salesInvoiceItems,
+  salesInvoices,
+  warehouses,
+} from "@/server/db/schema";
 
 /**
  * Tra lại phiếu kho và hoá đơn của bất kỳ khoảng ngày nào, có tìm theo chữ và
@@ -139,7 +146,12 @@ export async function getInvoiceDetail(id: string) {
     .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
     .where(eq(salesInvoiceItems.invoiceId, id))
     .orderBy(salesInvoiceItems.productName);
-  return { invoice, items };
+  const payments = await db
+    .select()
+    .from(invoicePayments)
+    .where(eq(invoicePayments.invoiceId, id))
+    .orderBy(invoicePayments.paidAt, invoicePayments.id);
+  return { invoice, items, payments };
 }
 
 export type InvoiceDetail = NonNullable<Awaited<ReturnType<typeof getInvoiceDetail>>>;

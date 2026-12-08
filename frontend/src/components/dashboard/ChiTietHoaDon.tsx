@@ -1,33 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { XIcon } from "@/components/dashboard/icons";
+import ThanhToanHoaDon from "@/components/dashboard/ThanhToanHoaDon";
 import type { InvoiceDetail } from "@/server/store/history";
 
 const vnd = (n: number) => `${n.toLocaleString("vi-VN")}₫`;
 
 /** Một hoá đơn: từng dòng hàng, giá lúc bán. Mở từ lịch sử bán hàng hoặc lịch sử kho. */
-export default function ChiTietHoaDon({ id, dong }: { id: string; dong: () => void }) {
+export default function ChiTietHoaDon({
+  id,
+  dong,
+  khiDoi,
+}: {
+  id: string;
+  dong: () => void;
+  /** Gọi sau khi ghi thu hay đổi hạn, để bảng phía sau đọc lại. */
+  khiDoi?: () => void;
+}) {
   const [data, setData] = useState<InvoiceDetail | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
 
-  useEffect(() => {
-    let conSong = true;
-    (async () => {
-      try {
-        const r = await fetch(`/api/sales/invoices/${id}`, { cache: "no-store" });
-        const d = await r.json();
-        if (!conSong) return;
-        if (r.ok) setData(d as InvoiceDetail);
-        else setLoi(d.message ?? `Lỗi ${r.status}`);
-      } catch (e) {
-        if (conSong) setLoi(e instanceof Error ? e.message : String(e));
-      }
-    })();
-    return () => {
-      conSong = false;
-    };
+  const tai = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/sales/invoices/${id}`, { cache: "no-store" });
+      const d = await r.json();
+      if (r.ok) setData(d as InvoiceDetail);
+      else setLoi(d.message ?? `Lỗi ${r.status}`);
+    } catch (e) {
+      setLoi(e instanceof Error ? e.message : String(e));
+    }
   }, [id]);
+
+  useEffect(() => {
+    const t = setTimeout(tai, 0);
+    return () => clearTimeout(t);
+  }, [tai]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -88,6 +96,14 @@ export default function ChiTietHoaDon({ id, dong }: { id: string; dong: () => vo
               <span className="text-zinc-400">Tổng cộng</span>
               <span className="font-bold text-emerald-400">{vnd(data.invoice.total)}</span>
             </p>
+            <ThanhToanHoaDon
+              key={`${data.invoice.id}-${data.payments.length}-${String(data.invoice.dueDate)}`}
+              data={data}
+              taiLai={async () => {
+                await tai();
+                khiDoi?.();
+              }}
+            />
           </div>
         ) : null}
       </div>

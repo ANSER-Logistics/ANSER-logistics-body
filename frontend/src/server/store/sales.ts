@@ -64,6 +64,8 @@ export async function createInvoice(input: {
   customerName: string;
   employeeId?: string;
   note?: string;
+  /** Có hạn = bán chịu, được theo dõi công nợ. Bỏ trống = không theo dõi. */
+  dueDate?: Date;
   items: { productId: string; quantity: number }[];
 }) {
   // Merge duplicate product lines so stock is checked against the combined quantity.
@@ -135,7 +137,14 @@ export async function createInvoice(input: {
 
     const [invoice] = await tx
       .insert(salesInvoices)
-      .values({ customerId: input.customerId, customerName: input.customerName, warehouseId, note: input.note, total })
+      .values({
+        customerId: input.customerId,
+        customerName: input.customerName,
+        warehouseId,
+        note: input.note,
+        dueDate: input.dueDate,
+        total,
+      })
       .returning();
 
     for (const item of lineItems) {
