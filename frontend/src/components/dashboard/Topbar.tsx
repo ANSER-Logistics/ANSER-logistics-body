@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
 import ProfileModal from "@/components/dashboard/ProfileModal";
 
-type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null };
+type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null; role?: string };
 
 export default function Topbar() {
   const router = useRouter();
@@ -104,7 +104,9 @@ export default function Topbar() {
               </div>
               <div className="hidden text-left sm:block">
                 <p className="text-sm font-semibold">{fullName}</p>
-                <p className="text-xs text-zinc-500">Quản trị viên</p>
+                <p className="text-xs text-zinc-500">
+                  {user?.role ? (user.role === "admin" ? "Quản trị viên" : "Nhân viên") : ""}
+                </p>
               </div>
               <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
             </button>
