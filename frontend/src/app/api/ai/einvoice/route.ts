@@ -29,7 +29,7 @@ function dongCanKhop(hd: BrainEinvoice) {
 
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  if (!user) return NextResponse.json({ message: "Chưa đăng nhập" }, { status: 401 });
 
   const kq = await layFileTaiLen(request);
   if (kq instanceof NextResponse) return kq;
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     hd = await importEinvoice(kq.file, maSoThue);
   } catch (error) {
     const { status, body, headers } = brainErrorToHttp(error);
-    return NextResponse.json(body, { status, headers });
+    return NextResponse.json({ ...body, message: body.detail }, { status, headers });
   }
 
   const dong = dongCanKhop(hd);

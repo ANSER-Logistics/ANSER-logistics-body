@@ -13,7 +13,7 @@ import { layFileTaiLen, truongText } from "@/server/uploadGuard";
  */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  if (!user) return NextResponse.json({ message: "Chưa đăng nhập" }, { status: 401 });
 
   try {
     if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
@@ -27,11 +27,11 @@ export async function POST(request: Request) {
     }
     const body = (await request.json().catch(() => null)) as BrainRateQuery | null;
     if (!body || !Array.isArray(body.dong) || body.dong.length === 0) {
-      return NextResponse.json({ error: "Chưa có dòng giá nào để so." }, { status: 400 });
+      return NextResponse.json({ message: "Chưa có dòng giá nào để so." }, { status: 400 });
     }
     return NextResponse.json(await compareFreightRates(body));
   } catch (error) {
     const { status, body, headers } = brainErrorToHttp(error);
-    return NextResponse.json(body, { status, headers });
+    return NextResponse.json({ ...body, message: body.detail }, { status, headers });
   }
 }

@@ -47,7 +47,7 @@ export default function DienTuHoaDon({ dangCo, dien }: { dangCo: Gia; dien: (moi
         setLoi(
           d.kind === "unreachable" || d.kind === "timeout"
             ? "Chưa nối được dịch vụ đọc hoá đơn."
-            : (d.detail ?? d.error ?? `Lỗi ${r.status}`),
+            : (d.message ?? d.detail ?? d.error ?? `Lỗi ${r.status}`),
         );
         return;
       }

@@ -1,10 +1,10 @@
 /**
  * Lời lỗi dễ đọc từ phản hồi lỗi của các route /api/ai/*.
  *
- * Route trả `{ error, kind, detail }` khi Brain từ chối: `error` chỉ là nhãn
- * ("brain_unavailable"), lời thật nằm ở `detail`, và với lỗi kiểm đầu vào của
- * Brain thì `detail` là một chuỗi JSON của pydantic. Đọc `error` trước thì mọi
- * lỗi 4xx của Brain (tổng không khớp, ngày sai) chỉ hiện nhãn đó.
+ * Route trả `{ message, kind, detail }` khi Brain từ chối: `message` là lời dễ đọc,
+ * lời chi tiết cũng nằm ở `detail`, và với lỗi kiểm đầu vào của
+ * Brain thì `detail` là một chuỗi JSON của pydantic. Ưu tiên `message` để mọi
+ * lỗi 4xx của Brain (tổng không khớp, ngày sai) hiện câu dễ đọc thay vì nhãn.
  */
 export async function docLoiBrain(r: Response, nhanDichVu = "dịch vụ AI"): Promise<string> {
   const d = (await r.json().catch(() => ({}))) as {
@@ -16,7 +16,7 @@ export async function docLoiBrain(r: Response, nhanDichVu = "dịch vụ AI"): P
   if (d.kind === "unreachable" || d.kind === "timeout" || d.kind === "not_configured") {
     return `Chưa nối được ${nhanDichVu}.`;
   }
-  let ly: unknown = d.detail ?? d.error ?? d.message ?? `Lỗi ${r.status}`;
+  let ly: unknown = d.message ?? d.detail ?? d.error ?? `Lỗi ${r.status}`;
   if (typeof ly === "string") {
     try {
       const x = (JSON.parse(ly) as { detail?: unknown }).detail;

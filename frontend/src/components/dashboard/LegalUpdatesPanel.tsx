@@ -73,7 +73,9 @@ export default function LegalUpdatesPanel() {
       if (!r.ok) {
         // Lỗi nối giữa hai máy chủ mang địa chỉ nội bộ: khách chỉ cần biết là chưa kiểm được.
         const noiHong = d.kind === "unreachable" || d.kind === "timeout" || d.kind === "not_configured";
-        setLoi(noiHong ? "chưa nối được dịch vụ đọc văn bản." : (d.detail ?? d.error ?? `Lỗi ${r.status}`));
+        setLoi(
+          noiHong ? "chưa nối được dịch vụ đọc văn bản." : (d.message ?? d.detail ?? d.error ?? `Lỗi ${r.status}`),
+        );
         return;
       }
       setData(d as BrainLegalUpdates);
