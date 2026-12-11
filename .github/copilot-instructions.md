@@ -22,7 +22,7 @@ are Vietnamese.
 |---|---|
 | Setup, layering, recipes, never-do list | `docs/onboarding/Onboarding_Playbook.md` (§3, §5, §8) |
 | File-by-file map, request flows, known limitations | `docs/architecture/ARCHITECTURE.md` |
-| Why each table/column exists | comments in `frontend/src/server/db/schema.ts` (ground truth) and `docs/decisions/` 0–5 |
+| Why each table/column exists | comments in `frontend/src/server/db/schema.ts` (ground truth) and `docs/decisions/Database merge operation/` 0–5 |
 | Open questions waiting on the client or another team | `docs/tasks/BLOCKERS.md` |
 | Who owns which task right now | the task board in `docs/tasks/` (newest version may be on branch `docs/backend-task-board`) |
 | Commit and branch rules | `docs/standards/Git_Conventions.md` (if present) and §5.4 of the onboarding playbook |

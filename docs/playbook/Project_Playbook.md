@@ -1,7 +1,7 @@
 # ANSER-v2 — Project Playbook
 
 > Last updated 17/09/2026
-> This doc does not replace documents numbered `0.`–`4.` below (in `docs/decisions/`) — it points at them, tells you which parts are stale, and adds what happened after `4.` was last written.
+> This doc does not replace documents numbered `0.`–`4.` below (in `docs/decisions/Database merge operation/`) — it points at them, tells you which parts are stale, and adds what happened after `4.` was last written.
 
 ## 0. How to use this document
 
@@ -28,13 +28,13 @@ into). Single Next.js app: UI + API routes in one project, no separate backend.
 
 | Doc | Branch | What's in it | Status |
 |---|---|---|---|
-| `docs/decisions/0. HA_TANG_VA_ERD.md` | both | Original infra + ERD v3, proposals D1–D7 | History |
-| `docs/decisions/1. ERD_Merge_Finalization_Strategy.md` | both | My merge proposal, M1–M6 | History |
-| `docs/decisions/2. ERD_PHAN_HOI_VA_LUOC_DO.md` | both | Dev team's reply, added B1–B7 | History |
-| `docs/decisions/3. ERD_CHUAN.md` | both | **Canonical ERD** after real MISA data was run through it. Added C1/C2. Includes full target `schema.ts`, indexes, reconciliation SQL. | **Partially stale** — see §3.1 |
-| `docs/decisions/4. Database_Implementation_Documentation.md` | **master only** | Step-by-step implementation log for ERD_CHUAN's Task 1–4 (schema migration, constraint verification, `sales.ts` sign-convention fix, `/api/inventory/reconcile`), plus a short retrospective timeline for Task 5, added 18/09. | Not merged into `feat/database-application` — read it on `master` |
-| `docs/decisions/evidence/all_constrain.json`, `docs/decisions/evidence/single_table_data_types_and_columns.json` | **master only** | Raw Neon `pg_constraint`/`information_schema` dumps used to verify Task 2 above | Reference, not living docs |
-| `docs/decisions/5. Database_Session_Log.md` | this branch, uncommitted | Dense session log: bugs found/fixed, real-data import findings, prioritized open items | Mine everything in §5 comes from here — read it directly for full detail |
+| `docs/decisions/Database merge operation/0. HA_TANG_VA_ERD.md` | both | Original infra + ERD v3, proposals D1–D7 | History |
+| `docs/decisions/Database merge operation/1. ERD_Merge_Finalization_Strategy.md` | both | My merge proposal, M1–M6 | History |
+| `docs/decisions/Database merge operation/2. ERD_PHAN_HOI_VA_LUOC_DO.md` | both | Dev team's reply, added B1–B7 | History |
+| `docs/decisions/Database merge operation/3. ERD_CHUAN.md` | both | **Canonical ERD** after real MISA data was run through it. Added C1/C2. Includes full target `schema.ts`, indexes, reconciliation SQL. | **Partially stale** — see §3.1 |
+| `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md` | **master only** | Step-by-step implementation log for ERD_CHUAN's Task 1–4 (schema migration, constraint verification, `sales.ts` sign-convention fix, `/api/inventory/reconcile`), plus a short retrospective timeline for Task 5, added 18/09. | Not merged into `feat/database-application` — read it on `master` |
+| `docs/decisions/Database merge operation/evidence/all_constrain.json`, `docs/decisions/Database merge operation/evidence/single_table_data_types_and_columns.json` | **master only** | Raw Neon `pg_constraint`/`information_schema` dumps used to verify Task 2 above | Reference, not living docs |
+| `docs/decisions/Database merge operation/5. Database_Session_Log.md` | this branch, uncommitted | Dense session log: bugs found/fixed, real-data import findings, prioritized open items | Mine everything in §5 comes from here — read it directly for full detail |
 | `docs/architecture/ARCHITECTURE.md` | this branch | Full file-by-file map of the Next.js app, request flows, current limitations table | Current, keep using it |
 | `src/server/db/schema.ts` | this branch | **Ground truth.** Ahead of ERD_CHUAN — see §3.1 | Always current |
 
@@ -146,7 +146,7 @@ erDiagram
 ```
 
 Full rationale for every column/constraint (why signed `quantity`, why `NULL` ≠ `0` on
-`cost`, why `linked_product_id`, etc.) is in `docs/decisions/3. ERD_CHUAN.md` §4 — still accurate for
+`cost`, why `linked_product_id`, etc.) is in `docs/decisions/Database merge operation/3. ERD_CHUAN.md` §4 — still accurate for
 everything it covers. Don't re-derive those decisions; read them.
 
 ### 3.1 Where live `schema.ts` has moved past `ERD_CHUAN`
@@ -166,15 +166,15 @@ the core schema beyond the `0014` columns above.
 
 ## 4. How we got here (condensed)
 
-1. Two hand-drawn ERDs + `docs/decisions/0. HA_TANG_VA_ERD.md` (v3, D1–D7) needed reconciling against live
-   `schema.ts` → I wrote `docs/decisions/1. ERD_Merge_Finalization_Strategy.md` (M1–M6).
+1. Two hand-drawn ERDs + `docs/decisions/Database merge operation/0. HA_TANG_VA_ERD.md` (v3, D1–D7) needed reconciling against live
+   `schema.ts` → I wrote `docs/decisions/Database merge operation/1. ERD_Merge_Finalization_Strategy.md` (M1–M6).
 2. Dev team agreed, added B1–B7 (most importantly **B1**: signed `quantity` instead of
-   type+unsigned add/subtract logic) → `docs/decisions/2. ERD_PHAN_HOI_VA_LUOC_DO.md`.
+   type+unsigned add/subtract logic) → `docs/decisions/Database merge operation/2. ERD_PHAN_HOI_VA_LUOC_DO.md`.
 3. Real MISA exports run through a loader surfaced two more decisions (C1
    `linked_product_id`, C2 `allows_zero_value`) and confirmed M3 (KHO KHUYẾN MẠI is a
-   bookkeeping label — pilot is single-warehouse in practice) → `docs/decisions/3. ERD_CHUAN.md`,
+   bookkeeping label — pilot is single-warehouse in practice) → `docs/decisions/Database merge operation/3. ERD_CHUAN.md`,
    **the canonical schema**, with a 7-step implementation order at its end.
-4. `docs/decisions/4. Database_Implementation_Documentation.md` (master only) executed that order,
+4. `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md` (master only) executed that order,
    step by step, with real code diffs:
    - **Task 1** — pasted `schema.ts`, generated `0012_misty_cammi.sql`, diffed
      generated SQL against the source by hand (drizzle-kit has been known to drop
@@ -372,7 +372,7 @@ thing computing the number that ends up on an invoice.
 
 1. New to the codebase, or to coding? Read `docs/onboarding/Onboarding_Playbook.md` first
    (Vietnamese; setup, how the code is layered, never-do rules).
-2. Read §1–§4 and §6 here for the big picture, then `docs/decisions/5. Database_Session_Log.md` for the detailed
+2. Read §1–§4 and §6 here for the big picture, then `docs/decisions/Database merge operation/5. Database_Session_Log.md` for the detailed
    session log (this playbook only indexes it).
 3. Pick work from `docs/tasks/Backend_Task_Board_1Nov26.md`, and follow its coordination rules
    (where to branch from, who may create migrations).

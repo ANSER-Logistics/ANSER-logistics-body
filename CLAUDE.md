@@ -9,5 +9,5 @@
   `.claude/settings.local.json`; all three are gitignored. Promote something to a shared
   `.claude/settings.json` only after the team agrees.
 - Session notes and investigation logs belong in `docs/` (see
-  `docs/decisions/5. Database_Session_Log.md`), never in this file: everything here is loaded
+  `docs/decisions/Database merge operation/5. Database_Session_Log.md`), never in this file: everything here is loaded
   into every session as instructions.
