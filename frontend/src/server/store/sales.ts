@@ -1,7 +1,7 @@
-import { validSalesQuantity } from "@/lib/salesQuantity";
+import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { employees, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
+import { inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
 import { InsufficientStockError } from "@/server/store/inventory";
 
 export type SalesInvoice = typeof salesInvoices.$inferSelect;
@@ -94,6 +94,7 @@ export async function createInvoice(input: {
       warehouseId: string;
     }[] = [];
 
+    const lockedProducts = new Map<string, typeof products.$inferSelect>();
     for (const [productId, thousandths] of quantityByProduct) {
       const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
@@ -105,6 +106,11 @@ export async function createInvoice(input: {
           `Tồn kho không đủ cho ${product.name}: còn ${product.stock}, yêu cầu ${quantity}.`,
         );
       }
+      lockedProducts.set(productId, product);
+    }
+
+    for (const { productId, quantity } of input.items) {
+      const product = lockedProducts.get(productId)!;
       lineItems.push({
         productId,
         productName: product.name,
@@ -117,7 +123,7 @@ export async function createInvoice(input: {
         // `null` giữ nguyên là chưa biết, không quy về 0.
         unitCost: product.cost ?? null,
         quantity,
-        lineTotal: product.price * quantity,
+        lineTotal: salesLineTotal(product.price, quantity),
         warehouseId: product.warehouseId,
       });
     }
