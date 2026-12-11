@@ -1,6 +1,7 @@
+import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { employees, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
+import { inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
 import { InsufficientStockError } from "@/server/store/inventory";
 
 export type SalesInvoice = typeof salesInvoices.$inferSelect;
@@ -71,7 +72,11 @@ export async function createInvoice(input: {
   // Merge duplicate product lines so stock is checked against the combined quantity.
   const quantityByProduct = new Map<string, number>();
   for (const item of input.items) {
-    quantityByProduct.set(item.productId, (quantityByProduct.get(item.productId) ?? 0) + item.quantity);
+    if (!validSalesQuantity(item.quantity)) throw new RangeError("Số lượng bán không hợp lệ.");
+    quantityByProduct.set(
+      item.productId,
+      (quantityByProduct.get(item.productId) ?? 0) + Math.round(item.quantity * 1000),
+    );
   }
 
   // .transaction: A function to tell Drizzle to execute everthing inside as one database transaction
@@ -89,7 +94,9 @@ export async function createInvoice(input: {
       warehouseId: string;
     }[] = [];
 
-    for (const [productId, quantity] of quantityByProduct) {
+    const lockedProducts = new Map<string, typeof products.$inferSelect>();
+    for (const [productId, thousandths] of quantityByProduct) {
+      const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {
         throw new ProductNotFoundError("Không tìm thấy sản phẩm.");
@@ -99,6 +106,11 @@ export async function createInvoice(input: {
           `Tồn kho không đủ cho ${product.name}: còn ${product.stock}, yêu cầu ${quantity}.`,
         );
       }
+      lockedProducts.set(productId, product);
+    }
+
+    for (const { productId, quantity } of input.items) {
+      const product = lockedProducts.get(productId)!;
       lineItems.push({
         productId,
         productName: product.name,
@@ -111,7 +123,7 @@ export async function createInvoice(input: {
         // `null` giữ nguyên là chưa biết, không quy về 0.
         unitCost: product.cost ?? null,
         quantity,
-        lineTotal: product.price * quantity,
+        lineTotal: salesLineTotal(product.price, quantity),
         warehouseId: product.warehouseId,
       });
     }
