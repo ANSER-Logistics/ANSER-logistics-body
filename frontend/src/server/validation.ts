@@ -112,10 +112,9 @@ export function nullablePhone() {
  */
 export function numberLike(message: string) {
   return z
-    .union([
-      z.number({ error: message }),
-      z.string({ error: message }).trim().min(1, message).transform(Number),
-    ], { error: message }) // câu riêng phải đặt ở cấp union, không thì zod trả lỗi `invalid_union` chung
+    .union([z.number({ error: message }), z.string({ error: message }).trim().min(1, message).transform(Number)], {
+      error: message,
+    }) // câu riêng phải đặt ở cấp union, không thì zod trả lỗi `invalid_union` chung
     .pipe(z.number({ error: message }));
 }
 

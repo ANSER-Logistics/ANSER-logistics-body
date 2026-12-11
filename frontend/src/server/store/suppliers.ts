@@ -53,18 +53,16 @@ const supplierFields = {
 export const patchSupplierSchema = z.object(supplierFields).partial();
 
 // POST: trường không gửi = NULL, để `createSupplier` luôn nhận đủ `SupplierInput`.
-export const createSupplierSchema = z.object(supplierFields).transform(
-  (body): SupplierInput => ({
-    name: body.name,
-    code: body.code ?? null,
-    taxCode: body.taxCode ?? null,
-    phone: body.phone ?? null,
-    email: body.email ?? null,
-    address: body.address ?? null,
-    openingDebt: body.openingDebt ?? null,
-    note: body.note ?? null,
-  }),
-);
+export const createSupplierSchema = z.object(supplierFields).transform((body): SupplierInput => ({
+  name: body.name,
+  code: body.code ?? null,
+  taxCode: body.taxCode ?? null,
+  phone: body.phone ?? null,
+  email: body.email ?? null,
+  address: body.address ?? null,
+  openingDebt: body.openingDebt ?? null,
+  note: body.note ?? null,
+}));
 
 // Drizzle bọc lỗi Postgres trong `cause`, nên kiểm cả hai tầng.
 function isUniqueViolation(err: unknown) {

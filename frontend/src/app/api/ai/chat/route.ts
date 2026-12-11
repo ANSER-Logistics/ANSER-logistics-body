@@ -40,11 +40,7 @@ export async function POST(request: Request) {
   const warehouse = warehouses.find((w) => w.id === body.warehouseId) ?? warehouses[0];
 
   try {
-    const answer = await askBrain(
-      body.message,
-      { userId: user.id, warehouseId: warehouse.id },
-      body.history,
-    );
+    const answer = await askBrain(body.message, { userId: user.id, warehouseId: warehouse.id }, body.history);
     return NextResponse.json({
       reply: answer.answer,
       sources: answer.sources ?? null,

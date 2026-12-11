@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, withErrorHandler } from "@/server/http";
-import {
-  deleteKnowledgeDocument,
-  listKnowledgeDocuments,
-  uploadKnowledgeDocument,
-} from "@/server/brain";
+import { deleteKnowledgeDocument, listKnowledgeDocuments, uploadKnowledgeDocument } from "@/server/brain";
 import { brainErrorResponse } from "@/server/brainHttp";
 import { requireSessionUser } from "@/server/session";
 
