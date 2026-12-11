@@ -214,7 +214,8 @@ export default function SalesPage() {
                   <input
                     required
                     type="number"
-                    min={1}
+                    min={0.001}
+                    step={0.001}
                     value={row.quantity}
                     onChange={(e) => updateItem(i, { quantity: e.target.value })}
                     className="w-24 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"

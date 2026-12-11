@@ -1,3 +1,4 @@
+import { validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { employees, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
@@ -71,7 +72,11 @@ export async function createInvoice(input: {
   // Merge duplicate product lines so stock is checked against the combined quantity.
   const quantityByProduct = new Map<string, number>();
   for (const item of input.items) {
-    quantityByProduct.set(item.productId, (quantityByProduct.get(item.productId) ?? 0) + item.quantity);
+    if (!validSalesQuantity(item.quantity)) throw new RangeError("Số lượng bán không hợp lệ.");
+    quantityByProduct.set(
+      item.productId,
+      (quantityByProduct.get(item.productId) ?? 0) + Math.round(item.quantity * 1000),
+    );
   }
 
   // .transaction: A function to tell Drizzle to execute everthing inside as one database transaction
@@ -89,7 +94,8 @@ export async function createInvoice(input: {
       warehouseId: string;
     }[] = [];
 
-    for (const [productId, quantity] of quantityByProduct) {
+    for (const [productId, thousandths] of quantityByProduct) {
+      const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {
         throw new ProductNotFoundError("Không tìm thấy sản phẩm.");
