@@ -11,7 +11,7 @@ Ký hiệu nguồn:
 **[H11/10]** = buổi họp với công ty ngày 11/10/2026 (ghi chú họp lưu ngoài repo; nội dung
 **lẫn lộn** giữa thực tế Hoàng Phát và thông lệ chung của ngành — chưa điểm nào trong đó được
 coi là yêu cầu đã xác nhận).
-**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `frontend/CLAUDE.md`.
+**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `docs/decisions/5. Database_Session_Log.md`.
 
 ## 1. Giá bán & mức giá
 
@@ -53,9 +53,9 @@ coi là yêu cầu đã xác nhận).
 
 | # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
 |---|---|---|---|---|
-| K1 | **`frontend/src/server/brain.ts` được commit với line ending CRLF.** Từ khi có `.gitattributes` (`eol=lf`), `git status` luôn báo file này "bị sửa" dù không ai đụng. Sửa bằng một commit `git add --renormalize` — nhưng PR #3 của đội Brain (`feat/brain-integration`) đang sửa file này, renormalize bây giờ sẽ làm PR đó xung đột trên mọi dòng | Đội Brain: báo khi PR #3 merge | **Không commit file này** trừ khi có thay đổi thật. Renormalize ngay sau khi PR #3 merge | Kiểm tra 22/10 |
+| K1 | ~~`frontend/src/server/brain.ts` được commit với line ending CRLF~~ — **Đã xử lý 17/11/2026**: renormalize về LF ngay sau khi Brain PR #3 merge; CI giờ chặn file lưu CRLF | — | — | `da9d889` |
 | K2 | `README.md` bảo copy `frontend/.env.local.example` — **file này không tồn tại**; còn ghi "user lưu trong bộ nhớ" (đã lỗi thời, giờ ở Postgres) | Không cần — chỉ cần làm | Mẫu `.env.local` đầy đủ nằm trong `docs/onboarding/Onboarding_Playbook.md` §2.3 | Kiểm tra 22/10 |
-| K3 | CI chưa chạy `pnpm build` — cần một database cho CI (Neon branch hoặc Postgres service) | Trưởng nhóm | CI chỉ kiểm lockfile + ESLint | `.github/workflows/ci.yml` |
+| K3 | CI đã chạy `pnpm db:migrate` + `pnpm build` trên Postgres service (job `build`) và unit test trên PGlite (job `test`). **Còn lại**: test tích hợp gọi code app qua `src/server/db/client.ts` — driver `@neondatabase/serverless` đi qua WebSocket nên không nói chuyện được với Postgres thường. Cần chọn: thêm WebSocket proxy của Neon vào CI, hay chọn driver theo biến môi trường | Trưởng Nhóm | Unit test thay `client.ts` bằng PGlite (`frontend/test/db.ts`), không cần quyết định này | `.github/workflows/ci.yml` |
 | K4 | Workflow lịch sử thực thi (M2) và mô-đun vận tải | Chú Quyết | Ngoài phạm vi | [CL] |
 
 ## 6. Quy chuẩn làm việc
@@ -63,7 +63,7 @@ coi là yêu cầu đã xác nhận).
 | # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
 |---|---|---|---|---|
 | S1 | **Quy chuẩn viết code** (`docs/standards/`, file riêng — chưa viết) | Trưởng nhóm + cả nhóm bàn | Theo `docs/onboarding/Onboarding_Playbook.md` §3.2 và §8 | Bàn 01/11/2026 |
-| S2 | **`CLAUDE.md` cho AI assistant**: hiện `frontend/CLAUDE.md` là nhật ký phiên làm việc, không phải quy tắc — mà Claude Code nạp file này vào **mọi** phiên như chỉ dẫn | Trưởng nhóm | Giữ nguyên | Bàn 01/11/2026 |
+| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
 
 **Bản nháp S1 — gom từ những quy tắc đã có trong repo, để nhóm bàn, chưa phải quy chuẩn:**
 
@@ -98,4 +98,4 @@ coi là yêu cầu đã xác nhận).
 | D3 | `frontend/import-real-data.ts` (dựng lại sổ kho từ N-X-T) còn cần không? | **Xoá.** Nhập Excel đã thay việc đưa hàng hoá + tồn kho vào hệ thống; không cần dựng lại lịch sử nhập/xuất trước ngày dùng phần mềm. Nhập Excel nay ghi một dòng `adjustment` vào sổ kho cho mỗi thay đổi tồn, giữ đúng `stock = SUM(quantity)`. `allows_zero_value` và các cặp `linked_product_id` (mới biết 2 cặp) đặt tay khi cần. Lấy lại script được từ lịch sử git (`5e9b251`) | 26/10/2026 |
 | D4 | Thiếu file N-X-T kho KHUYẾN MẠI | Không còn cần — chỉ script N-X-T (đã xoá) dùng file này | 26/10/2026 |
 | Q1 | Phân quyền theo phòng ban | **Bỏ cấp `manager`** — chỉ còn 2 cấp `staff`/`admin` (kế hoạch mới, chốt với trưởng nhóm). Phân quyền theo phòng ban (Kế toán/Kinh doanh/Kho) vẫn ngoài phạm vi | 02/11/2026 |
-| Q3 | Route API chưa kiểm tra đăng nhập, `/dashboard` chưa chặn khách | **Siết hầu hết** (Việc 3 — `Backend_Task_Board_1Nov26.md`): `src/proxy.ts` chặn `/dashboard/**` chưa đăng nhập; mọi route `/api/**` **trừ `api/sales/invoices` và `api/products/**`** đòi `requireSessionUser`/`requireAdminUser`; `/api/n8n/internal/*` đổi sang token riêng `N8N_INTERNAL_TOKEN`; bỏ tự đăng ký công khai (`/register`); chặn boot production thiếu `JWT_SECRET`; thêm rate-limit `/api/auth/login`. **2 route loại trừ cố ý chưa làm** — chờ Việc 1 (giá nhiều mức) xong, hạn xác nhận bảng quyền 11/11, hạn hoàn thiện 15/11 | 02–04/11/2026 |
+| Q3 | Route API chưa kiểm tra đăng nhập, `/dashboard` chưa chặn khách | **Siết hầu hết** (Việc 3 — `Backend_Task_Board_1Nov26.md`): `src/proxy.ts` chặn `/dashboard/**` chưa đăng nhập; mọi route `/api/**` **trừ `api/sales/invoices` và `api/products/**`** đòi `requireSessionUser`/`requireAdminUser`; `/api/n8n/internal/*` đổi sang token riêng `N8N_INTERNAL_TOKEN`; bỏ tự đăng ký công khai (`/register`); chặn boot production thiếu `JWT_SECRET`; thêm rate-limit `/api/auth/login`. Hai route loại trừ khi đó đã được kiểm quyền ngày 30/11/2026, không chờ Việc 1 (đọc và lập hoá đơn: đăng nhập; tạo/sửa/xoá sản phẩm: admin) | 02–04/11/2026, 30/11/2026 |

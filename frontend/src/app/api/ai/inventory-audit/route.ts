@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { jsonError, withErrorHandler } from "@/server/http";
-import { importInventoryFile } from "@/server/brain";
-import { brainErrorResponse } from "@/server/brainHttp";
-import { requireSessionUser } from "@/server/session";
+import { brainErrorToHttp, importInventoryFile } from "@/server/brain";
+import { getSessionUser } from "@/server/session";
 
 /**
  * Kiểm sổ kho từ file Excel khách xuất ra (MISA / Fast / Bravo).
@@ -22,23 +20,26 @@ import { requireSessionUser } from "@/server/session";
 // Rộng rãi cho việc này: một bảng tổng hợp N-X-T vài trăm dòng chỉ cỡ 50KB.
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export const POST = withErrorHandler(async (request: Request) => {
-  const { response } = await requireSessionUser();
-  if (response) return response;
+export async function POST(request: Request) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
 
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return jsonError("Cần gửi dạng multipart/form-data kèm trường 'file'", 400);
+    return NextResponse.json({ error: "Cần gửi dạng multipart/form-data kèm trường 'file'" }, { status: 400 });
   }
 
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) {
-    return jsonError("Chưa chọn file", 400);
+    return NextResponse.json({ error: "Chưa chọn file" }, { status: 400 });
   }
   if (file.size > MAX_BYTES) {
-    return jsonError(`File quá lớn (${(file.size / 1024 / 1024).toFixed(1)}MB, tối đa 5MB)`, 413);
+    return NextResponse.json(
+      { error: `File quá lớn (${(file.size / 1024 / 1024).toFixed(1)}MB, tối đa 5MB)` },
+      { status: 413 },
+    );
   }
 
   const sheet = form.get("sheet");
@@ -49,6 +50,7 @@ export const POST = withErrorHandler(async (request: Request) => {
     });
     return NextResponse.json(result);
   } catch (error) {
-    return brainErrorResponse(error);
+    const { status, body, headers } = brainErrorToHttp(error);
+    return NextResponse.json(body, { status, headers });
   }
-});
+}

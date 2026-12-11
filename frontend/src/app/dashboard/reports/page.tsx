@@ -3,14 +3,29 @@ import BrainProfitPanel from "@/components/dashboard/BrainProfitPanel";
 import StatCard from "@/components/dashboard/StatCard";
 import { BoltIcon, BoxIcon, ChartIcon, TruckIcon } from "@/components/dashboard/icons";
 import { getReportSummary } from "@/server/reports";
+import { requireAdmin } from "@/server/session";
+
+// Số liệu đọc từ database theo từng lượt xem, không dựng sẵn lúc build (xem `app/dashboard/page.tsx`).
+export const dynamic = "force-dynamic";
 
 function formatVnd(value: number) {
   return `${value.toLocaleString("vi-VN")}₫`;
 }
 
 export default async function ReportsPage() {
-  const { totalRevenue, revenue7Days, invoiceCount7Days, dailyRevenue, revenueByCategory, recentInvoices, byWarehouse } =
-    await getReportSummary();
+  if (!(await requireAdmin())) {
+    return <p className="text-sm text-zinc-400">Trang này chỉ dành cho quản trị viên.</p>;
+  }
+
+  const {
+    totalRevenue,
+    revenue7Days,
+    invoiceCount7Days,
+    dailyRevenue,
+    revenueByCategory,
+    recentInvoices,
+    byWarehouse,
+  } = await getReportSummary();
 
   return (
     <div className="flex flex-col gap-6">
@@ -61,9 +76,7 @@ export default async function ReportsPage() {
                 ))}
                 <tr className="bg-white/[0.03]">
                   <td className="px-5 py-3 font-semibold">Tổng</td>
-                  <td className="px-5 py-3 font-semibold">
-                    {byWarehouse.reduce((s, w) => s + w.totalProducts, 0)}
-                  </td>
+                  <td className="px-5 py-3 font-semibold">{byWarehouse.reduce((s, w) => s + w.totalProducts, 0)}</td>
                   <td className="px-5 py-3 font-semibold">
                     {formatVnd(byWarehouse.reduce((s, w) => s + w.revenue7Days, 0))}
                   </td>

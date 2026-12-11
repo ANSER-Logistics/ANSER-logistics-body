@@ -1,4 +1,5 @@
-import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
 import { categories, products } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
@@ -7,12 +8,7 @@ export type Product = typeof products.$inferSelect & {
   category?: string;
 };
 
-export const PRODUCT_CATEGORIES = [
-  "Nguyên vật liệu",
-  "Bán thành phẩm",
-  "Thành phẩm",
-  "Phụ liệu",
-] as const;
+export const PRODUCT_CATEGORIES = ["Nguyên vật liệu", "Bán thành phẩm", "Thành phẩm", "Phụ liệu"] as const;
 
 export const LOW_STOCK_THRESHOLD = 20;
 
@@ -29,9 +25,6 @@ export async function listProducts(filter?: {
   warehouseIds?: string[];
 }): Promise<Product[]> {
   const conditions = [];
-  if (filter?.search) {
-    conditions.push(ilike(products.name, `%${filter.search}%`));
-  }
   if (filter?.categoryId) {
     conditions.push(eq(products.categoryId, filter.categoryId));
   } else if (filter?.category) {
@@ -65,10 +58,13 @@ export async function listProducts(filter?: {
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(asc(products.code));
 
-  return rows.map((r) => ({
-    ...r,
-    category: r.category ?? "Chưa phân loại",
-  }));
+  const tuKhoa = filter?.search ?? "";
+  return rows
+    .filter((r) => khopTuKhoa(tuKhoa, r.code, r.name))
+    .map((r) => ({
+      ...r,
+      category: r.category ?? "Chưa phân loại",
+    }));
 }
 
 export async function getProductById(id: string): Promise<Product | undefined> {
@@ -103,9 +99,14 @@ export async function getProductById(id: string): Promise<Product | undefined> {
   };
 }
 
+// Mã mới = số lớn nhất đang có trong các mã dạng SP-<số>, cộng 1. Đếm số dòng thì trùng mã
+// sau khi xoá sản phẩm; và Postgres trả `count`, `max` kiểu số lớn dưới dạng CHUỖI, nên phải
+// `Number()` trước khi cộng (`"6" + 1` ra "61").
 async function generateProductCode() {
-  const rows = await db.select({ count: sql<number>`count(*)` }).from(products);
-  const next = (rows[0]?.count ?? 0) + 1;
+  const rows = await db
+    .select({ max: sql<string | null>`max(substring(${products.code} from '^SP-([0-9]{1,15})$')::bigint)` })
+    .from(products);
+  const next = Number(rows[0]?.max ?? 0) + 1;
   return `SP-${String(next).padStart(3, "0")}`;
 }
 
@@ -168,11 +169,7 @@ export async function updateProduct(
   }
   delete updateData.category;
 
-  const rows = await db
-    .update(products)
-    .set(updateData)
-    .where(eq(products.id, id))
-    .returning();
+  const rows = await db.update(products).set(updateData).where(eq(products.id, id)).returning();
   return rows[0];
 }
 

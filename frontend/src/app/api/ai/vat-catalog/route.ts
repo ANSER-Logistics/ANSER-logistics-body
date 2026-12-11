@@ -24,9 +24,7 @@ export const POST = withErrorHandler(async (request: Request) => {
   if (kq instanceof NextResponse) return kq;
 
   try {
-    return NextResponse.json(
-      await importProductFile(kq.file, { sheet: truongText(kq.form, "sheet") }),
-    );
+    return NextResponse.json(await importProductFile(kq.file, { sheet: truongText(kq.form, "sheet") }));
   } catch (error) {
     return brainErrorResponse(error);
   }

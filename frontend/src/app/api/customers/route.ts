@@ -1,20 +1,10 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { withErrorHandler } from "@/server/http";
 import { requireSessionUser } from "@/server/session";
+import { docMaSoThue } from "@/server/maSoThueDauVao";
 import { createCustomer, listCustomers } from "@/server/store/customers";
 import { triggerN8nWebhook } from "@/server/n8n";
-import { optionalEmail, optionalPhone, optionalText, parseJsonBody, requiredText } from "@/server/validation";
 
-const createCustomerSchema = z.object({
-  name: requiredText("Thiếu tên khách hàng."),
-  phone: optionalPhone(),
-  email: optionalEmail(),
-  address: optionalText("Địa chỉ"),
-  note: optionalText("Ghi chú"),
-});
-
-export const GET = withErrorHandler(async (request: Request) => {
+export async function GET(request: Request) {
   const { response } = await requireSessionUser();
   if (response) return response;
 
@@ -22,16 +12,22 @@ export const GET = withErrorHandler(async (request: Request) => {
   const search = searchParams.get("search") ?? undefined;
   const customers = await listCustomers(search);
   return NextResponse.json({ customers });
-});
+}
 
-export const POST = withErrorHandler(async (request: Request) => {
+export async function POST(request: Request) {
   const { response } = await requireSessionUser();
   if (response) return response;
 
-  const { data, response: invalid } = await parseJsonBody(request, createCustomerSchema);
-  if (invalid) return invalid;
+  const { name, phone, email, address, note, taxCode } = await request.json().catch(() => ({}));
 
-  const customer = await createCustomer(data);
+  if (!name) {
+    return NextResponse.json({ message: "Thiếu tên khách hàng." }, { status: 400 });
+  }
+
+  const mst = await docMaSoThue(taxCode);
+  if (mst.loi) return NextResponse.json({ message: mst.loi }, { status: 400 });
+
+  const customer = await createCustomer({ name, phone, email, address, note, taxCode: mst.luu });
 
   // Fire-and-forget — n8n tắt/chưa cấu hình không được làm hỏng việc tạo khách hàng.
   void triggerN8nWebhook("new-customer", {
@@ -42,5 +38,5 @@ export const POST = withErrorHandler(async (request: Request) => {
     notify_email: process.env.N8N_NOTIFY_EMAIL,
   });
 
-  return NextResponse.json({ customer }, { status: 201 });
-});
+  return NextResponse.json({ customer, warning: mst.canhBao }, { status: 201 });
+}

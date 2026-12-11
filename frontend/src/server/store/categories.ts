@@ -4,12 +4,7 @@ import { categories } from "@/server/db/schema";
 
 export type Category = typeof categories.$inferSelect;
 
-export const DEFAULT_CATEGORIES = [
-  "Nguyên vật liệu",
-  "Bán thành phẩm",
-  "Thành phẩm",
-  "Phụ liệu",
-] as const;
+export const DEFAULT_CATEGORIES = ["Nguyên vật liệu", "Bán thành phẩm", "Thành phẩm", "Phụ liệu"] as const;
 
 export async function listCategories(): Promise<Category[]> {
   return db.select().from(categories).orderBy(asc(categories.name));
@@ -28,8 +23,16 @@ function normalizeCategoryName(name: string): string {
   return name.normalize("NFC").trim().replace(/\s+/g, " ");
 }
 
+export class EmptyCategoryNameError extends Error {
+  constructor() {
+    super("Tên danh mục không được để trống.");
+  }
+}
+
 export async function getOrCreateCategoryByName(name: string): Promise<Category> {
   const normalized = normalizeCategoryName(name);
+  // "   " chuẩn hoá thành "" — không chặn ở đây thì thành một danh mục không tên.
+  if (!normalized) throw new EmptyCategoryNameError();
 
   const existing = await db
     .select()

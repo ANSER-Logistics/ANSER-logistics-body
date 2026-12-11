@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import TrangThaiAI from "@/components/dashboard/TrangThaiAI";
 import {
   AlertTriangleIcon,
+  BellIcon,
   BoltIcon,
   BookIcon,
   BoxIcon,
@@ -21,13 +22,17 @@ const navItems = [
   { label: "Trang chủ", icon: HomeIcon, href: "/dashboard" },
   { label: "Sản phẩm", icon: BoxIcon, href: "/dashboard/products" },
   { label: "Quản lý kho", icon: WarehouseIcon, href: "/dashboard/inventory" },
+  { label: "Hoá đơn điện tử", icon: WarehouseIcon, href: "/dashboard/einvoice" },
   { label: "Bán hàng", icon: ReceiptIcon, href: "/dashboard/sales" },
+  { label: "Công nợ", icon: ReceiptIcon, href: "/dashboard/receivables" },
   { label: "Khách hàng", icon: UsersIcon, href: "/dashboard/customers" },
   // Đặt ngay dưới Khách hàng: cả hai nói về cùng một nhóm người, chỉ khác câu
   // hỏi — "họ là ai" và "họ đang giữ bao nhiêu tiền của mình".
   { label: "Dòng tiền", icon: ChartIcon, href: "/dashboard/cashflow" },
+  { label: "So giá nhà xe", icon: ChartIcon, href: "/dashboard/freight-rates" },
   { label: "Cảnh báo sổ sách", icon: AlertTriangleIcon, href: "/dashboard/audit" },
   { label: "Tài liệu", icon: ReceiptIcon, href: "/dashboard/documents" },
+  { label: "Hạn & văn bản", icon: BellIcon, href: "/dashboard/legal" },
   { label: "Báo cáo", icon: ChartIcon, href: "/dashboard/reports" },
   { label: "Tự động hoá", icon: BoltIcon, href: "/dashboard/automation" },
   { label: "Nhân sự", icon: StaffIcon, href: "/dashboard/staff" },
@@ -37,20 +42,27 @@ const navItems = [
   { label: "Hướng dẫn dùng", icon: BookIcon, href: "/dashboard/huong-dan" },
 ];
 
-export default function Sidebar() {
+// Các trang mà nhân viên không dùng được (route phía sau chỉ cho quản trị viên).
+const CHI_QUAN_TRI = new Set([
+  "/dashboard/reports",
+  "/dashboard/automation",
+  "/dashboard/staff",
+  "/dashboard/settings",
+]);
+
+export default function Sidebar({ laAdmin = false }: { laAdmin?: boolean }) {
   const pathname = usePathname();
+  const muc = navItems.filter((item) => laAdmin || !item.href || !CHI_QUAN_TRI.has(item.href));
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-white/[0.02] p-4 sm:flex">
       <Link href="/" className="mb-8 flex items-center gap-2 px-2 text-lg font-extrabold tracking-tight">
-        <span className="bg-gradient-to-br from-emerald-400 to-teal-300 bg-clip-text text-transparent">
-          ▲
-        </span>
+        <span className="bg-gradient-to-br from-emerald-400 to-teal-300 bg-clip-text text-transparent">▲</span>
         ANSER
       </Link>
 
       <nav className="flex flex-1 flex-col gap-1">
-        {navItems.map((item) => {
+        {muc.map((item) => {
           const Icon = item.icon;
           const content = (
             <>

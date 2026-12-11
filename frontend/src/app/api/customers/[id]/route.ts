@@ -1,41 +1,30 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { jsonError, withErrorHandler } from "@/server/http";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
+import { docMaSoThue } from "@/server/maSoThueDauVao";
 import { deleteCustomer, getCustomerById, updateCustomer } from "@/server/store/customers";
-import { nullableEmail, nullablePhone, nullableText, parseJsonBody, requiredText } from "@/server/validation";
 
-const patchCustomerSchema = z.object({
-  name: requiredText("Tên khách hàng không được để trống.").optional(),
-  phone: nullablePhone(),
-  email: nullableEmail(),
-  address: nullableText("Địa chỉ"),
-  note: nullableText("Ghi chú"),
-});
-
-export const GET = withErrorHandler(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { response } = await requireSessionUser();
   if (response) return response;
 
   const { id } = await params;
   const customer = await getCustomerById(id);
   if (!customer) {
-    return jsonError("Không tìm thấy khách hàng.", 404);
+    return NextResponse.json({ message: "Không tìm thấy khách hàng." }, { status: 404 });
   }
   return NextResponse.json({ customer });
-});
+}
 
-export const PATCH = withErrorHandler(async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { response } = await requireAdminUser();
   if (response) return response;
 
   const { id } = await params;
-  const { data: body, response: invalid } = await parseJsonBody(request, patchCustomerSchema);
-  if (invalid) return invalid;
+  const body = await request.json().catch(() => ({}));
 
   const existing = await getCustomerById(id);
   if (!existing) {
-    return jsonError("Không tìm thấy khách hàng.", 404);
+    return NextResponse.json({ message: "Không tìm thấy khách hàng." }, { status: 404 });
   }
 
   const patch: Partial<{
@@ -44,6 +33,7 @@ export const PATCH = withErrorHandler(async (request: Request, { params }: { par
     email: string | null;
     address: string | null;
     note: string | null;
+    taxCode: string | null;
   }> = {};
   if (body.name !== undefined) patch.name = body.name;
   if (body.phone !== undefined) patch.phone = body.phone || null;
@@ -51,15 +41,24 @@ export const PATCH = withErrorHandler(async (request: Request, { params }: { par
   if (body.address !== undefined) patch.address = body.address || null;
   if (body.note !== undefined) patch.note = body.note || null;
 
-  const customer = await updateCustomer(id, patch);
-  return NextResponse.json({ customer });
-});
+  // Chỉ kiểm khi mã số thuế ĐỔI: bản ghi cũ nhập từ Excel mà sai mã không được chặn việc sửa số điện thoại.
+  let warning: string | undefined;
+  if (body.taxCode !== undefined && (body.taxCode || null) !== existing.taxCode) {
+    const mst = await docMaSoThue(body.taxCode, id);
+    if (mst.loi) return NextResponse.json({ message: mst.loi }, { status: 400 });
+    patch.taxCode = mst.luu;
+    warning = mst.canhBao;
+  }
 
-export const DELETE = withErrorHandler(async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
+  const customer = await updateCustomer(id, patch);
+  return NextResponse.json({ customer, warning });
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { response } = await requireAdminUser();
   if (response) return response;
 
   const { id } = await params;
   await deleteCustomer(id);
   return new NextResponse(null, { status: 204 });
-});
+}

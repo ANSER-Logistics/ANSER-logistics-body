@@ -3,8 +3,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "@/components/dashboard/icons";
 import InventoryAuditPanel from "@/components/dashboard/InventoryAuditPanel";
+import LichSuPhieu from "@/components/dashboard/LichSuPhieu";
 import WarehouseSwitcher from "@/components/dashboard/WarehouseSwitcher";
-import type { InventoryTransactionWithProduct, TransactionType } from "@/server/store/inventory";
+import type { TransactionType } from "@/server/store/inventory";
 import type { Product } from "@/server/store/products";
 import type { Warehouse } from "@/server/store/warehouses";
 
@@ -47,7 +48,8 @@ export default function InventoryPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [selectedWarehouseIds, setSelectedWarehouseIds] = useState<string[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [transactions, setTransactions] = useState<InventoryTransactionWithProduct[]>([]);
+  // Tăng sau mỗi phiếu mới để bảng lịch sử đọc lại.
+  const [soPhieuMoi, setSoPhieuMoi] = useState(0);
   const [tab, setTab] = useState<Tab>("stock");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -68,15 +70,10 @@ export default function InventoryPage() {
   const load = useCallback(async () => {
     if (selectedWarehouseIds.length === 0) return;
     const warehouseQuery = `warehouseIds=${selectedWarehouseIds.join(",")}`;
-    const [productsRes, txRes] = await Promise.all([
-      fetch(`/api/products?${warehouseQuery}`),
-      fetch(`/api/inventory/transactions?${warehouseQuery}`),
-    ]);
+    const productsRes = await fetch(`/api/products?${warehouseQuery}`);
     const productsData = await productsRes.json();
-    const txData = await txRes.json();
     const nextProducts: Product[] = productsData.products ?? [];
     setProducts(nextProducts);
-    setTransactions(txData.transactions ?? []);
     setForm((f) =>
       nextProducts.some((p) => p.id === f.productId) ? f : { ...f, productId: nextProducts[0]?.id ?? "" },
     );
@@ -134,6 +131,7 @@ export default function InventoryPage() {
 
     setForm((f) => ({ ...f, quantity: "1", unitCost: "", counterparty: "", note: "" }));
     setModalOpen(false);
+    setSoPhieuMoi((n) => n + 1);
     await load();
   }
 
@@ -202,114 +200,64 @@ export default function InventoryPage() {
             Số liệu tự tính từ lịch sử phiếu — chỉ xem, không sửa trực tiếp được ở bảng này.
           </p>
           <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-xs text-zinc-500 uppercase">
-                  <th className="px-5 py-3 font-medium">Mã SP</th>
-                  <th className="px-5 py-3 font-medium">Tên sản phẩm</th>
-                  <th className="px-5 py-3 font-medium">Kho</th>
-                  <th className="px-5 py-3 font-medium">Tồn kho</th>
-                  <th className="px-5 py-3 font-medium">Giá vốn</th>
-                  <th className="px-5 py-3 font-medium">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-zinc-500">
-                      Chưa có sản phẩm nào trong (các) kho đang chọn.
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-xs text-zinc-500 uppercase">
+                    <th className="px-5 py-3 font-medium">Mã SP</th>
+                    <th className="px-5 py-3 font-medium">Tên sản phẩm</th>
+                    <th className="px-5 py-3 font-medium">Kho</th>
+                    <th className="px-5 py-3 font-medium">Tồn kho</th>
+                    <th className="px-5 py-3 font-medium">Giá vốn</th>
+                    <th className="px-5 py-3 font-medium">Trạng thái</th>
                   </tr>
-                )}
-                {products.map((p) => {
-                  const status = productStatus(p.stock);
-                  return (
-                    <tr key={p.id} className="border-b border-white/[0.05] last:border-0">
-                      <td className="px-5 py-3 font-mono text-xs text-zinc-400">{p.code}</td>
-                      <td className="px-5 py-3 font-medium">{p.name}</td>
-                      <td className="px-5 py-3 text-zinc-400">{warehouseName(p.warehouseId)}</td>
-                      <td className="px-5 py-3 text-zinc-400">
-                        {p.stock} {p.unit}
-                      </td>
-                      {/* "Chưa có" phải trông KHÁC HẲN số 0 — nhìn nhầm hai thứ
-                          này là hiểu sai toàn bộ báo cáo lãi lỗ. */}
-                      <td className="px-5 py-3 text-zinc-400">
-                        {p.cost === null || p.cost === undefined ? (
-                          <span className="text-amber-500/80" title="Chưa nhập giá vốn — khác với giá vốn bằng 0">
-                            chưa có
-                          </span>
-                        ) : (
-                          `${vnd(p.cost)} ₫`
-                        )}
-                      </td>
-                      <td className="px-5 py-3">
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>
-                          {status}
-                        </span>
+                </thead>
+                <tbody>
+                  {products.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-8 text-center text-zinc-500">
+                        Chưa có sản phẩm nào trong (các) kho đang chọn.
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                  {products.map((p) => {
+                    const status = productStatus(p.stock);
+                    return (
+                      <tr key={p.id} className="border-b border-white/[0.05] last:border-0">
+                        <td className="px-5 py-3 font-mono text-xs text-zinc-400">{p.code}</td>
+                        <td className="px-5 py-3 font-medium">{p.name}</td>
+                        <td className="px-5 py-3 text-zinc-400">{warehouseName(p.warehouseId)}</td>
+                        <td className="px-5 py-3 text-zinc-400">
+                          {p.stock} {p.unit}
+                        </td>
+                        {/* "Chưa có" phải trông KHÁC HẲN số 0 — nhìn nhầm hai thứ
+                          này là hiểu sai toàn bộ báo cáo lãi lỗ. */}
+                        <td className="px-5 py-3 text-zinc-400">
+                          {p.cost === null || p.cost === undefined ? (
+                            <span className="text-amber-500/80" title="Chưa nhập giá vốn — khác với giá vốn bằng 0">
+                              chưa có
+                            </span>
+                          ) : (
+                            `${vnd(p.cost)} ₫`
+                          )}
+                        </td>
+                        <td className="px-5 py-3">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>
+                            {status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
+      ) : selectedWarehouseIds.length > 0 ? (
+        <LichSuPhieu warehouseIds={selectedWarehouseIds} khoaTaiLai={soPhieuMoi} />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-xs text-zinc-500 uppercase">
-                  <th className="px-5 py-3 font-medium">Loại</th>
-                  <th className="px-5 py-3 font-medium">Sản phẩm</th>
-                  <th className="px-5 py-3 font-medium">Kho</th>
-                  <th className="px-5 py-3 font-medium">Số lượng</th>
-                  <th className="px-5 py-3 font-medium">Đơn giá vốn</th>
-                  <th className="px-5 py-3 font-medium">Đối tác</th>
-                  <th className="px-5 py-3 font-medium">Thời gian</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-zinc-500">
-                      Chưa có giao dịch nào.
-                    </td>
-                  </tr>
-                )}
-                {transactions.map((t) => (
-                  <tr key={t.id} className="border-b border-white/[0.05] last:border-0">
-                    <td className="px-5 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          t.type === "import" ? "bg-sky-500/15 text-sky-400" : "bg-violet-500/15 text-violet-400"
-                        }`}
-                      >
-                        {t.type === "import" ? "Nhập" : "Xuất"}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className="font-mono text-xs text-zinc-500">{t.productCode}</span> {t.productName}
-                    </td>
-                    <td className="px-5 py-3 text-zinc-400">{t.warehouseName}</td>
-                    <td className="px-5 py-3 text-zinc-400">{t.quantity}</td>
-                    <td className="px-5 py-3 text-zinc-400">
-                      {t.unitCost === null || t.unitCost === undefined ? (
-                        <span className="text-zinc-600">—</span>
-                      ) : (
-                        `${vnd(t.unitCost)} ₫`
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-zinc-400">{t.counterparty || "—"}</td>
-                    <td className="px-5 py-3 text-zinc-500">{new Date(t.createdAt).toLocaleString("vi-VN")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <p className="text-sm text-zinc-500">Chọn ít nhất một kho để xem lịch sử.</p>
       )}
 
       {modalOpen && (
@@ -391,9 +339,8 @@ export default function InventoryPage() {
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                   <p className="mt-1.5 text-xs text-zinc-500">
-                    Đây là giá vốn. Ghi càng đủ thì báo cáo lãi lỗ càng đáng tin —
-                    bỏ trống thì phần doanh thu của mặt hàng này bị loại khỏi phép
-                    tính lãi thay vì bị coi là lãi 100%.
+                    Đây là giá vốn. Ghi càng đủ thì báo cáo lãi lỗ càng đáng tin — bỏ trống thì phần doanh thu của mặt
+                    hàng này bị loại khỏi phép tính lãi thay vì bị coi là lãi 100%.
                   </p>
                 </div>
               )}

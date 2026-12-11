@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
-import { jsonError, withErrorHandler } from "@/server/http";
-import { buildReport } from "@/server/brain";
+import { brainErrorToHttp, buildReport } from "@/server/brain";
 import { collectSaleLines } from "@/server/brainReport";
-import { brainErrorResponse } from "@/server/brainHttp";
-import { requireSessionUser } from "@/server/session";
+import { requireAdminUser } from "@/server/session";
 import { listWarehouses } from "@/server/store/warehouses";
 
 const GRANULARITIES = ["month", "quarter", "half", "year"] as const;
 type Granularity = (typeof GRANULARITIES)[number];
 
 function parseGranularity(value: string | null): Granularity {
-  return (GRANULARITIES as readonly string[]).includes(value ?? "")
-    ? (value as Granularity)
-    : "quarter";
+  return (GRANULARITIES as readonly string[]).includes(value ?? "") ? (value as Granularity) : "quarter";
 }
 
 /**
@@ -22,8 +18,9 @@ function parseGranularity(value: string | null): Granularity {
  * bằng code thuần, không phải model sinh SQL — con số tài chính sai mà nghe
  * xuôi tai là loại lỗi không ai phát hiện tới lúc quyết toán.
  */
-export const GET = withErrorHandler(async (request: Request) => {
-  const { response } = await requireSessionUser();
+export async function GET(request: Request) {
+  // Doanh thu, giá vốn, lãi: chỉ quản trị viên, giống /api/reports/summary.
+  const { response } = await requireAdminUser();
   if (response) return response;
 
   const { searchParams } = new URL(request.url);
@@ -37,7 +34,13 @@ export const GET = withErrorHandler(async (request: Request) => {
   });
 
   if (lines.length === 0) {
-    return jsonError("Chưa có dòng bán nào trong khoảng thời gian này", 409, { extra: { months } });
+    return NextResponse.json(
+      {
+        error: "Chưa có dòng bán nào trong khoảng thời gian này",
+        months,
+      },
+      { status: 409 },
+    );
   }
 
   try {
@@ -54,6 +57,7 @@ export const GET = withErrorHandler(async (request: Request) => {
       },
     });
   } catch (error) {
-    return brainErrorResponse(error);
+    const { status, body, headers } = brainErrorToHttp(error);
+    return NextResponse.json(body, { status, headers });
   }
-});
+}

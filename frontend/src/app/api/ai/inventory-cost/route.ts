@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
-import { jsonError, withErrorHandler } from "@/server/http";
-import { requireSessionUser } from "@/server/session";
-import { parseJsonBody } from "@/server/validation";
-import {
-  applyCostImport,
-  previewCostImport,
-  type UnitCostRow,
-} from "@/server/store/inventoryCostImport";
+import { requireAdminUser } from "@/server/session";
+import { applyCostImport, previewCostImport, type UnitCostRow } from "@/server/store/inventoryCostImport";
 
 /**
  * Nạp giá vốn từ bảng Tổng hợp N-X-T vào cột `products.cost`.
@@ -17,21 +10,12 @@ import {
  * việc khó lùi và sai thì không lộ ra ngay.
  */
 
-const costImportSchema = z.object({
-  unit_costs: z.array(
-    z.record(z.string(), z.unknown(), { error: "Mỗi dòng trong 'unit_costs' phải là một đối tượng." }),
-    { error: "Thiếu mảng 'unit_costs'" },
-  ),
-  // Sai kiểu → 400 thay vì đoán: `"false"` (chuỗi) mà hiểu thành "xem trước" hay "ghi thật"
-  // đều là đoán, và đoán sai ở đây là ghi đè giá vốn hàng loạt.
-  dryRun: z.boolean({ error: "'dryRun' phải là true/false." }).optional(),
-  overwrite: z.boolean({ error: "'overwrite' phải là true/false." }).optional(),
-  productIds: z.array(z.string(), { error: "'productIds' phải là mảng mã sản phẩm." }).optional(),
-});
-
-function toUnitCostRows(raw: Record<string, unknown>[]): UnitCostRow[] {
+function parseRows(raw: unknown): UnitCostRow[] | null {
+  if (!Array.isArray(raw)) return null;
   const rows: UnitCostRow[] = [];
-  for (const r of raw) {
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) return null;
+    const r = item as Record<string, unknown>;
     const cost = Number(r.unit_cost);
     // Giá vốn <= 0 bị loại ở đây chứ không được ghi thành 0: 0 nghĩa là "hàng
     // không tốn đồng nào", một khẳng định mạnh, không phải chỗ để nhét dữ liệu
@@ -48,21 +32,31 @@ function toUnitCostRows(raw: Record<string, unknown>[]): UnitCostRow[] {
   return rows;
 }
 
-export const POST = withErrorHandler(async (request: Request) => {
-  const { response } = await requireSessionUser();
+export async function POST(request: Request) {
+  // Ghi giá vốn hàng loạt: chỉ quản trị viên, giống /api/import.
+  const { response } = await requireAdminUser();
   if (response) return response;
 
-  const { data: body, response: invalid } = await parseJsonBody(request, costImportSchema);
-  if (invalid) return invalid;
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Body phải là JSON" }, { status: 400 });
+  }
 
-  const rows = toUnitCostRows(body.unit_costs);
+  const rows = parseRows(body.unit_costs);
+  if (rows === null) {
+    return NextResponse.json({ error: "Thiếu mảng 'unit_costs'" }, { status: 400 });
+  }
   if (rows.length === 0) {
-    return jsonError("Không có dòng giá vốn nào dùng được trong dữ liệu gửi lên", 400);
+    return NextResponse.json({ error: "Không có dòng giá vốn nào dùng được trong dữ liệu gửi lên" }, { status: 400 });
   }
 
   const dryRun = body.dryRun !== false;
   const overwrite = body.overwrite === true;
-  const productIds = body.productIds;
+  const productIds = Array.isArray(body.productIds)
+    ? body.productIds.filter((x): x is string => typeof x === "string")
+    : undefined;
 
   if (dryRun) {
     return NextResponse.json({ dryRun: true, preview: await previewCostImport(rows) });
@@ -70,4 +64,4 @@ export const POST = withErrorHandler(async (request: Request) => {
 
   const result = await applyCostImport(rows, { overwrite, productIds });
   return NextResponse.json({ dryRun: false, ...result });
-});
+}

@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { requireAdminUser, requireSessionUser } from "@/server/session";
 import { createProduct, listProducts } from "@/server/store/products";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function GET(request: Request) {
+  const { response } = await requireSessionUser();
+  if (response) return response;
+
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search") ?? undefined;
   const categoryId = searchParams.get("categoryId") ?? undefined;
@@ -31,9 +35,12 @@ function parseCost(raw: unknown): number | null | "invalid" {
 }
 
 export async function POST(request: Request) {
-  const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request
-    .json()
-    .catch(() => ({}));
+  // Cùng mức với nhập hàng loạt ở /api/import: tạo sản phẩm là đặt giá bán, giá vốn
+  // và tồn đầu.
+  const { response } = await requireAdminUser();
+  if (response) return response;
+
+  const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request.json().catch(() => ({}));
 
   if (!name || (!category && !categoryId) || !unit || !warehouseId) {
     return NextResponse.json({ message: "Thiếu tên, danh mục, đơn vị hoặc kho của sản phẩm." }, { status: 400 });
