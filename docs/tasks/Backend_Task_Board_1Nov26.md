@@ -113,7 +113,7 @@ Tuân theo `docs/onboarding/Onboarding_Playbook.md` §5.4 (Git) và §8 (những
 `POST /api/inventory/transactions` → `createTransaction()` trong
 `frontend/src/server/store/inventory.ts`.
 
-Hàm này mắc đúng loại lỗi đã từng sửa trong `store/sales.ts` (xem `docs/decisions/4. Database_Implementation_Documentation.md`, Task 3).
+Hàm này mắc đúng loại lỗi đã từng sửa trong `store/sales.ts` (xem `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md`, Task 3).
 
 | Tên lỗi | Chi tiết lỗi | Hậu quả |
 |---|---|---|
