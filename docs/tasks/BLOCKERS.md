@@ -11,7 +11,7 @@ Ký hiệu nguồn:
 **[H11/10]** = buổi họp với công ty ngày 11/10/2026 (ghi chú họp lưu ngoài repo; nội dung
 **lẫn lộn** giữa thực tế Hoàng Phát và thông lệ chung của ngành — chưa điểm nào trong đó được
 coi là yêu cầu đã xác nhận).
-**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `docs/decisions/5. Database_Session_Log.md`.
+**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `docs/decisions/Database merge operation/5. Database_Session_Log.md`.
 
 ## 1. Giá bán & mức giá
 
@@ -63,7 +63,7 @@ coi là yêu cầu đã xác nhận).
 | # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
 |---|---|---|---|---|
 | S1 | **Quy chuẩn viết code** (`docs/standards/`, file riêng — chưa viết) | Trưởng nhóm + cả nhóm bàn | Theo `docs/onboarding/Onboarding_Playbook.md` §3.2 và §8 | Bàn 01/11/2026 |
-| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
+| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/Database merge operation/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
 
 **Bản nháp S1 — gom từ những quy tắc đã có trong repo, để nhóm bàn, chưa phải quy chuẩn:**
 

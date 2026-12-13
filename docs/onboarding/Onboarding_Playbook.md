@@ -152,7 +152,9 @@ ANSER-logistics/
 │   ├── playbook/               Project Playbook (EN + VI) - bức tranh toàn cảnh cho dev
 │   ├── tasks/                  BLOCKERS.md (chờ xác nhận) + Backend_Task_Board_1Nov26.md (việc được giao)
 │   ├── architecture/           ARCHITECTURE.md (bản đồ từng file), STACK_DECISIONS.md
-│   └── decisions/              Chuỗi tài liệu thiết kế DB 0.–4. (đánh số theo thứ tự trả lời qua lại)
+│   └── decisions/              Tài liệu quyết định, mỗi chủ đề một thư mục
+│       ├── Database merge operation/   Chuỗi tài liệu thiết kế DB 0.–4. (đánh số theo thứ tự trả lời qua lại)
+│       └── Proprietary or SME/         Quyết định cài cho khách hàng thứ hai (issue #71)
 └── frontend/               ← TOÀN BỘ CODE ở đây
     ├── .env.local          Bí mật)
     ├── n8n-workflows/      Workflow n8n mẫu (JSON)
@@ -314,7 +316,7 @@ nguyên). Đây là chỗ học nghiệp vụ tốt nhất trong code.
    pnpm db:migrate
    ```
 5. Kiểm tra ràng buộc đã thật sự có trên Neon (mẫu truy vấn `pg_constraint` trong
-   `docs/decisions/4. Database_Implementation_Documentation.md`).
+   `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md`).
 6. Commit **cả** `schema.ts`, file `.sql` mới, và các file trong `migrations/meta/`.
 
 **Không bao giờ** sửa một file migration đã được chạy ở nơi khác - tạo migration mới.
@@ -523,11 +525,11 @@ Mỗi quy tắc dưới đây đều có lý do thật - phần lớn là lỗi 
 | Biết việc gì đang chờ xác nhận, đừng tự quyết | `docs/tasks/BLOCKERS.md` |
 | Tìm một việc backend để nhận | `docs/tasks/Backend_Task_Board_1Nov26.md` |
 | Tra một file cụ thể làm gì, các luồng đăng nhập/đăng ký | `docs/architecture/ARCHITECTURE.md` |
-| Hiểu vì sao một bảng/cột có hình dạng như vậy | Chú thích trong `frontend/src/server/db/schema.ts`, rồi `docs/decisions/3. ERD_CHUAN.md` §4 |
-| Xem từng bước đã triển khai database thế nào | `docs/decisions/4. Database_Implementation_Documentation.md` |
-| Nhật ký chi tiết các lỗi đã tìm/sửa | `docs/decisions/5. Database_Session_Log.md` |
+| Hiểu vì sao một bảng/cột có hình dạng như vậy | Chú thích trong `frontend/src/server/db/schema.ts`, rồi `docs/decisions/Database merge operation/3. ERD_CHUAN.md` §4 |
+| Xem từng bước đã triển khai database thế nào | `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md` |
+| Nhật ký chi tiết các lỗi đã tìm/sửa | `docs/decisions/Database merge operation/5. Database_Session_Log.md` |
 | Vì sao chọn Next.js, Brain/n8n tách riêng | `docs/architecture/STACK_DECISIONS.md` |
-| Lịch sử thiết kế ERD (chỉ khi thật sự cần) | `docs/decisions/`, đọc `0.` → `3.` (mỗi bản thay thế bản trước) |
+| Lịch sử thiết kế ERD (chỉ khi thật sự cần) | `docs/decisions/Database merge operation/`, đọc `0.` → `3.` (mỗi bản thay thế bản trước) |
 
 **Bài tập làm quen gợi ý** (làm theo thứ tự, mỗi bài ~30–60 phút):
 
