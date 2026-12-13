@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/server/session";
+import { searchTransactions } from "@/server/store/history";
+import { docThamSoTraCuu } from "@/server/thamSoTraCuu";
 import {
   createTransaction,
   InsufficientStockError,
@@ -15,6 +17,18 @@ export async function GET(request: Request) {
   if (response) return response;
 
   const { searchParams } = new URL(request.url);
+  // Có `page` là trang lịch sử: lọc ngày, tìm chữ, chia trang. Không có thì giữ cách trả cũ.
+  if (searchParams.has("page")) {
+    const doc = docThamSoTraCuu(searchParams);
+    if (doc.loi !== undefined) return NextResponse.json({ message: doc.loi }, { status: 400 });
+    const loai = searchParams.get("type") ?? "";
+    return NextResponse.json(
+      await searchTransactions({
+        ...doc.loc,
+        type: ["import", "export", "adjustment", "transfer"].includes(loai) ? loai : undefined,
+      }),
+    );
+  }
   const type = searchParams.get("type") as TransactionType | null;
   const limitParam = searchParams.get("limit");
   const warehouseIdsParam = searchParams.get("warehouseIds");

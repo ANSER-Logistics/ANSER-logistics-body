@@ -9,3 +9,6 @@ da9d889a260351b65e7bb91c77639b01924a9f9d
 
 # style: format the files Brain PR #3 held out of Prettier
 0fcaa94a38cc5c9c631301539285a670784c0013
+
+# style: format the multi-tier pricing files with Prettier (#65)
+260736c1905bb21e4c164b3aaba869a2f8a68e6a

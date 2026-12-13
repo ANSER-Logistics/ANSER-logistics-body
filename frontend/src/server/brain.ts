@@ -104,6 +104,7 @@ const TIMEOUT_MS = {
   tool: 30_000,
   upload: 60_000, // tải file + đọc Excel + kiểm sổ trong một lượt
   vision: 120_000,
+  legal: 90_000, // Brain đọc hai trang nhà nước rồi mở từng văn bản để lấy ngày hiệu lực
 } as const;
 
 type Op = keyof typeof TIMEOUT_MS;
@@ -510,6 +511,92 @@ async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vi
 }
 
 // ---------------------------------------------------------------------------
+// Hoá đơn điện tử XML: Brain đọc bằng mã, kiểm số học, dựng bản nháp. Không ghi gì.
+// ---------------------------------------------------------------------------
+
+export type BrainEinvoiceParty = { ten: string; ma_so_thue: string; dia_chi: string };
+
+export type BrainEinvoiceLine = {
+  stt: string;
+  tinh_chat: number | null;
+  ma: string;
+  ten: string;
+  don_vi: string;
+  so_luong: number | null;
+  thanh_tien: number | null;
+  thue_suat: string;
+};
+
+export type BrainEinvoiceDraftLine = {
+  stt: string;
+  ma_ben_ban: string;
+  ten: string;
+  don_vi: string;
+  so_luong: number | null;
+  /** `null` = chưa đề xuất được, không phải 0. */
+  don_gia_von: number | null;
+  thanh_tien_truoc_thue: number | null;
+  thue_suat: string;
+  ghi_chu: string[];
+};
+
+export type BrainEinvoice = {
+  hoa_don: {
+    mau_so: string;
+    ky_hieu: string;
+    so: string;
+    ngay_lap: string;
+    tien_te: string | null;
+    ben_ban: BrainEinvoiceParty;
+    ben_mua: BrainEinvoiceParty;
+    dong: BrainEinvoiceLine[];
+    tong_chua_thue: number | null;
+    tong_thue: number | null;
+    tong_thanh_toan: number | null;
+    co_chu_ky_nguoi_ban: boolean;
+    co_ma_co_quan_thue: boolean;
+  };
+  khoa: string | null;
+  chieu: "mua" | "ban" | null;
+  ly_do_chieu: string;
+  findings: BrainFinding[];
+  co_loi_nang: boolean;
+  nhap: {
+    trang_thai: "cho_duyet";
+    dong: BrainEinvoiceDraftLine[];
+    dong_bo_qua: { stt: string; ten: string; ly_do: string }[];
+    canh_bao: string[];
+  } | null;
+  ly_do_khong_nhap: string | null;
+  luu_y: string[];
+};
+
+export type BrainEinvoiceMatch = {
+  index: number;
+  status: "exact_code" | "exact_name" | "none";
+  ref: string | null;
+  reason: string;
+};
+
+export async function importEinvoice(file: File, companyTaxId: string): Promise<BrainEinvoice> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  form.append("company_tax_id", companyTaxId);
+  return uploadToBrain<BrainEinvoice>("/tools/einvoice-import", form);
+}
+
+export async function matchEinvoice(body: {
+  direction: "mua" | "ban";
+  lines: { index: number; code: string; name: string; unit: string }[];
+  products: { ref: string; code: string; name: string; unit: string }[];
+}): Promise<{ matches: BrainEinvoiceMatch[] }> {
+  return callBrain<{ matches: BrainEinvoiceMatch[] }>("/tools/einvoice-match", "tool", {
+    method: "POST",
+    body,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Hoá đơn cước vận tải — ảnh chụp của nhà xe
 // ---------------------------------------------------------------------------
 
@@ -684,6 +771,85 @@ export async function importInventoryFile(file: File, opts: { sheet?: string } =
 }
 
 // ---------------------------------------------------------------------------
+// Bảng giá cước nhà xe: Brain đọc .xlsx và so theo tuyến bằng mã
+// ---------------------------------------------------------------------------
+
+/** Một dòng giá như Brain đọc ra. `null` ở đâu cũng là CHƯA BIẾT, không phải 0. */
+export type BrainRateRow = {
+  nha_xe: string;
+  diem_di: string;
+  diem_den: string;
+  loai_thung: string;
+  tai_tan: number | null;
+  container: "20" | "40" | "45" | null;
+  gia: number | null;
+  don_vi: "chuyen" | "tan" | "km" | null;
+  thue: "chua_gom" | "gom_8" | "gom_10" | "gom" | null;
+  phi_luu_ca: number | null;
+  gio_ca: number | null;
+  gio_mien_phi: number | null;
+  tu_ngay: string | null;
+  den_ngay: string | null;
+  ghi_chu: string;
+  nguon: string;
+};
+
+export type BrainRateImport = {
+  ok: boolean;
+  bo_cuc: "bang_dai" | "ma_tran" | null;
+  dong: BrainRateRow[];
+  cot_nhan_duoc: string[];
+  findings: BrainFinding[];
+  ly_do: string | null;
+};
+
+export type BrainRankedRate = BrainRateRow & {
+  hang?: number;
+  cuoc_truoc_thue: number | null;
+  tong_truoc_thue: number | null;
+  tien_cho: number | null;
+  cach_tinh_cho: string;
+  ghi_chu_tinh?: string[];
+  ly_do?: string[];
+};
+
+export type BrainRateComparison = {
+  ngay_so: string;
+  nhom: { loai_thung: string; xep_hang: BrainRankedRate[]; chua_so_duoc: BrainRankedRate[] }[];
+  bi_loai: (BrainRateRow & { ly_do: string })[];
+  findings: BrainFinding[];
+  so_dong_cung_tuyen: number;
+  luu_y: string[];
+};
+
+export type BrainRateQuery = {
+  dong: BrainRateRow[];
+  diem_di: string;
+  diem_den: string;
+  tai_trong: string;
+  loai_thung?: string;
+  don_vi?: "chuyen" | "tan" | "km";
+  gio_cho?: number;
+  ngay?: string;
+  bi_danh?: Record<string, string>;
+};
+
+/** `opts`: điều người dùng khai cho cả tệp (nhà xe, đơn vị, thuế, giờ một ca, giờ miễn phí). */
+export async function importFreightRates(file: File, opts: Record<string, string>): Promise<BrainRateImport> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  for (const [k, v] of Object.entries(opts)) if (v) form.append(k, v);
+  return uploadToBrain<BrainRateImport>("/tools/freight-rates-import", form);
+}
+
+export async function compareFreightRates(query: BrainRateQuery): Promise<BrainRateComparison> {
+  return callBrain<BrainRateComparison>("/tools/freight-rates-compare", "tool", {
+    method: "POST",
+    body: query,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Công nợ — danh sách khách hàng / nhà cung cấp
 // ---------------------------------------------------------------------------
 
@@ -758,6 +924,44 @@ export async function auditPartners(req: {
     method: "POST",
     body: req,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Biểu mẫu Word: Brain dựng tệp, tính tổng và số tiền bằng chữ
+// ---------------------------------------------------------------------------
+
+export type BrainDocumentParty = {
+  ten?: string | null;
+  dia_chi?: string | null;
+  ma_so_thue?: string | null;
+  dien_thoai?: string | null;
+};
+
+export type BrainDocumentRequest = {
+  mau: "bao_gia" | "de_nghi_thanh_toan" | "bien_ban_giao_nhan" | "doi_chieu_cong_no";
+  ben_lap: BrainDocumentParty;
+  doi_tac: BrainDocumentParty;
+  dong?: { ten: string; don_vi: string; so_luong: number; don_gia: number; thanh_tien: number }[];
+  hoa_don?: { so: string; ngay: string; tong: number; da_thu: number }[];
+  /** In nguyên văn dưới bảng, trên chỗ ký: nói phạm vi số liệu (tối đa 5 dòng). */
+  ghi_chu?: string[];
+  tong?: number;
+  da_thu?: number;
+  han_thanh_toan?: string | null;
+  hieu_luc_den?: string | null;
+};
+
+export type BrainRenderedDocument = {
+  ten_tep: string;
+  noi_dung_base64: string;
+  /** Chỗ chưa có dữ liệu, đã in nhãn tô vàng trong tệp. */
+  thieu: string[];
+  canh_bao: string[];
+  luu_y: string[];
+};
+
+export async function renderDocument(body: BrainDocumentRequest): Promise<BrainRenderedDocument> {
+  return callBrain<BrainRenderedDocument>("/tools/document-render", "tool", { method: "POST", body });
 }
 
 // ---------------------------------------------------------------------------
@@ -856,5 +1060,120 @@ export async function comparePeriods(truoc: BrainPeriodSide, sau: BrainPeriodSid
   return callBrain<BrainPeriodDiff>("/tools/period-diff", "tool", {
     method: "POST",
     body: { truoc, sau },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Văn bản pháp luật mới (Brain đọc Cổng văn bản Chính phủ và Công báo điện tử)
+// ---------------------------------------------------------------------------
+
+export type BrainLegalSource = {
+  ma: string;
+  ten: string;
+  url: string;
+  /** `false` nghĩa là lượt đọc này KHÔNG tin được — không phải "không có gì mới". */
+  ok: boolean;
+  loi: string[];
+  doc_tot_luc: string | null;
+  /** `true`: lần này đọc lỗi, các văn bản của nguồn này là của lần đọc trước. */
+  du_lieu_cu: boolean;
+  moi_nhat: string | null;
+};
+
+export type BrainLegalDocument = {
+  khoa: string;
+  so_hieu: string;
+  ngay_ban_hanh: string;
+  /** `null` = chưa biết. Không suy từ ngày ban hành. */
+  ngay_hieu_luc: string | null;
+  trang_thai_hieu_luc: "da_doc" | "chua_doc" | "khong_hoi";
+  trich_yeu: string;
+  url: string;
+  nguon: string[];
+  /** Gợi ý theo từ khoá, không phải kết luận văn bản áp cho doanh nghiệp này. */
+  co_the_lien_quan: boolean;
+  /** Hạn nghĩa vụ có căn cứ được tiêu đề nhắc tới. Brain cũ không trả trường này. */
+  han_can_ra_lai?: string[];
+};
+
+export type BrainLegalUpdates = {
+  ok: boolean;
+  kiem_luc: string;
+  tu_bo_nho_dem: boolean;
+  nguon: BrainLegalSource[];
+  van_ban: BrainLegalDocument[];
+  luu_y: string[];
+};
+
+/** `lamMoi`: khách bấm "Kiểm ngay". Brain vẫn không hỏi trang nhà nước dày hơn một phút một lần. */
+export async function getLegalUpdates(lamMoi: boolean): Promise<BrainLegalUpdates> {
+  return callBrain<BrainLegalUpdates>("/tools/legal-updates", "legal", {
+    method: "POST",
+    body: { lam_moi: lamMoi },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Hạn nghĩa vụ sắp tới (Brain tính bằng mã từ bảng quy tắc có nguồn)
+// ---------------------------------------------------------------------------
+
+/** Trường nào không gửi (hoặc `null`) nghĩa là CHƯA BIẾT, không phải "không". */
+export type BrainObligationProfile = {
+  ky_khai_thue?: "thang" | "quy" | null;
+  loai_hinh?: "dntn_hop_danh" | "khac" | null;
+  tinh?: string | null;
+  co_lao_dong?: boolean | null;
+  dong_bhxh_hang_thang?: boolean | null;
+  cho_thue_lai_lao_dong?: boolean | null;
+  pccc?: "phu_luc_2" | "phu_luc_1" | "khong" | null;
+  co_giay_phep_moi_truong?: boolean | null;
+  nop_phi_duong_bo_theo_nam?: boolean | null;
+  dung_hoa_don_dien_tu?: boolean | null;
+  ngay_bat_dau_nghi_tet?: string | null;
+  tong_tai_san?: { nam: number; so_tien: number }[];
+  phuong_tien?: {
+    ten: string;
+    phu_hieu_het_han?: string | null;
+    kiem_dinh_het_han?: string | null;
+    bao_hiem_het_han?: string | null;
+  }[];
+};
+
+export type BrainObligation = {
+  ma: string;
+  ten: string;
+  ky: string;
+  han: string;
+  con_ngay: number;
+  tinh_trang: "da_qua" | "hom_nay" | "trong_7_ngay" | "sap_toi";
+  ap_dung: "co" | "chua_biet";
+  cau_hoi: string | null;
+  duyet: "da_duyet" | "can_xac_nhan";
+  nguoi_duyet: string | null;
+  can_cu: string;
+  nguon: string;
+  bang_chung_nghia: string;
+  lich_nghi_da_biet: boolean;
+  ghi_chu: string[];
+  /** Chỉ có ở quỹ phòng chống thiên tai; `null` = chưa biết, không phải 0. */
+  so_tien_ca_nam?: number | null;
+  so_tien_toi_thieu_dot_nay?: number | null;
+  /** Chỉ có ở giấy tờ xe. */
+  nhac_tu?: string;
+};
+
+export type BrainObligations = {
+  ok: boolean;
+  tinh_den: string;
+  den_ngay: string;
+  muc: BrainObligation[];
+  can_bo_sung: { truong: string; cau_hoi: string }[];
+  luu_y: string[];
+};
+
+export async function getObligations(hoSo: BrainObligationProfile, soNgay: number): Promise<BrainObligations> {
+  return callBrain<BrainObligations>("/tools/obligations-upcoming", "tool", {
+    method: "POST",
+    body: { ho_so: hoSo, so_ngay: soNgay },
   });
 }

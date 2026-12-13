@@ -78,9 +78,7 @@ export async function getReportSummary() {
   const categoryList = await listCategories();
   const maxCategoryStock = Math.max(
     1,
-    ...categoryList.map((cat) =>
-      allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0),
-    ),
+    ...categoryList.map((cat) => allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0)),
   );
   const stockByCategory = categoryList.map((cat) => {
     const stock = allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0);

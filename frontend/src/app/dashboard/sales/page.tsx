@@ -2,6 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
+import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
+import NutBieuMau from "@/components/dashboard/NutBieuMau";
+import { congNgay, ngayCuaVN } from "@/lib/ngayVN";
 import type { CustomerWithStats } from "@/server/store/customers";
 import type { Product } from "@/server/store/products";
 import type { SalesInvoice } from "@/server/store/sales";
@@ -21,9 +24,12 @@ export default function SalesPage() {
   const [customerId, setCustomerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [note, setNote] = useState("");
+  const [hanTra, setHanTra] = useState("");
   const [items, setItems] = useState<ItemRow[]>([{ productId: "", quantity: "1" }]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Tăng sau mỗi hoá đơn mới để bảng lịch sử đọc lại.
+  const [soHoaDonMoi, setSoHoaDonMoi] = useState(0);
 
   const load = useCallback(async () => {
     const [productsRes, invoicesRes, customersRes, warehousesRes] = await Promise.all([
@@ -88,6 +94,7 @@ export default function SalesPage() {
         customerId: customerId || undefined,
         customerName: customerId ? undefined : customerName,
         note: note || undefined,
+        dueDate: hanTra || undefined,
         items: items
           .filter((row) => row.productId && Number(row.quantity) > 0)
           .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
@@ -105,7 +112,9 @@ export default function SalesPage() {
     setCustomerId("");
     setCustomerName("");
     setNote("");
+    setHanTra("");
     setItems([{ productId: products[0]?.id ?? "", quantity: "1" }]);
+    setSoHoaDonMoi((n) => n + 1);
     await load();
   }
 
@@ -162,6 +171,29 @@ export default function SalesPage() {
               />
             </div>
 
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-zinc-400">
+                Hạn thanh toán (bỏ trống nếu không ghi nợ)
+                <input
+                  type="date"
+                  min={ngayCuaVN(new Date())}
+                  value={hanTra}
+                  onChange={(e) => setHanTra(e.target.value)}
+                  className="rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                />
+              </label>
+              {[7, 15, 30].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setHanTra(congNgay(ngayCuaVN(new Date()), n))}
+                  className="rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.05]"
+                >
+                  {n} ngày
+                </button>
+              ))}
+            </div>
+
             <div className="flex flex-col gap-2">
               <label className="text-xs font-semibold text-zinc-400">Sản phẩm</label>
               {items.map((row, i) => (
@@ -212,6 +244,20 @@ export default function SalesPage() {
               <span className="text-lg font-bold text-emerald-400">{formatVnd(total)}</span>
             </div>
 
+            {/* Báo giá lấy đúng các dòng đang chọn, không lập hoá đơn, không trừ kho. */}
+            <NutBieuMau
+              nhan="Tải báo giá (.docx) từ các dòng trên"
+              khoa={(!customerId && !customerName) || products.length === 0}
+              yeuCau={() => ({
+                mau: "bao_gia",
+                customerId: customerId || undefined,
+                customerName: customerId ? undefined : customerName,
+                items: items
+                  .filter((row) => row.productId && Number(row.quantity) > 0)
+                  .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+              })}
+            />
+
             <button
               type="submit"
               disabled={submitting || (!customerId && !customerName) || products.length === 0}
@@ -243,6 +289,8 @@ export default function SalesPage() {
           </div>
         </div>
       </div>
+
+      <LichSuHoaDon khoaTaiLai={soHoaDonMoi} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/server/session";
+import { docMaSoThue } from "@/server/maSoThueDauVao";
 import { createCustomer, listCustomers } from "@/server/store/customers";
 import { triggerN8nWebhook } from "@/server/n8n";
 
@@ -17,13 +18,16 @@ export async function POST(request: Request) {
   const { response } = await requireSessionUser();
   if (response) return response;
 
-  const { name, phone, email, address, note } = await request.json().catch(() => ({}));
+  const { name, phone, email, address, note, taxCode } = await request.json().catch(() => ({}));
 
   if (!name) {
     return NextResponse.json({ message: "Thiếu tên khách hàng." }, { status: 400 });
   }
 
-  const customer = await createCustomer({ name, phone, email, address, note });
+  const mst = await docMaSoThue(taxCode);
+  if (mst.loi) return NextResponse.json({ message: mst.loi }, { status: 400 });
+
+  const customer = await createCustomer({ name, phone, email, address, note, taxCode: mst.luu });
 
   // Fire-and-forget — n8n tắt/chưa cấu hình không được làm hỏng việc tạo khách hàng.
   void triggerN8nWebhook("new-customer", {
@@ -34,5 +38,5 @@ export async function POST(request: Request) {
     notify_email: process.env.N8N_NOTIFY_EMAIL,
   });
 
-  return NextResponse.json({ customer }, { status: 201 });
+  return NextResponse.json({ customer, warning: mst.canhBao }, { status: 201 });
 }

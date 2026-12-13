@@ -25,12 +25,16 @@ export function vnStartOfDay(d: Date): Date {
 
 /**
  * 00:00 giờ VN của ngày cách `d` đúng `months` tháng về trước (theo lịch VN).
- * Ngày không tồn tại thì tràn sang tháng sau, giống `Date#setMonth`
- * (31/03 lùi 1 tháng → 03/03).
+ * Tháng đích không có ngày đó thì lấy ngày cuối tháng, không tràn sang tháng
+ * sau như `Date#setMonth` (31/03 lùi 1 tháng → 28/02, không phải 03/03).
  */
 export function vnStartOfDayMonthsAgo(d: Date, months: number): Date {
   const shifted = shiftToVn(d);
-  const utc = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth() - months, shifted.getUTCDate());
+  const year = shifted.getUTCFullYear();
+  const month = shifted.getUTCMonth() - months;
+  // Ngày 0 của tháng kế tiếp = ngày cuối của tháng đích.
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const utc = Date.UTC(year, month, Math.min(shifted.getUTCDate(), lastDay));
   return new Date(utc - VN_OFFSET_MS);
 }
 
