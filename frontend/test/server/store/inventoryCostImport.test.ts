@@ -157,9 +157,9 @@ describe("applyCostImport", () => {
     const a = await addProduct(wh, "KM01", null);
     await addProduct(wh, "KM02", null);
 
-    // 3 tỷ vượt kiểu integer của cột cost → lệnh UPDATE thứ hai (KM02) lỗi, sau khi KM01 đã ghi.
+    // 10^19 vượt trần bigint của cost. UPDATE thứ hai phải huỷ cả dòng đầu đã ghi.
     // 22003 = numeric_value_out_of_range của Postgres.
-    await expect(applyCostImport([row("KM01", 1_000), row("KM02", 3_000_000_000)])).rejects.toMatchObject({
+    await expect(applyCostImport([row("KM01", 1_000), row("KM02", 1e19)])).rejects.toMatchObject({
       cause: { code: "22003" },
     });
     expect(await costOf(a.id)).toBeNull();

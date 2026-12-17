@@ -127,6 +127,13 @@
       "when": 1796637907571,
       "tag": "0017_seed-price-tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797507129495,
+      "tag": "0018_money-bigint",
+      "breakpoints": true
     }
   ]
 }

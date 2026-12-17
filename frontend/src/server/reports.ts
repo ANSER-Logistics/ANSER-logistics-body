@@ -27,7 +27,7 @@ async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date)
   const scopedIds = scopedInvoiceIdsQuery(warehouseIds);
 
   const [{ totalRevenue }] = await db
-    .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)::integer` })
+    .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)`.mapWith(Number) })
     .from(salesInvoices)
     .where(inArray(salesInvoices.id, scopedIds));
 
@@ -135,7 +135,7 @@ export async function getReportSummary() {
   const revenueByCategoryRaw = await db
     .select({
       category: categories.name,
-      revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)::integer`,
+      revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)`.mapWith(Number),
     })
     .from(salesInvoiceItems)
     .innerJoin(salesInvoices, eq(salesInvoiceItems.invoiceId, salesInvoices.id))
@@ -240,7 +240,7 @@ export async function getSalesReportForPeriod(period: SalesReportPeriod) {
             // quantity là numeric(14,3) — KHÔNG cast ::integer, sẽ cắt mất phần lẻ (vd bán
             // theo kg/lít). Driver pg trả numeric dạng string, chuyển bằng Number() bên dưới.
             qtySold: sql<string>`sum(${salesInvoiceItems.quantity})`,
-            revenue: sql<number>`sum(${salesInvoiceItems.lineTotal})::integer`,
+            revenue: sql<number>`sum(${salesInvoiceItems.lineTotal})`.mapWith(Number),
           })
           .from(salesInvoiceItems)
           .where(inArray(salesInvoiceItems.invoiceId, invoiceIds))
