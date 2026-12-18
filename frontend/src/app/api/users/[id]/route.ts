@@ -34,6 +34,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (target.id === admin.id) {
       return NextResponse.json({ message: "Hãy đổi mật khẩu của bạn trong trang cá nhân." }, { status: 400 });
     }
+    if (target.role !== "staff") {
+      return NextResponse.json({ message: "Chỉ được đặt lại mật khẩu cho nhân viên." }, { status: 403 });
+    }
     if (typeof newPassword !== "string" || newPassword.length < 6) {
       return NextResponse.json({ message: "Mật khẩu phải có ít nhất 6 ký tự." }, { status: 400 });
     }
