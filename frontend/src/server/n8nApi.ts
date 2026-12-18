@@ -45,11 +45,58 @@ async function n8nApiFetch(path: string, init?: RequestInit) {
   return res.json().catch(() => ({}));
 }
 
-export async function findSmtpCredentialId(): Promise<string | null> {
+// Tên nên đặt cho credential `httpHeaderAuth` giữ token webhook (README mục 4b). Chỉ dùng để
+// chọn đúng khi n8n có nhiều credential cùng loại — có đúng 1 thì không cần trùng tên.
+export const WEBHOOK_TOKEN_CREDENTIAL_NAME = "ANSER Webhook Token";
+
+export type N8nCredentialIds = { smtp: string | null; httpHeaderAuth: string | null };
+
+// Một lần gọi GET /credentials cho mọi loại credential route deploy cần gắn.
+export async function findCredentialIds(): Promise<N8nCredentialIds> {
   const data = await n8nApiFetch(`/credentials`);
-  const items: Array<{ id: string | number; type: string }> = data.data ?? [];
+  const items: Array<{ id: string | number; type: string; name?: string }> = data.data ?? [];
+
   const smtp = items.find((c) => c.type === "smtp");
-  return smtp ? String(smtp.id) : null;
+
+  // Không đoán khi có nhiều credential headerAuth mà không cái nào đúng tên: gắn nhầm token
+  // của dịch vụ khác vào webhook còn tệ hơn không gắn (workflow sẽ không bật được và lỗi hiện ra).
+  const headerAuths = items.filter((c) => c.type === "httpHeaderAuth");
+  const headerAuth =
+    headerAuths.find((c) => c.name === WEBHOOK_TOKEN_CREDENTIAL_NAME) ??
+    (headerAuths.length === 1 ? headerAuths[0] : undefined);
+
+  return {
+    smtp: smtp ? String(smtp.id) : null,
+    httpHeaderAuth: headerAuth ? String(headerAuth.id) : null,
+  };
+}
+
+export type N8nTemplateNode = {
+  type: string;
+  parameters?: Record<string, unknown>;
+  credentials?: Record<string, { id: string }>;
+  [key: string]: unknown;
+};
+
+// Tự gán credential đã có trong n8n vào workflow mới tạo từ template — để thêm mẫu mới không
+// phải vào n8n UI gán tay (chỉ cần tạo mỗi credential 1 lần). Node đã có credentials thì giữ nguyên.
+// - node Gửi Email → SMTP
+// - node Webhook đặt `authentication: "headerAuth"` → credential token webhook (#66)
+export function attachCredentials(nodes: N8nTemplateNode[], ids: N8nCredentialIds): N8nTemplateNode[] {
+  return nodes.map((node) => {
+    if (node.credentials) return node;
+    if (node.type === "n8n-nodes-base.emailSend" && ids.smtp) {
+      return { ...node, credentials: { smtp: { id: ids.smtp } } };
+    }
+    if (
+      node.type === "n8n-nodes-base.webhook" &&
+      node.parameters?.authentication === "headerAuth" &&
+      ids.httpHeaderAuth
+    ) {
+      return { ...node, credentials: { httpHeaderAuth: { id: ids.httpHeaderAuth } } };
+    }
+    return node;
+  });
 }
 
 export async function listN8nWorkflows(): Promise<Array<{ id: string; name: string; active: boolean }>> {

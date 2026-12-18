@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/server/session";
 import { getRule, updateRule } from "@/server/store/automation";
 import { activateN8nWorkflow, isN8nApiConfigured } from "@/server/n8nApi";
+import { n8nWebhookHeaders } from "@/server/n8n";
 
 // Đúng cơ chế n8n thật (đối chiếu ANSER Flask routes/n8n_api.py _do_run_workflow): "Active"
 // (bật/tắt) và "Chạy" là 2 việc khác nhau. Active chỉ vũ trang cho trigger (lịch/webhook).
@@ -58,7 +59,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     const res = await fetch(`${webhookBase}/${webhookPath}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: n8nWebhookHeaders(),
       body: JSON.stringify({ name: "Khách hàng thử nghiệm", phone: "", email: "", address: "" }),
       signal: AbortSignal.timeout(5000),
     });
