@@ -63,10 +63,32 @@ it("trả 404 khi tài khoản không tồn tại", async () => {
   await expectError(await patch(crypto.randomUUID(), { newPassword: "abc123" }), 404);
 });
 
-it("giữ mật khẩu khi chỉ gửi role", async () => {
-  const response = await patch(staff.id, { role: "staff" });
+function createSecondAdmin() {
+  return createUser({
+    firstName: "Second",
+    lastName: "Admin",
+    email: "second-admin@example.test",
+    passwordHash: admin.passwordHash,
+    role: "admin",
+  });
+}
+
+it.each([{ newPassword: "abc123" }, { newPassword: "abc123", role: "staff" }])(
+  "chặn đặt lại mật khẩu admin khác với %j",
+  async (body) => {
+    const other = await createSecondAdmin();
+    await expectError(await patch(other.id, body), 403);
+    const saved = await findUserById(other.id);
+    expect(saved?.role).toBe(other.role);
+    expect(saved?.passwordHash).toBe(other.passwordHash);
+  },
+);
+
+it("cho phép hạ quyền admin thứ hai và giữ mật khẩu khi chỉ gửi role", async () => {
+  const other = await createSecondAdmin();
+  const response = await patch(other.id, { role: "staff" });
   expect(response.status).toBe(200);
-  expect(await findUserById(staff.id)).toEqual(staff);
+  expect(await findUserById(other.id)).toEqual({ ...other, role: "staff" });
 });
 
 it("không đổi mật khẩu khi role không hợp lệ", async () => {
