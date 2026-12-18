@@ -5,6 +5,7 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "new-customer",
+        "authentication": "headerAuth",
         "responseMode": "lastNode",
         "options": {}
       },

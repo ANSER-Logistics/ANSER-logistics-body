@@ -5,24 +5,16 @@ import { requireAdminUser } from "@/server/session";
 import { createRule, listRules, updateRule } from "@/server/store/automation";
 import {
   activateN8nWorkflow,
+  attachCredentials,
   createN8nWorkflow,
-  findSmtpCredentialId,
+  findCredentialIds,
   isN8nApiConfigured,
   listN8nWorkflows,
+  type N8nCredentialIds,
+  type N8nTemplateNode,
 } from "@/server/n8nApi";
 
-type WorkflowNode = { type: string; credentials?: Record<string, { id: string }>; [key: string]: unknown };
-
-// Tự gán credential SMTP đã có trong n8n vào node Gửi Email lúc tạo workflow mới — để lần sau
-// thêm mẫu mới không phải vào n8n UI gán tay nữa (chỉ cần tạo credential SMTP 1 lần duy nhất).
-function withSmtpCredential(nodes: WorkflowNode[], smtpCredentialId: string | null): WorkflowNode[] {
-  if (!smtpCredentialId) return nodes;
-  return nodes.map((node) =>
-    node.type === "n8n-nodes-base.emailSend" && !node.credentials
-      ? { ...node, credentials: { smtp: { id: smtpCredentialId } } }
-      : node,
-  );
-}
+const NO_CREDENTIALS: N8nCredentialIds = { smtp: null, httpHeaderAuth: null };
 
 // Mỗi template khớp với đúng 1 file JSON trong frontend/n8n-workflows/ — báo cáo doanh số tách
 // 3 loại riêng (ngày/tuần/tháng, giống 3 cấu hình giờ chạy report của ANSER Flask) vì mỗi loại
@@ -73,10 +65,12 @@ export async function POST(request: Request) {
     const createdInN8n = !workflowId;
 
     if (!workflowId) {
-      const smtpCredentialId = await findSmtpCredentialId().catch(() => null);
+      // Không đọc được danh sách credential thì vẫn tạo workflow; workflow cần credential sẽ
+      // không bật được và `activated: false` phản ánh đúng điều đó.
+      const credentialIds = await findCredentialIds().catch(() => NO_CREDENTIALS);
       const created = await createN8nWorkflow({
         name: template.name,
-        nodes: withSmtpCredential(template.nodes as WorkflowNode[], smtpCredentialId),
+        nodes: attachCredentials(template.nodes as N8nTemplateNode[], credentialIds),
         connections: template.connections,
         settings: template.settings,
       });
