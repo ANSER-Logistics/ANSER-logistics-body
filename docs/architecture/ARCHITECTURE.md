@@ -417,3 +417,9 @@ chặn boot production nếu thiếu (`src/instrumentation.ts`); `/dashboard` đ
 giá nhiều mức) đã được kiểm quyền: đọc và lập hoá đơn cần đăng nhập; tạo, sửa, xoá sản phẩm
 cần admin; người lập hoá đơn lấy từ phiên đăng nhập. Khi làm Việc 1, giữ các phép kiểm này.
 Xem `BLOCKERS.md` Q3.
+
+## Độ chính xác của phiếu kho thủ công
+
+`createTransaction` chỉ nhận số lượng dương vừa cột `numeric(14,3)`.
+Ví dụ, xuất 0,001 lít từ 10 lít thì cả tồn và sổ còn 9,999 lít.
+Nếu gửi 0,0005 lít, API trả 400 trước khi ghi để tránh làm tròn lệch giữa hai bảng.
