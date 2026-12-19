@@ -1,3 +1,4 @@
+import { validStockQuantity, openingStockError } from "@/lib/stockQuantity";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
@@ -121,6 +122,7 @@ export async function createProduct(input: {
   cost?: number | null;
   warehouseId: string;
 }) {
+  if (!validStockQuantity(input.stock, true)) throw new RangeError(openingStockError);
   let resolvedCategoryId = input.categoryId ?? null;
   if (!resolvedCategoryId && input.category) {
     const cat = await getOrCreateCategoryByName(input.category);

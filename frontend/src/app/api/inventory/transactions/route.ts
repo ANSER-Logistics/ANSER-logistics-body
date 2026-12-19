@@ -1,3 +1,4 @@
+import { validStockQuantity, quantityError } from "@/lib/stockQuantity";
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/server/session";
 import { searchTransactions } from "@/server/store/history";
@@ -53,10 +54,10 @@ export async function POST(request: Request) {
   if (!productId || (type !== "import" && type !== "export")) {
     return NextResponse.json({ message: "Thiếu sản phẩm hoặc loại phiếu không hợp lệ." }, { status: 400 });
   }
-  const quantityNum = Number(quantity);
-  if (!Number.isFinite(quantityNum) || quantityNum <= 0) {
-    return NextResponse.json({ message: "Số lượng phải lớn hơn 0." }, { status: 400 });
+  if (!validStockQuantity(quantity)) {
+    return NextResponse.json({ message: quantityError }, { status: 400 });
   }
+  const quantityNum = Number(quantity);
 
   // Bỏ trống đơn giá = CHƯA BIẾT giá vốn, không phải 0. Chuỗi rỗng từ form phải
   // ra `null`, chứ Number("") = 0 sẽ ghi nhận "hàng không tốn đồng nào" và đẩy
