@@ -1,0 +1,60 @@
+name: CodeQL
+
+# Quét bảo mật tĩnh (SAST) và đẩy kết quả SARIF lên tab Security -> Code scanning.
+# Phủ cả mã nguồn TypeScript/Next.js (`javascript-typescript`) lẫn chính các workflow
+# GitHub Actions (`actions`), dùng bộ luật `security-extended` để bắt thêm lỗi bảo mật
+# có độ chính xác cao (XSS, SQLi, SSRF, path traversal, workflow injection...).
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    # 02:25 UTC thứ Hai = 09:25 giờ Việt Nam — tự quét lại mỗi tuần khi có luật CodeQL mới.
+    - cron: "25 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+            queries: security-extended
+          - language: actions
+            build-mode: none
+            queries: security-extended
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: ${{ matrix.queries }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
