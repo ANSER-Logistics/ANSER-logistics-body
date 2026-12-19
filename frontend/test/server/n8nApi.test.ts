@@ -3,6 +3,7 @@ import {
   activateN8nWorkflow,
   createN8nWorkflow,
   deactivateN8nWorkflow,
+  ensureWebhookAuthCredentialId,
   findSmtpCredentialId,
   getN8nWorkflow,
   isN8nApiConfigured,
@@ -152,6 +153,48 @@ describe("findSmtpCredentialId", () => {
   it("phản hồi không có `data` thì trả null", async () => {
     fetchMock.mockResolvedValue(jsonResponse({}));
     expect(await findSmtpCredentialId()).toBeNull();
+  });
+});
+
+describe("ensureWebhookAuthCredentialId (issue #66)", () => {
+  it("tìm thấy credential httpHeaderAuth đúng tên thì trả id, không tạo mới", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        data: [
+          { id: 1, type: "smtp", name: "MailHog" },
+          { id: 7, type: "httpHeaderAuth", name: "Body - X-Webhook-Token" },
+        ],
+      }),
+    );
+
+    expect(await ensureWebhookAuthCredentialId("bi-mat")).toBe("7");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(sent().method).toBe("GET");
+  });
+
+  it("chưa có thì tạo mới credential httpHeaderAuth với đúng tên header và giá trị", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ data: [] }))
+      .mockResolvedValueOnce(jsonResponse({ id: 99 }));
+
+    expect(await ensureWebhookAuthCredentialId("bi-mat-123")).toBe("99");
+
+    const create = sent(1);
+    expect(create.method).toBe("POST");
+    expect(create.url).toBe(`${BASE}/api/v1/credentials`);
+    expect(create.body).toEqual({
+      name: "Body - X-Webhook-Token",
+      type: "httpHeaderAuth",
+      data: { name: "X-Webhook-Token", value: "bi-mat-123" },
+    });
+  });
+
+  it("không khớp tên credential httpHeaderAuth khác thì vẫn tạo mới, không dùng nhầm", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ data: [{ id: 5, type: "httpHeaderAuth", name: "Credential khác" }] }))
+      .mockResolvedValueOnce(jsonResponse({ id: 6 }));
+
+    expect(await ensureWebhookAuthCredentialId("x")).toBe("6");
   });
 });
 

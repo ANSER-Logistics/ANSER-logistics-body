@@ -6,6 +6,7 @@
         "httpMethod": "POST",
         "path": "new-customer",
         "responseMode": "lastNode",
+        "authentication": "headerAuth",
         "options": {}
       },
       "id": "nc-webhook",
