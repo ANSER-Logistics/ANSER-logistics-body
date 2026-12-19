@@ -1,3 +1,4 @@
+import { validSalesQuantity } from "@/lib/salesQuantity";
 import { NextResponse } from "next/server";
 import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { requireSessionUser } from "@/server/session";
@@ -40,8 +41,11 @@ export async function POST(request: Request) {
   }
 
   for (const item of items) {
-    if (!item.productId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
-      return NextResponse.json({ message: "Danh sách sản phẩm không hợp lệ." }, { status: 400 });
+    if (!item?.productId || !validSalesQuantity(item.quantity)) {
+      return NextResponse.json(
+        { message: "Mỗi dòng cần sản phẩm và số lượng dương có tối đa 3 chữ số thập phân." },
+        { status: 400 },
+      );
     }
   }
 

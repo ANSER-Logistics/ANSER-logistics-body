@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
 import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
 import NutBieuMau from "@/components/dashboard/NutBieuMau";
+import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { congNgay, ngayCuaVN } from "@/lib/ngayVN";
 import type { CustomerWithStats } from "@/server/store/customers";
 import type { Product } from "@/server/store/products";
@@ -68,7 +69,11 @@ export default function SalesPage() {
     return warehouses.find((w) => w.id === product?.warehouseId)?.name;
   }
 
-  const total = items.reduce((sum, row) => sum + priceOf(row.productId) * (Number(row.quantity) || 0), 0);
+  const total = items.reduce(
+    (sum, row) =>
+      sum + (validSalesQuantity(row.quantity) ? salesLineTotal(priceOf(row.productId), Number(row.quantity)) : 0),
+    0,
+  );
 
   function updateItem(index: number, patch: Partial<ItemRow>) {
     setItems((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -214,7 +219,8 @@ export default function SalesPage() {
                   <input
                     required
                     type="number"
-                    min={1}
+                    min={0.001}
+                    step={0.001}
                     value={row.quantity}
                     onChange={(e) => updateItem(i, { quantity: e.target.value })}
                     className="w-24 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
