@@ -9,9 +9,10 @@
 //     mà nghe xuôi tai là loại lỗi không ai phát hiện tới lúc quyết toán.
 
 import { and, eq, gte } from "drizzle-orm";
-import type { BrainSaleLine } from "@/server/brain";
+import type { BrainExpenseLine, BrainSaleLine } from "@/server/brain";
 import { db } from "@/server/db/client";
 import { products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
+import { listExpenses } from "@/server/store/operatingExpenses";
 import { invoiceInWarehouses } from "@/server/store/sales";
 import { vnIsoDate, vnStartOfDayMonthsAgo } from "@/server/vnTime";
 
@@ -71,4 +72,19 @@ export async function collectSaleLines(opts: {
   });
 
   return { lines, withCost, total: lines.length };
+}
+
+/**
+ * Chi phí vận hành trong `months` tháng gần nhất, đúng hình dạng Brain cần
+ * (`BrainExpenseLine`: date/amount/category) — để `/tools/report` tính lãi
+ * RÒNG (trừ chi phí vận hành), không chỉ lãi gộp (trừ giá vốn hàng bán).
+ */
+export async function collectExpenseLines(months: number): Promise<BrainExpenseLine[]> {
+  const since = vnStartOfDayMonthsAgo(new Date(), months);
+  const rows = await listExpenses({ since });
+  return rows.map((row) => ({
+    date: vnIsoDate(row.date),
+    amount: row.amount,
+    category: row.category,
+  }));
 }

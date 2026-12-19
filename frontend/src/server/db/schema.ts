@@ -280,6 +280,36 @@ export const companySettings = pgTable("company_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// issue #23 — chi phí vận hành (lương, thuê kho, điện nước, xăng xe, khác), để
+// báo cáo tính được "lãi ròng" = lãi gộp − chi phí vận hành, thay vì hiện lãi ròng
+// bằng đúng lãi gộp như hiện tại. Danh mục chốt với chú Quyết 23/12/2026.
+//
+// Ghi theo TỪNG DÒNG phát sinh (giống inventory_transactions), không phải 1 dòng
+// tổng hợp mỗi tháng — khớp đúng hình dạng Brain cần (`BrainExpenseLine`:
+// date/amount/category) và cộng dồn được theo bất kỳ kỳ nào (ngày/tháng/quý).
+// Không có update — sửa nhầm thì xoá rồi ghi lại dòng mới, giống quy ước sổ kho,
+// không sửa thẳng một dòng đã ghi.
+export const operatingExpenses = pgTable(
+  "operating_expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    date: timestamp("date", { withTimezone: true }).notNull(),
+    category: text("category").notNull(),
+    // VND, luôn dương — không có "chi phí âm", hoàn tiền thì ghi dòng riêng có note,
+    // không lùi dấu một dòng chi phí đã ghi.
+    amount: integer("amount").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "operating_expense_category_hop_le",
+      sql`${t.category} IN ('luong','thue_kho','dien_nuoc','xang_xe','khac')`,
+    ),
+    check("operating_expense_amount_duong", sql`${t.amount} > 0`),
+  ],
+);
+
 export const automationRules = pgTable(
   "automation_rules",
   {
