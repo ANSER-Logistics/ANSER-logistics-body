@@ -10,14 +10,14 @@ import { getSessionUser } from "@/server/session";
  */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  if (!user) return NextResponse.json({ message: "Chưa đăng nhập" }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as {
     hoSo?: BrainObligationProfile;
     soNgay?: unknown;
   } | null;
   if (!body || typeof body.hoSo !== "object" || body.hoSo === null) {
-    return NextResponse.json({ error: "Thiếu hồ sơ doanh nghiệp." }, { status: 400 });
+    return NextResponse.json({ message: "Thiếu hồ sơ doanh nghiệp." }, { status: 400 });
   }
   const soNgay = typeof body.soNgay === "number" ? body.soNgay : 60;
 
@@ -25,6 +25,6 @@ export async function POST(request: Request) {
     return NextResponse.json(await getObligations(body.hoSo, soNgay));
   } catch (error) {
     const { status, body: loi, headers } = brainErrorToHttp(error);
-    return NextResponse.json(loi, { status, headers });
+    return NextResponse.json({ ...loi, message: loi.detail }, { status, headers });
   }
 }

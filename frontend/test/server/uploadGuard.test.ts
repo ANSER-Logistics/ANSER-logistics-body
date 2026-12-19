@@ -16,7 +16,7 @@ function xlsx(bytes: number, name = "ban-hang.xlsx") {
 async function loi(kq: Awaited<ReturnType<typeof layFileTaiLen>>) {
   expect(kq).toBeInstanceOf(NextResponse);
   const res = kq as NextResponse;
-  return { status: res.status, body: (await res.json()) as { error: string } };
+  return { status: res.status, body: (await res.json()) as { message: string } };
 }
 
 describe("layFileTaiLen", () => {
@@ -43,7 +43,7 @@ describe("layFileTaiLen", () => {
 
     expect(await loi(await layFileTaiLen(req, { truong: "tep" }))).toEqual({
       status: 400,
-      body: { error: "Cần gửi dạng multipart/form-data kèm trường 'tep'" },
+      body: { message: "Cần gửi dạng multipart/form-data kèm trường 'tep'" },
     });
   });
 
@@ -53,7 +53,7 @@ describe("layFileTaiLen", () => {
 
     expect(await loi(await layFileTaiLen(multipart(form)))).toEqual({
       status: 400,
-      body: { error: "Chưa chọn file" },
+      body: { message: "Chưa chọn file" },
     });
   });
 
@@ -70,7 +70,7 @@ describe("layFileTaiLen", () => {
 
     expect(await loi(await layFileTaiLen(multipart(form)))).toEqual({
       status: 400,
-      body: { error: "Chưa chọn file" },
+      body: { message: "Chưa chọn file" },
     });
   });
 
@@ -90,7 +90,7 @@ describe("layFileTaiLen", () => {
 
     expect(await loi(await layFileTaiLen(multipart(form)))).toEqual({
       status: 413,
-      body: { error: "File quá lớn (5.0MB, tối đa 5MB)" },
+      body: { message: "File quá lớn (5.0MB, tối đa 5MB)" },
     });
   });
 

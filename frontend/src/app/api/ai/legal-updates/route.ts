@@ -11,7 +11,7 @@ import { getSessionUser } from "@/server/session";
  */
 export async function POST(request: Request) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+  if (!user) return NextResponse.json({ message: "Chưa đăng nhập" }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as { lamMoi?: unknown } | null;
 
@@ -19,6 +19,6 @@ export async function POST(request: Request) {
     return NextResponse.json(await getLegalUpdates(body?.lamMoi === true));
   } catch (error) {
     const { status, body: loi, headers } = brainErrorToHttp(error);
-    return NextResponse.json(loi, { status, headers });
+    return NextResponse.json({ ...loi, message: loi.detail }, { status, headers });
   }
 }
