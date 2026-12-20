@@ -29,36 +29,45 @@ export function useLichSu<T extends { total: number; truncated: boolean }>(
   const [dangTai, setDangTai] = useState(true);
   const themChuoi = new URLSearchParams(them).toString();
 
-  const tai = useCallback(async () => {
-    const p = new URLSearchParams(themChuoi);
-    p.set("page", String(loc.trang));
-    p.set("pageSize", String(MOI_TRANG));
-    if (loc.tu) p.set("from", loc.tu);
-    if (loc.den) p.set("to", loc.den);
-    if (loc.chu.trim()) p.set("q", loc.chu.trim());
-    setDangTai(true);
-    try {
-      const r = await fetch(`${duong}?${p.toString()}`, { cache: "no-store" });
-      const d = await r.json();
-      if (r.ok) {
-        setData(d as T);
-        setLoi(null);
-      } else {
-        // Không giữ bảng cũ: để nguyên là người dùng tưởng đó là kết quả của bộ lọc mới.
+  const tai = useCallback(
+    async (signal: AbortSignal) => {
+      const p = new URLSearchParams(themChuoi);
+      p.set("page", String(loc.trang));
+      p.set("pageSize", String(MOI_TRANG));
+      if (loc.tu) p.set("from", loc.tu);
+      if (loc.den) p.set("to", loc.den);
+      if (loc.chu.trim()) p.set("q", loc.chu.trim());
+      setDangTai(true);
+      try {
+        const r = await fetch(`${duong}?${p.toString()}`, { cache: "no-store", signal });
+        const d = await r.json();
+        if (signal.aborted) return;
+        if (r.ok) {
+          setData(d as T);
+          setLoi(null);
+        } else {
+          // Không giữ bảng cũ: để nguyên là người dùng tưởng đó là kết quả của bộ lọc mới.
+          setData(null);
+          setLoi(d.message ?? `Lỗi ${r.status}`);
+        }
+      } catch (e) {
+        if (signal.aborted) return;
         setData(null);
-        setLoi(d.message ?? `Lỗi ${r.status}`);
+        setLoi(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (!signal.aborted) setDangTai(false);
       }
-    } catch (e) {
-      setData(null);
-      setLoi(e instanceof Error ? e.message : String(e));
-    } finally {
-      setDangTai(false);
-    }
-  }, [duong, themChuoi, loc]);
+    },
+    [duong, themChuoi, loc],
+  );
 
   useEffect(() => {
-    const t = setTimeout(tai, 250);
-    return () => clearTimeout(t);
+    const controller = new AbortController();
+    const t = setTimeout(() => void tai(controller.signal), 250);
+    return () => {
+      clearTimeout(t);
+      controller.abort();
+    };
   }, [tai, khoaTaiLai]);
 
   /** Đổi bộ lọc thì về trang 1. */
