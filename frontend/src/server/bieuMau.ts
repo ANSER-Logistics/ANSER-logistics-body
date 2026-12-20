@@ -96,6 +96,12 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
   const ct = await getInvoiceDetail(yc.invoiceId);
   if (!ct) throw new YeuCauKhongHopLe("Không tìm thấy hoá đơn.");
   const { invoice } = ct;
+  if (
+    !invoice.dueDate &&
+    (yc.mau === "de_nghi_thanh_toan" || (yc.mau === "doi_chieu_cong_no" && !invoice.customerId))
+  ) {
+    throw new YeuCauKhongHopLe("Hoá đơn chưa theo dõi công nợ. Hãy xác nhận hạn thanh toán trước khi lập biểu mẫu.");
+  }
   const doi_tac = await benKhach(invoice.customerId, invoice.customerName);
 
   if (yc.mau === "doi_chieu_cong_no") {

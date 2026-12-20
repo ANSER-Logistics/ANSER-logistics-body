@@ -98,10 +98,12 @@ export default function ChiTietHoaDon({
               <span className="font-bold text-emerald-400">{vnd(data.invoice.total)}</span>
             </p>
             <div className="flex flex-wrap items-start gap-3">
-              <NutBieuMau
-                nhan="Đề nghị thanh toán (.docx)"
-                yeuCau={() => ({ mau: "de_nghi_thanh_toan", invoiceId: data.invoice.id })}
-              />
+              {data.invoice.dueDate ? (
+                <NutBieuMau
+                  nhan="Đề nghị thanh toán (.docx)"
+                  yeuCau={() => ({ mau: "de_nghi_thanh_toan", invoiceId: data.invoice.id })}
+                />
+              ) : null}
               <NutBieuMau
                 nhan="Biên bản giao nhận (.docx)"
                 yeuCau={() => ({ mau: "bien_ban_giao_nhan", invoiceId: data.invoice.id })}
