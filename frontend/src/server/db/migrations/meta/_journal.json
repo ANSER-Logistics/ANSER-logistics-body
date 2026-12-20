@@ -134,6 +134,13 @@
       "when": 1797507129495,
       "tag": "0018_money-bigint",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797761345654,
+      "tag": "0019_money-safe-range-and-price-indexes",
+      "breakpoints": true
     }
   ]
 }

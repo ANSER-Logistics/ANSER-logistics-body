@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   check,
+  index,
   integer,
   numeric,
   pgTable,
@@ -12,6 +13,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+
+// Cột tiền là `bigint` đọc ra `number` (mode "number"), mà `number` chỉ giữ đúng số
+// nguyên tới 2^53 − 1 = 9007199254740991 (Number.MAX_SAFE_INTEGER). Chặn ở DB để không
+// lưu được số tiền mà đọc lại ra số khác, im lặng (review #67).
+const tienAnToan = (name: string, col: AnyPgColumn) =>
+  check(name, sql`${col} BETWEEN -9007199254740991 AND 9007199254740991`);
 
 export const warehouses = pgTable("warehouses", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -150,6 +157,8 @@ export const products = pgTable(
     check("products_unit_factor_duong", sql`${t.unitFactor} > 0`),
     // Tự trỏ vào chính mình là một vòng lặp vô nghĩa.
     check("products_khong_tu_tro", sql`${t.linkedProductId} IS NULL OR ${t.linkedProductId} <> ${t.id}`),
+    tienAnToan("products_price_an_toan_js", t.price),
+    tienAnToan("products_cost_an_toan_js", t.cost),
   ],
 );
 
@@ -186,11 +195,20 @@ export const productPrices = pgTable(
       .notNull()
       .references(() => priceTiers.id, { onDelete: "restrict" }),
     price: bigint("price", { mode: "number" }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    // `$onUpdate` chạy cả ở `update()` lẫn `onConflictDoUpdate()` của Drizzle; câu SQL
+    // viết tay (`db.execute`) thì phải tự set cột này.
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
+    // Unique index này đã phủ tra cứu theo `product_id` (cột đầu), kể cả CASCADE khi
+    // xoá sản phẩm; `tier_id` cần index riêng cho kiểm tra RESTRICT khi xoá mức.
     uniqueIndex("product_prices_product_tier_unique").on(t.productId, t.tierId),
+    index("product_prices_tier_idx").on(t.tierId),
     check("product_prices_duong", sql`${t.price} > 0`),
+    tienAnToan("product_prices_price_an_toan_js", t.price),
   ],
 );
 
@@ -214,11 +232,15 @@ export const productPriceHistory = pgTable(
     changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Xem lịch sử giá một sản phẩm (theo mức, theo thời gian) và CASCADE khi xoá sản phẩm.
+    index("product_price_history_product_tier_changed_idx").on(t.productId, t.tierId, t.changedAt),
     check("price_history_co_thay_doi", sql`${t.oldPrice} IS DISTINCT FROM ${t.newPrice}`),
     check(
       "price_history_duong",
       sql`(${t.oldPrice} IS NULL OR ${t.oldPrice} > 0) AND (${t.newPrice} IS NULL OR ${t.newPrice} > 0)`,
     ),
+    tienAnToan("price_history_old_price_an_toan_js", t.oldPrice),
+    tienAnToan("price_history_new_price_an_toan_js", t.newPrice),
   ],
 );
 
@@ -268,6 +290,7 @@ export const inventoryTransactions = pgTable(
     ),
     // Số lượng 0 không ứng với nghiệp vụ nào — chặn để khỏi có dòng rác.
     check("inv_tx_quantity_khac_khong", sql`${t.quantity} <> 0`),
+    tienAnToan("inv_tx_unit_cost_an_toan_js", t.unitCost),
   ],
 );
 
@@ -289,19 +312,23 @@ export const customers = pgTable(
   (t) => [uniqueIndex("customers_code_unique").on(sql`lower(${t.code})`)],
 );
 
-export const salesInvoices = pgTable("sales_invoices", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
-  customerName: text("customer_name").notNull(),
-  // B6 — Brain nhận `X-Store-Id` (là warehouse) và cần lọc doanh số theo kho.
-  // Không có cột này thì báo cáo doanh thu theo kho không dựng được.
-  warehouseId: uuid("warehouse_id").references(() => warehouses.id),
-  note: text("note"),
-  total: bigint("total", { mode: "number" }).notNull(),
-  // B4 — hạn thanh toán. Còn nợ SUY RA từ invoice_payments, không lưu.
-  dueDate: timestamp("due_date", { withTimezone: true }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const salesInvoices = pgTable(
+  "sales_invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+    customerName: text("customer_name").notNull(),
+    // B6 — Brain nhận `X-Store-Id` (là warehouse) và cần lọc doanh số theo kho.
+    // Không có cột này thì báo cáo doanh thu theo kho không dựng được.
+    warehouseId: uuid("warehouse_id").references(() => warehouses.id),
+    note: text("note"),
+    total: bigint("total", { mode: "number" }).notNull(),
+    // B4 — hạn thanh toán. Còn nợ SUY RA từ invoice_payments, không lưu.
+    dueDate: timestamp("due_date", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [tienAnToan("sales_invoices_total_an_toan_js", t.total)],
+);
 
 export const salesInvoiceItems = pgTable(
   "sales_invoice_items",
@@ -331,7 +358,12 @@ export const salesInvoiceItems = pgTable(
     // Brain ra -3) — chốt lại nếu có dòng âm (chiết khấu, trả hàng).
     lineTotal: bigint("line_total", { mode: "number" }).notNull(),
   },
-  (t) => [check("invoice_item_quantity_khac_khong", sql`${t.quantity} <> 0`)],
+  (t) => [
+    check("invoice_item_quantity_khac_khong", sql`${t.quantity} <> 0`),
+    tienAnToan("invoice_item_unit_price_an_toan_js", t.unitPrice),
+    tienAnToan("invoice_item_unit_cost_an_toan_js", t.unitCost),
+    tienAnToan("invoice_item_line_total_an_toan_js", t.lineTotal),
+  ],
 );
 
 // B4 — SỔ thanh toán, không phải cột số dư.
@@ -353,6 +385,7 @@ export const invoicePayments = pgTable(
   (t) => [
     check("payment_method_hop_le", sql`${t.method} IS NULL OR ${t.method} IN ('cash','bank_transfer','other')`),
     check("payment_amount_khac_khong", sql`${t.amount} <> 0`),
+    tienAnToan("payment_amount_an_toan_js", t.amount),
   ],
 );
 
