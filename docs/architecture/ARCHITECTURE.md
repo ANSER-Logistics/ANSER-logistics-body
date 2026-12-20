@@ -303,6 +303,12 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` — không cần tự dựng
 `Set-Cookie` header hay dùng thư viện như `cookie-parser` (khác Express).
 
+**Điều chỉnh sau rà soát lần 4**
+
+- Khi lập hoá đơn, mỗi dòng gửi expectedUnitPrice là giá nhân viên đã thấy. Store so với giá trong dòng sản phẩm đã khoá; khác giá trả 409, không ghi hoá đơn hay phiếu kho. Giao diện tải lại giá để xác nhận.
+- Không xoá khách có dư đầu kỳ khác 0. Không đổi đơn vị sản phẩm qua form khi còn tồn hoặc đã có chứng từ. Xử lý trong transaction để tránh thay đổi đồng thời.
+- Form sửa khách hàng và nhân viên gửi null khi xoá trường tuỳ chọn. Form tạo mới vẫn bỏ qua trường trống.
+
 ## 5. Frontend — UI
 
 ### `src/app/` — routing (App Router: 1 thư mục = 1 URL)
