@@ -38,3 +38,11 @@ it("xuất đúng 0,001 lít và giữ sổ khớp tồn", async () => {
   const rows = await db.select().from(inventoryTransactions);
   expect(rows.map((r) => r.quantity).sort()).toEqual([-0.001, 10]);
 });
+
+it("lưu giá vốn 10.001 đồng khi nhập hai lô 0,1 lít", async () => {
+  const productId = await setup();
+  await createTransaction({ productId, type: "export", quantity: 10 });
+  await createTransaction({ productId, type: "import", quantity: 0.1, unitCost: 10000 });
+  await createTransaction({ productId, type: "import", quantity: 0.1, unitCost: 10001 });
+  expect(await db.select().from(products)).toMatchObject([{ stock: 0.2, cost: 10001 }]);
+});
