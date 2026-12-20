@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({
 import { resetDb } from "@test/db";
 import { COOKIE_NAME, signToken } from "@/server/auth";
 import DashboardPage from "@/app/dashboard/page";
+import { POST as signIn } from "@/app/api/auth/login/route";
 import { GET as me, PATCH as profile } from "@/app/api/auth/me/route";
 import { PATCH as editRole, DELETE as remove } from "@/app/api/users/[id]/route";
 import { POST as createAccount } from "@/app/api/users/route";
@@ -52,6 +53,27 @@ it("đổi mật khẩu thu hồi token cũ và cấp phiên mới cho người 
   expect((await me()).status).toBe(200);
   jar.set(COOKIE_NAME, token);
   expect((await me()).status).toBe(401);
+});
+it("admin đặt lại mật khẩu khiến phiên cũ của nhân viên hết hiệu lực", async () => {
+  const { u } = await login("staff");
+  const authenticate = (password: string) =>
+    signIn(
+      new Request("http://localhost/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: u.email, password }),
+      }),
+    );
+  expect((await authenticate("old-test-password")).status).toBe(200);
+  const previousToken = jar.get(COOKIE_NAME)!;
+  expect((await me()).status).toBe(200);
+
+  await login("admin");
+  expect((await editRole(req({ newPassword: "new-test-password" }), ctx(u.id))).status).toBe(200);
+  jar.set(COOKIE_NAME, previousToken);
+  expect((await me()).status).toBe(401);
+  expect((await authenticate("old-test-password")).status).toBe(401);
+  expect((await authenticate("new-test-password")).status).toBe(200);
+  expect((await me()).status).toBe(200);
 });
 it("đặt lại hash qua store cũng thu hồi token đã cấp trước", async () => {
   const { u } = await login("staff");
