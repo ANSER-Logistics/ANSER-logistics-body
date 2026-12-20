@@ -35,7 +35,7 @@ async function loginAs(role: Role) {
     passwordHash: "$2a$10$hash",
     role,
   });
-  jar.set(COOKIE_NAME, signToken(user.id));
+  jar.set(COOKIE_NAME, signToken(user.id, user.passwordHash));
   return user;
 }
 
@@ -56,7 +56,7 @@ describe("getSessionUser", () => {
 
   it("token hợp lệ nằm ở cookie khác tên thì không được tính", async () => {
     const user = await createUser({ firstName: "A", lastName: "B", email: "a@anser.dev", passwordHash: "x" });
-    jar.set("token", signToken(user.id));
+    jar.set("token", signToken(user.id, user.passwordHash));
     expect(await getSessionUser()).toBeUndefined();
   });
 
@@ -86,6 +86,13 @@ describe("requireAdmin", () => {
     const admin = await loginAs("admin");
     expect(await requireAdmin()).toMatchObject({ id: admin.id });
 
+    await createUser({
+      firstName: "Admin",
+      lastName: "B",
+      email: "other@anser.dev",
+      passwordHash: "test",
+      role: "admin",
+    });
     await updateUser(admin.id, { role: "staff" });
 
     expect(await requireAdmin()).toBeUndefined();
