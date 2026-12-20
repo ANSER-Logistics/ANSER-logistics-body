@@ -3,7 +3,8 @@ import StatCard from "@/components/dashboard/StatCard";
 import { AlertTriangleIcon, ArrowDownIcon, ArrowUpIcon, BoxIcon, ChartIcon } from "@/components/dashboard/icons";
 import { ngayCuaVN } from "@/lib/ngayVN";
 import { getReportSummary } from "@/server/reports";
-import { requireAdmin } from "@/server/session";
+import { getSessionUser } from "@/server/session";
+import { redirect } from "next/navigation";
 import { productStatus } from "@/server/store/products";
 import { gopNhap, layBayNgay, type KyNhap } from "@/server/tongQuan";
 
@@ -33,10 +34,10 @@ function theNhap(nhan: string, ky: KyNhap) {
 }
 
 export default async function DashboardPage() {
-  const [{ totalProducts, dailyFlow, products, lowStockCount }, admin] = await Promise.all([
-    getReportSummary(),
-    requireAdmin(),
-  ]);
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  const { totalProducts, dailyFlow, products, lowStockCount } = await getReportSummary();
+  const admin = user.role === "admin";
   // Số tiền chỉ tải cho quản trị viên: không có trong trang gửi cho nhân viên.
   const bayNgay = admin ? await layBayNgay() : null;
   const sapHet = products.filter((p) => productStatus(p.stock) !== "Còn hàng").sort((a, b) => a.stock - b.stock);

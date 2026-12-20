@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { COOKIE_NAME, verifyToken } from "@/server/auth";
+import { COOKIE_NAME, credentialVersion, verifyToken } from "@/server/auth";
 import { findUserById, type User } from "@/server/store/users";
 
 export async function getSessionUser() {
@@ -8,7 +8,8 @@ export async function getSessionUser() {
   const token = cookieStore.get(COOKIE_NAME)?.value;
   const payload = token ? verifyToken(token) : null;
   if (!payload) return undefined;
-  return findUserById(payload.sub);
+  const user = await findUserById(payload.sub);
+  return user && credentialVersion(user.passwordHash) === payload.credential ? user : undefined;
 }
 
 export async function requireAdmin() {

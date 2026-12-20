@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/server/session";
 import {
   ASSIGNABLE_ROLES,
-  countAdmins,
+  LastAdminError,
   deleteUser,
   findUserById,
   toPublicUser,
@@ -27,12 +27,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ message: "Không tìm thấy tài khoản." }, { status: 404 });
   }
 
-  if (body.role !== undefined && target.role === "admin" && (await countAdmins()) <= 1) {
-    return NextResponse.json({ message: "Không thể hạ quyền admin cuối cùng." }, { status: 400 });
+  try {
+    const user = await updateUser(id, { role: body.role });
+    if (!user) return NextResponse.json({ message: "Không tìm thấy tài khoản." }, { status: 404 });
+    return NextResponse.json({ user: toPublicUser(user) });
+  } catch (error) {
+    if (error instanceof LastAdminError) return NextResponse.json({ message: error.message }, { status: 400 });
+    throw error;
   }
-
-  const user = await updateUser(id, { role: body.role });
-  return NextResponse.json({ user: toPublicUser(user!) });
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -50,10 +52,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!target) {
     return NextResponse.json({ message: "Không tìm thấy tài khoản." }, { status: 404 });
   }
-  if (target.role === "admin" && (await countAdmins()) <= 1) {
-    return NextResponse.json({ message: "Không thể xoá admin cuối cùng." }, { status: 400 });
+  try {
+    await deleteUser(id);
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    if (error instanceof LastAdminError) return NextResponse.json({ message: error.message }, { status: 400 });
+    throw error;
   }
-
-  await deleteUser(id);
-  return new NextResponse(null, { status: 204 });
 }

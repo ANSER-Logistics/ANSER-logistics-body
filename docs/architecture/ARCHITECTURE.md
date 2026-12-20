@@ -402,6 +402,12 @@ redirect `/login` nếu thiếu/không hợp lệ. Chỉ kiểm tra token hợp 
 kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`requireSessionUser()`/
 `requireAdminUser()`), không chỉ dựa vào proxy — xem mục 4.3.
 
+**Điều chỉnh sau rà soát lần 4**
+
+- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Người đang đổi mật khẩu nhận cookie mới.
+- Trước khi hạ quyền hoặc xoá tài khoản, store khoá bảng users để giữ ít nhất một admin. Tạo và đổi mật khẩu chặn trên 72 byte UTF-8 (bcrypt).
+- Thu hồi token khi đăng xuất cần lưu phiên phía server. Issue #108 còn mục này, chờ điều phối migration #67/#91.
+
 ## 7. Hạn chế hiện tại / việc cần làm tiếp
 
 | Vấn đề | Rủi ro | Hướng giải quyết |
