@@ -130,6 +130,12 @@ ANSER-logistics/
   mới `ALTER COLUMN ... SET NOT NULL`** ở migration sau — vì bảng `products` đã có dữ liệu
   thật lúc thêm cột này.
 
+**Điều chỉnh sau rà soát lần 4**
+
+- company_settings được tạo dưới khoá bảng trong transaction. Nếu DB có nhiều dòng cũ, dùng dòng cập nhật gần nhất theo updatedAt (tie-break id). Chỉ hỗ trợ VND vì các chứng từ lưu tiền đồng; cấu hình USD cũ được chuẩn hoá về VND.
+- Danh sách hoá đơn gần đây và lịch sử lọc kho dùng kho trên hoá đơn. Hoá đơn trước migration 0012 mới fallback sang kho hiện hành của sản phẩm.
+- Bộ lọc lịch sử huỷ request cũ khi thay đổi điều kiện. Phản hồi đến muộn không ghi đè dữ liệu của bộ lọc mới.
+
 ### 4.2 Tự động hoá & n8n
 
 Adapt từ `d:\ASDEMO\ANSER\workflow_templates\` (app Flask ANSER bán lẻ) — không copy nguyên
