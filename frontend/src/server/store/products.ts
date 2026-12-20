@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
-import { categories, products } from "@/server/db/schema";
+import { categories, inventoryTransactions, products } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
 
 export type Product = typeof products.$inferSelect & {
@@ -120,6 +120,7 @@ export async function createProduct(input: {
   /** Giá vốn đơn vị. Bỏ qua = CHƯA BIẾT (`null`), khác hẳn 0. */
   cost?: number | null;
   warehouseId: string;
+  employeeId?: string;
 }) {
   let resolvedCategoryId = input.categoryId ?? null;
   if (!resolvedCategoryId && input.category) {
@@ -128,20 +129,34 @@ export async function createProduct(input: {
   }
 
   const code = await generateProductCode();
-  const rows = await db
-    .insert(products)
-    .values({
-      code,
-      name: input.name,
-      categoryId: resolvedCategoryId,
-      unit: input.unit,
-      stock: input.stock,
-      price: input.price,
-      cost: input.cost ?? null,
-      warehouseId: input.warehouseId,
-    })
-    .returning();
-  return rows[0];
+  return db.transaction(async (tx) => {
+    const [product] = await tx
+      .insert(products)
+      .values({
+        code,
+        name: input.name,
+        categoryId: resolvedCategoryId,
+        unit: input.unit,
+        stock: input.stock,
+        price: input.price,
+        cost: input.cost ?? null,
+        warehouseId: input.warehouseId,
+      })
+      .returning();
+    // Dùng số lượng DB đã lưu để sổ khớp cả khi numeric(14,3) làm tròn.
+    if (product.stock > 0) {
+      await tx.insert(inventoryTransactions).values({
+        productId: product.id,
+        warehouseId: product.warehouseId,
+        type: "adjustment",
+        quantity: product.stock,
+        unitCost: product.cost,
+        employeeId: input.employeeId,
+        note: "Tồn đầu khi tạo sản phẩm",
+      });
+    }
+    return product;
+  });
 }
 
 export async function updateProduct(
