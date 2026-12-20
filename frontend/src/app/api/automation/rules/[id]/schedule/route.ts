@@ -8,12 +8,14 @@ import { getN8nWorkflow, isN8nApiConfigured, updateN8nWorkflow, type N8nWorkflow
 // không cần vào n8n UI sửa tay.
 function buildInterval(type: string, hour: number, day?: number) {
   if (type === "sales_report_weekly") {
-    return [{ field: "weeks", weeksInterval: 1, triggerAtDay: [day ?? 1], triggerAtHour: hour }];
+    return [{ field: "weeks", weeksInterval: 1, triggerAtDay: [day ?? 1], triggerAtHour: hour, triggerAtMinute: 0 }];
   }
   if (type === "sales_report_monthly") {
-    return [{ field: "months", monthsInterval: 1, triggerAtDayOfMonth: day ?? 1, triggerAtHour: hour }];
+    return [
+      { field: "months", monthsInterval: 1, triggerAtDayOfMonth: day ?? 1, triggerAtHour: hour, triggerAtMinute: 0 },
+    ];
   }
-  return [{ field: "hours", hoursInterval: 24, triggerAtHour: hour }];
+  return [{ field: "days", daysInterval: 1, triggerAtHour: hour, triggerAtMinute: 0 }];
 }
 
 function docSoNguyen(value: unknown): number {
@@ -45,8 +47,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (rule.type === "sales_report_weekly" && day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6)) {
     return NextResponse.json({ message: "Ngày trong tuần không hợp lệ (0-6)." }, { status: 400 });
   }
-  if (rule.type === "sales_report_monthly" && day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) {
-    return NextResponse.json({ message: "Ngày trong tháng không hợp lệ (1-31)." }, { status: 400 });
+  if (rule.type === "sales_report_monthly" && day !== undefined && (!Number.isInteger(day) || day < 1 || day > 28)) {
+    return NextResponse.json({ message: "Ngày trong tháng không hợp lệ (1-28)." }, { status: 400 });
   }
   if (!rule.n8nWorkflowId) {
     return NextResponse.json({ message: "Quy tắc này chưa được thêm từ Templates." }, { status: 400 });

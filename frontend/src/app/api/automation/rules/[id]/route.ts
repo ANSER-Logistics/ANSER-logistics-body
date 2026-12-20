@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/server/session";
-import { activateN8nWorkflow, deactivateN8nWorkflow } from "@/server/n8nApi";
-import { deleteRule, getRule, listRules, updateRule } from "@/server/store/automation";
+import { activateN8nWorkflow, deactivateN8nWorkflow, N8nApiError } from "@/server/n8nApi";
+import { deleteRule, getRule, updateRule } from "@/server/store/automation";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -66,24 +66,17 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (response) return response;
 
   const { id } = await params;
-  const existing = await getRule(id);
-  if (existing?.n8nWorkflowId) {
-    const workflowId = existing.n8nWorkflowId;
-    const shared = (await listRules()).some((rule) => rule.id !== id && rule.n8nWorkflowId === workflowId);
-    if (!shared) {
-      try {
-        const workflow = await deactivateN8nWorkflow(workflowId);
-        if (workflow.active !== false) {
-          throw new Error("n8n chưa xác nhận đã dừng workflow.");
-        }
-      } catch (error) {
-        return NextResponse.json(
-          { message: error instanceof Error ? error.message : "Không dừng được workflow n8n." },
-          { status: 502 },
-        );
-      }
-    }
+  try {
+    await deleteRule(id, async (workflowId) => {
+      const workflow = await deactivateN8nWorkflow(workflowId).catch((error) => {
+        if (error instanceof N8nApiError && error.status === 404) return { active: false };
+        throw error;
+      });
+      if (workflow.active !== false) throw new Error("n8n chưa xác nhận đã dừng workflow.");
+    });
+  } catch (error) {
+    const message = error instanceof N8nApiError ? error.message : "Không dừng được workflow n8n, quy tắc chưa bị xoá.";
+    return NextResponse.json({ message }, { status: 502 });
   }
-  await deleteRule(id);
   return new NextResponse(null, { status: 204 });
 }

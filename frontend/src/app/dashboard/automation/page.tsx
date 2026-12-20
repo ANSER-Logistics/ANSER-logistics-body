@@ -394,7 +394,7 @@ export default function AutomationPage() {
                             >
                               {(rule.type === "sales_report_weekly"
                                 ? WEEKDAY_LABELS.map((label, idx) => ({ value: idx, label }))
-                                : Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: `Ngày ${i + 1}` }))
+                                : Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Ngày ${i + 1}` }))
                               ).map((opt) => (
                                 <option key={opt.value} value={opt.value}>
                                   {opt.label}

@@ -1,4 +1,4 @@
-import { desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { automationRules } from "@/server/db/schema";
 import { listProducts, LOW_STOCK_THRESHOLD } from "@/server/store/products";
@@ -66,8 +66,28 @@ export async function getRule(id: string) {
   return rows[0];
 }
 
-export async function deleteRule(id: string) {
-  await db.delete(automationRules).where(eq(automationRules.id, id));
+export async function deleteRule(id: string, stopWorkflow: (workflowId: string) => Promise<void>) {
+  await db.transaction(async (tx) => {
+    // Tuần tự hoá các lần xoá và chuyển liên kết. Các truy vấn đọc vẫn chạy được.
+    await tx.execute(sql`LOCK TABLE automation_rules IN SHARE ROW EXCLUSIVE MODE`);
+    const rules = await tx.select().from(automationRules);
+    const target = rules.find((rule) => rule.id === id);
+    if (!target) return;
+    const workflowId = target.n8nWorkflowId;
+    if (workflowId && !rules.some((rule) => rule.id !== id && rule.n8nWorkflowId === workflowId)) {
+      // Giữ liên kết để lần xoá ngưỡng cuối vẫn dừng được workflow.
+      const successor =
+        target.type === "low_stock_alert"
+          ? rules.find((rule) => rule.type === "low_stock_alert" && rule.enabled && !rule.n8nWorkflowId)
+          : undefined;
+      if (successor) {
+        await tx.update(automationRules).set({ n8nWorkflowId: workflowId }).where(eq(automationRules.id, successor.id));
+      } else {
+        await stopWorkflow(workflowId);
+      }
+    }
+    await tx.delete(automationRules).where(eq(automationRules.id, id));
+  });
 }
 
 export type AutomationAlert = {

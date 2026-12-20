@@ -164,9 +164,13 @@ theo đúng triết lý đó thay vì thiết kế ban đầu từng yêu cầu 
   liên kết (rule tự tạo qua "+ Thêm quy tắc", không qua template) vẫn hoạt động như bookkeeping
   thuần (chỉ đổi cờ `enabled` trong DB app) — có ô "liên kết" thủ công như một fallback nếu cần
   gán tay (vd workflow đã đổi tên trong n8n khiến auto-match theo tên thất bại).
-- Khi xoá quy tắc cuối liên kết một workflow, Body yêu cầu n8n dừng workflow trước.
-  Nếu thất bại, quy tắc được giữ lại và API trả 502. Khi đặt lịch báo cáo, API kiểm tra
-  giờ nguyên 0–23, thứ 0–6 hoặc ngày 1–31. Thiếu Schedule Trigger trả 409.
+- Body khoá ghi bảng `automation_rules` trong transaction xoá để tránh bỏ sót workflow khi hai yêu cầu chạy đồng thời.
+  Khi xoá template tồn kho, một quy tắc ngưỡng đang bật chưa có liên kết sẽ nhận ID workflow.
+  Khi xoá liên kết cuối, Body dừng workflow trước. Nếu n8n trả 404, Body tiếp tục xoá.
+  Nếu n8n lỗi hoặc chưa xác nhận đã dừng, API trả 502 và giữ quy tắc.
+- Lịch ngày dùng `daysInterval: 1`. Cả ba lịch chạy vào phút 0 của giờ đã chọn (0–23).
+  Lịch tuần nhận thứ 0–6. Lịch tháng nhận ngày 1–28 để tránh bỏ tháng ngắn.
+  Thiếu Schedule Trigger trả 409. Với workflow đã deploy, lưu lại lịch để cập nhật trigger.
 - `src/server/n8nApi.ts` — client gọi n8n Public API (`X-N8N-API-KEY` header, cần tạo API key thủ
   công ở n8n UI Settings → n8n API, cấu hình qua `N8N_API_URL`/`N8N_API_KEY`):
   `listN8nWorkflows()` (GET `/api/v1/workflows`), `createN8nWorkflow()` (POST `/api/v1/

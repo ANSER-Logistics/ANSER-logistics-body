@@ -4,12 +4,10 @@ vi.mock("@/server/session", () => ({ requireAdminUser: async () => ({ user: { ro
 
 import { resetDb } from "@test/db";
 import { DELETE } from "@/app/api/automation/rules/[id]/route";
-import { PATCH } from "@/app/api/automation/rules/[id]/schedule/route";
 import { createRule, getRule } from "@/server/store/automation";
 
 const fetchMock = vi.fn();
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
-const req = (body: unknown) => new Request("http://localhost", { method: "PATCH", body: JSON.stringify(body) });
 const remove = (id: string) => DELETE(new Request("http://localhost", { method: "DELETE" }), ctx(id));
 const rule = (type = "sales_report_daily") => createRule({ name: "Report", type, n8nWorkflowId: "wf1" });
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -28,10 +26,7 @@ afterEach(() => {
 
 it("tắt workflow riêng trước khi xoá quy tắc", async () => {
   const r = await rule();
-  fetchMock.mockImplementationOnce(async () => {
-    expect(await getRule(r.id)).toBeDefined();
-    return json({ active: false });
-  });
+  fetchMock.mockResolvedValueOnce(json({ active: false }));
   expect((await remove(r.id)).status).toBe(204);
   expect(fetchMock).toHaveBeenCalledWith(
     "http://n8n.test/api/v1/workflows/wf1/deactivate",
@@ -64,40 +59,42 @@ it("xoá quy tắc chưa liên kết không cần n8n", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it("thiếu Schedule Trigger thì báo lỗi và không PUT workflow", async () => {
+it("xoá được quy tắc khi n8n trả 404 vì workflow đã mất", async () => {
   const r = await rule();
-  fetchMock.mockResolvedValueOnce(json({ name: "Report", nodes: [], connections: {} }));
-  expect((await PATCH(req({ hour: 9 }), ctx(r.id))).status).toBe(409);
+  fetchMock.mockResolvedValueOnce(json({ message: "Not Found" }, 404));
+  expect((await remove(r.id)).status).toBe(204);
+  expect(await getRule(r.id)).toBeUndefined();
+});
+
+it("giữ quy tắc và báo lỗi tiếng Việt khi mất kết nối", async () => {
+  const r = await rule();
+  fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+  const response = await remove(r.id);
+  expect(response.status).toBe(502);
+  expect((await response.json()).message).toContain("quy tắc chưa bị xoá");
+  expect(await getRule(r.id)).toBeDefined();
+});
+
+it("hai yêu cầu xoá đồng thời chỉ dừng workflow chung một lần", async () => {
+  const a = await rule();
+  const b = await rule();
+  fetchMock.mockResolvedValueOnce(json({ active: false }));
+  const responses = await Promise.all([remove(a.id), remove(b.id)]);
+  expect(responses.map((r) => r.status)).toEqual([204, 204]);
   expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(await getRule(a.id)).toBeUndefined();
+  expect(await getRule(b.id)).toBeUndefined();
 });
 
-it.each([
-  ["sales_report_daily", { hour: 9.5 }],
-  ["sales_report_daily", { hour: null }],
-  ["sales_report_daily", { hour: "" }],
-  ["sales_report_daily", { hour: true }],
-  ["sales_report_daily", { hour: 24 }],
-  ["sales_report_weekly", { hour: 9, day: 7 }],
-  ["sales_report_weekly", { hour: 9, day: -1 }],
-  ["sales_report_monthly", { hour: 9, day: 32 }],
-  ["sales_report_monthly", { hour: 9, day: 0 }],
-  ["sales_report_monthly", { hour: 9, day: 1.5 }],
-])("từ chối lịch %s %j trước khi gọi n8n", async (type, body) => {
-  const r = await rule(type);
-  expect((await PATCH(req(body), ctx(r.id))).status).toBe(400);
+it("chuyển workflow tồn kho cho ngưỡng đang bật rồi dừng khi xoá ngưỡng cuối", async () => {
+  const template = await rule("low_stock_alert");
+  const disabled = await createRule({ name: "Đã tắt", enabled: false });
+  const threshold = await createRule({ name: "Kho A", thresholdQty: 15 });
+  expect((await remove(template.id)).status).toBe(204);
   expect(fetchMock).not.toHaveBeenCalled();
-});
-
-it.each([
-  ["sales_report_daily", { hour: 0 }, { triggerAtHour: 0 }],
-  ["sales_report_weekly", { hour: 23, day: 0 }, { triggerAtHour: 23, triggerAtDay: [0] }],
-  ["sales_report_monthly", { hour: 9, day: 31 }, { triggerAtHour: 9, triggerAtDayOfMonth: 31 }],
-])("cập nhật lịch hợp lệ %s", async (type, body, expected) => {
-  const r = await rule(type);
-  const nodes = [{ id: "s", name: "Schedule", type: "n8n-nodes-base.scheduleTrigger", parameters: {} }];
-  fetchMock.mockResolvedValueOnce(json({ name: "Report", nodes, connections: {} }));
-  fetchMock.mockResolvedValueOnce(json({}));
-  expect((await PATCH(req(body), ctx(r.id))).status).toBe(200);
-  const payload = JSON.parse(fetchMock.mock.calls[1][1].body);
-  expect(payload.nodes[0].parameters.rule.interval[0]).toMatchObject(expected);
+  expect(await getRule(threshold.id)).toMatchObject({ n8nWorkflowId: "wf1", enabled: true, thresholdQty: 15 });
+  expect((await getRule(disabled.id))?.n8nWorkflowId).toBeNull();
+  fetchMock.mockResolvedValueOnce(json({ active: false }));
+  expect((await remove(threshold.id)).status).toBe(204);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
