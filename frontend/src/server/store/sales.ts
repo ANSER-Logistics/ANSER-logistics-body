@@ -9,6 +9,7 @@ export type SalesInvoiceItem = typeof salesInvoiceItems.$inferSelect;
 export class CrossWarehouseError extends Error {}
 export class NoItemError extends Error {}
 export class ProductNotFoundError extends Error {}
+export class SalePriceChangedError extends Error {}
 
 /**
  * Điều kiện "hoá đơn thuộc một trong các kho này", theo kho LÚC BÁN.
@@ -72,7 +73,7 @@ export async function createInvoice(input: {
   note?: string;
   /** Có hạn = bán chịu, được theo dõi công nợ. Bỏ trống = không theo dõi. */
   dueDate?: Date;
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; quantity: number; expectedUnitPrice?: number }[];
 }) {
   // Merge duplicate product lines so stock is checked against the combined quantity.
   const quantityByProduct = new Map<string, number>();
@@ -99,6 +100,16 @@ export async function createInvoice(input: {
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {
         throw new ProductNotFoundError("Không tìm thấy sản phẩm.");
+      }
+      if (
+        input.items.some(
+          (item) =>
+            item.productId === productId &&
+            item.expectedUnitPrice !== undefined &&
+            item.expectedUnitPrice !== product.price,
+        )
+      ) {
+        throw new SalePriceChangedError("Giá bán đã thay đổi. Kiểm tra lại đơn giá trước khi xác nhận.");
       }
       if (product.stock < quantity) {
         throw new InsufficientStockError(
