@@ -54,6 +54,31 @@ container n8n qua `env_file`), rồi `docker compose up -d` lại để n8n nh�
 "Lấy..." trong 5 workflow đã tự gắn `{{ $env.N8N_INTERNAL_TOKEN }}` vào header, không cần sửa
 tay nếu import từ các file `.json` trong thư mục này sau khi đã đặt biến.
 
+## 4b. Token webhook (bắt buộc cho "Chào mừng khách hàng mới")
+
+Chiều ngược lại với mục 4: Body gọi vào webhook của n8n. Node "Nhận khách mới" đặt
+`authentication: "headerAuth"`, nên n8n từ chối (403) mọi lời gọi thiếu header
+`X-Webhook-Token` đúng giá trị — ai biết URL webhook cũng không gửi dữ liệu giả được nữa.
+
+1. Tạo token ngẫu nhiên (vd `openssl rand -base64 32`), đặt vào `frontend/.env.local`:
+   ```
+   N8N_WEBHOOK_TOKEN=<token>
+   ```
+   rồi restart `npm run dev`.
+2. n8n UI → **Credentials** → **New** → loại **Header Auth**:
+   - Name (tên header): `X-Webhook-Token`
+   - Value: đúng `<token>` ở bước 1
+   - Tên credential: **`ANSER Webhook Token`** (nếu n8n chỉ có 1 credential Header Auth thì tên
+     nào cũng được; có nhiều thì app chỉ tự gắn cái đúng tên này)
+3. Workflow tạo **mới** từ trang Tự động hoá sẽ tự được gắn credential này (giống SMTP, mục 9).
+   Import tay từ file thì mở node "Nhận khách mới" → chọn credential vừa tạo.
+
+**Workflow đã có sẵn trong n8n từ trước #66** vẫn là webhook không xác thực: app tìm thấy theo
+tên thì dùng lại, không sửa. Xoá workflow đó trong n8n rồi bấm lại template ở trang Tự động
+hoá (hoặc sửa tay node webhook: Authentication → Header Auth → chọn credential).
+
+Đổi token: sửa cả `.env.local` lẫn credential trong n8n cùng lúc, nếu lệch thì mọi lời gọi bị 403.
+
 ## 5. Cấu hình email nhận
 
 - **Cảnh báo tồn kho thấp / Báo cáo doanh số**: cần đặt "Email nhận cảnh báo" cho từng kho ở
@@ -108,7 +133,8 @@ Tạo credential SMTP (mục 2) chỉ cần làm **1 lần duy nhất** trên to
 lại cho từng workflow mới. Khi bấm 1 template ở trang Tự động hoá tạo workflow **mới** (workflow
 chưa từng tồn tại trong n8n), app tự tìm credential SMTP đã có (`GET /api/v1/credentials`, lọc
 `type: "smtp"`) và tự gắn vào node "Gửi Email" của workflow đó lúc tạo — không cần vào n8n UI
-gán tay nữa.
+gán tay nữa. Cũng lần gọi đó, app tìm credential `httpHeaderAuth` (mục 4b) và gắn vào node Webhook
+nào đặt `authentication: "headerAuth"`.
 
 3 workflow ban đầu (import trước khi có credential) vẫn cần gán tay 1 lần như mục 3-4 ở trên —
 chỉ các mẫu tạo **sau khi đã có credential SMTP** mới được tự động gắn.

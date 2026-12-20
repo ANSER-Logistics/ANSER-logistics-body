@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { triggerN8nWebhook } from "@/server/n8n";
+import { n8nWebhookHeaders, triggerN8nWebhook } from "@/server/n8n";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -25,6 +25,7 @@ describe("triggerN8nWebhook", () => {
 
   it("POST payload dạng JSON tới <base>/<path>", async () => {
     vi.stubEnv("N8N_WEBHOOK_URL", "http://localhost:5679/webhook");
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "");
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
 
     await triggerN8nWebhook("new-customer", { name: "Cửa hàng An Phát", phone: null });
@@ -36,6 +37,20 @@ describe("triggerN8nWebhook", () => {
     expect(init?.headers).toEqual({ "Content-Type": "application/json" });
     expect(JSON.parse(init?.body as string)).toEqual({ name: "Cửa hàng An Phát", phone: null });
     expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  // #66: node webhook đặt headerAuth, thiếu header là n8n trả 403.
+  it("có N8N_WEBHOOK_TOKEN thì gửi kèm header X-Webhook-Token", async () => {
+    vi.stubEnv("N8N_WEBHOOK_URL", "http://localhost:5679/webhook");
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "token-bi-mat");
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await triggerN8nWebhook("new-customer", {});
+
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Webhook-Token": "token-bi-mat",
+    });
   });
 
   it("n8n sập (fetch lỗi) thì chỉ log, không throw vào luồng nghiệp vụ", async () => {
@@ -97,5 +112,19 @@ describe("triggerN8nWebhook", () => {
 
     expect(timeoutSpy).toHaveBeenCalledWith(3000);
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(timeoutSpy.mock.results[0].value);
+  });
+});
+
+describe("n8nWebhookHeaders", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("chưa đặt token thì chỉ có Content-Type (n8n sẽ từ chối, lỗi hiện ra ở nơi gọi)", () => {
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "");
+    expect(n8nWebhookHeaders()).toEqual({ "Content-Type": "application/json" });
+  });
+
+  it("đặt token thì thêm X-Webhook-Token", () => {
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "abc");
+    expect(n8nWebhookHeaders()).toEqual({ "Content-Type": "application/json", "X-Webhook-Token": "abc" });
   });
 });
