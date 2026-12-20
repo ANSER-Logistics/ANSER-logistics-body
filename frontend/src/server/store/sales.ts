@@ -10,6 +10,10 @@ export type SalesInvoiceItem = typeof salesInvoiceItems.$inferSelect;
 export class CrossWarehouseError extends Error {}
 export class NoItemError extends Error {}
 export class ProductNotFoundError extends Error {}
+export class InvoiceAmountError extends Error {}
+
+// shortcut: `line_total` và `total` còn là Postgres `integer`; bỏ khi #67 chuyển tiền sang bigint.
+const MAX_INTEGER_VND = 2_147_483_647;
 
 /**
  * Điều kiện "hoá đơn thuộc một trong các kho này", theo kho LÚC BÁN.
@@ -117,6 +121,13 @@ export async function createInvoice(input: {
 
     for (const { productId, quantity } of input.items) {
       const product = lockedProducts.get(productId)!;
+      const lineTotal = salesLineTotal(product.price, quantity);
+      // Kiểm từng dòng: một dòng có tiền không được che dòng 0₫ (AGENTS.md, quy tắc 8).
+      if (lineTotal <= 0) {
+        throw new InvoiceAmountError(
+          `Dòng "${product.name}" có thành tiền làm tròn ra 0₫. Kiểm tra lại đơn giá hoặc số lượng.`,
+        );
+      }
       lineItems.push({
         productId,
         productName: product.name,
@@ -129,7 +140,7 @@ export async function createInvoice(input: {
         // `null` giữ nguyên là chưa biết, không quy về 0.
         unitCost: product.cost ?? null,
         quantity,
-        lineTotal: salesLineTotal(product.price, quantity),
+        lineTotal,
         warehouseId: product.warehouseId,
       });
     }
@@ -152,6 +163,12 @@ export async function createInvoice(input: {
     const warehouseId = [...distinctWarehouses][0];
 
     const total = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    // Mọi dòng đều > 0 nên tổng chặn được cả từng dòng; kiểm trước khi ghi để không gặp lỗi 22003 của Postgres.
+    if (total > MAX_INTEGER_VND) {
+      throw new InvoiceAmountError(
+        `Tổng hoá đơn ${total.toLocaleString("vi-VN")}₫ vượt mức tối đa hệ thống ghi được (${MAX_INTEGER_VND.toLocaleString("vi-VN")}₫). Tách thành nhiều hoá đơn.`,
+      );
+    }
 
     const [invoice] = await tx
       .insert(salesInvoices)

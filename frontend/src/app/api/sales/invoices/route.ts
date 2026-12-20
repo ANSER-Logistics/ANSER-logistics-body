@@ -9,6 +9,7 @@ import { docThamSoTraCuu } from "@/server/thamSoTraCuu";
 import {
   createInvoice,
   CrossWarehouseError,
+  InvoiceAmountError,
   listInvoices,
   NoItemError,
   ProductNotFoundError,
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     if (error instanceof ProductNotFoundError) {
       return NextResponse.json({ message: error.message }, { status: 404 });
     }
-    if (error instanceof NoItemError) {
+    if (error instanceof NoItemError || error instanceof InvoiceAmountError) {
       return NextResponse.json({ message: error.message }, { status: 400 });
     }
     if (error instanceof InsufficientStockError || error instanceof CrossWarehouseError) {
