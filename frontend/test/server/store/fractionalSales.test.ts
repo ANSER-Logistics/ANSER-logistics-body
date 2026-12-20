@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/server/db/client", () => import("@test/db"));
 import { db, resetDb } from "@test/db";
+import { duLieuBieuMau } from "@/server/bieuMau";
 import { products, salesInvoiceItems, salesInvoices, warehouses, inventoryTransactions } from "@/server/db/schema";
 import { createInvoice, InvoiceAmountError } from "@/server/store/sales";
 
@@ -59,4 +60,13 @@ it.each([
   });
   await expect(sale).rejects.toThrow(InvoiceAmountError);
   await expectNothingWritten([70000]);
+});
+
+it("prices a quote line exactly like the invoice line", async () => {
+  const [product] = await seed({ price: 33500, stock: 10 });
+  const items = [{ productId: product.id, quantity: 1.001 }];
+  const quote = await duLieuBieuMau({ mau: "bao_gia", customerName: "Khách mẫu", items });
+  const invoice = await createInvoice({ customerName: "Khách mẫu", items });
+  expect(quote.dong?.[0].thanh_tien).toBe(33534);
+  expect(invoice.total).toBe(33534);
 });
