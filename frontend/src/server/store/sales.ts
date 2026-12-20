@@ -31,15 +31,21 @@ export function invoiceInWarehouses(warehouseIds: string[]) {
   );
 }
 
+/** Kho lúc bán; hoá đơn cũ chưa có warehouseId mới lùi về kho hiện tại của sản phẩm. */
+export function invoiceIdsInWarehouses(warehouseIds: string[]) {
+  return db
+    .selectDistinct({ id: salesInvoices.id })
+    .from(salesInvoices)
+    .leftJoin(salesInvoiceItems, eq(salesInvoiceItems.invoiceId, salesInvoices.id))
+    .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
+    .where(invoiceInWarehouses(warehouseIds));
+}
+
 export async function listInvoices(filter?: { limit?: number; warehouseIds?: string[] }) {
   const limit = filter?.limit ?? 50;
 
   if (filter?.warehouseIds) {
-    const scopedInvoiceIds = db
-      .selectDistinct({ id: salesInvoiceItems.invoiceId })
-      .from(salesInvoiceItems)
-      .innerJoin(products, eq(salesInvoiceItems.productId, products.id))
-      .where(inArray(products.warehouseId, filter.warehouseIds));
+    const scopedInvoiceIds = invoiceIdsInWarehouses(filter.warehouseIds);
 
     return db
       .select()
