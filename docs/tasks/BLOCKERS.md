@@ -1,6 +1,6 @@
 # BLOCKERS — việc đang chờ xác nhận
 
-> Cập nhật 26/10/2026
+> Cập nhật 19/12/2026
 > Danh sách những việc **không được tự quyết** khi code: đang chờ khách hàng (Hoàng Phát),
 > đội Brain, hoặc trưởng nhóm xác nhận. Mỗi mục ghi rõ **hiện tại code làm gì** trong lúc chờ.
 >
@@ -83,6 +83,12 @@ coi là yêu cầu đã xác nhận).
 8. **Trước khi đẩy code**: `pnpm lint` và `npx tsc --noEmit` không lỗi.
 9. *Cần bàn thêm*: ngôn ngữ chú thích (Việt/Anh), quy ước đặt tên file, kiểm tra dữ liệu vào bằng
    `zod` (sau việc zod trên bảng việc), test bắt buộc tới đâu.
+
+## 7. Tính năng nhóm đề xuất, chờ khách đồng ý
+
+| # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
+|---|---|---|---|---|
+| T1 | **Bản tin soát sổ hằng tuần qua email** (#72): tiền đang đọng ở đâu, phát hiện cần kế toán xem, phần chưa kiểm được. Khách **chưa yêu cầu**. Câu hỏi: (1) chú có muốn nhận không, nếu có thì mỗi tuần vào ngày nào; (2) gửi tới email nào, ngoài chú còn ai được nhận và xem (liên quan #69); (3) chú quan tâm nhất phần nào: tồn kho đọng, nợ quá hạn hay sai lệch sổ sách; (4) muốn đọc ngay trong email hay kèm file Word | Chú Quyết, hỏi ở buổi demo 27/12/2026 (Dgsonn, hoặc PCBoiz nếu Dgsonn vắng) | **Không code** cho tới khi có câu trả lời; nếu khách đồng ý thì làm sau giai đoạn đóng băng. Nợ quá hạn chỉ tính được khi hoá đơn có hạn trả, tức phụ thuộc C1 | #72 |
 
 ## Đã giải quyết
 
