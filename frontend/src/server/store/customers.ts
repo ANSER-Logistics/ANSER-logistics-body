@@ -79,6 +79,15 @@ export async function updateCustomer(
   return customer;
 }
 
+export class CustomerOpeningDebtError extends Error {}
+
 export async function deleteCustomer(id: string) {
-  await db.delete(customers).where(eq(customers.id, id));
+  await db.transaction(async (tx) => {
+    const [customer] = await tx.select().from(customers).where(eq(customers.id, id)).for("update");
+    if (!customer) return;
+    if (customer.openingDebt !== null && customer.openingDebt !== 0) {
+      throw new CustomerOpeningDebtError("Khách hàng còn dư đầu kỳ. Cần xử lý công nợ trước khi xoá.");
+    }
+    await tx.delete(customers).where(eq(customers.id, id));
+  });
 }
