@@ -946,6 +946,28 @@ describe("ký HMAC-SHA256 ANSER-HMAC-V1 (#38)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  // Brain kiểm `scope["path"]` đúng như nó nhận. Body ký đường dẫn gửi đi, nên BRAIN_URL phải là origin
+  // không kèm đường dẫn con, hoặc proxy giữ nguyên đường dẫn (docs/architecture/ARCHITECTURE.md §7).
+  it("ký đúng đường dẫn gửi đi, kể cả tiền tố trong BRAIN_URL", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_URL", "http://gw.test/brain");
+    fetchMock.mockResolvedValueOnce(json({ ok: true }));
+    await buildReport({ sales: [] });
+    const { url, init } = call();
+    const headers = init.headers as Record<string, string>;
+    expect(url).toBe("http://gw.test/brain/tools/report");
+    expect(headers["X-Signature"]).toBe(
+      `v1=${kyHmacBrain(TEST_SECRET, {
+        keyId: "body",
+        timestamp: headers["X-Timestamp"],
+        nonce: headers["X-Nonce"],
+        method: "POST",
+        path: "/brain/tools/report",
+        body: Buffer.from(init.body as string, "utf8"),
+      })}`,
+    );
+  });
+
   it("mỗi lần gọi (kể cả thử lại và vòng hỏi lại /chat) sinh nonce mới, không bao giờ lặp", async () => {
     vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
     vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
