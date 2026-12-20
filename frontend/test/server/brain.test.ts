@@ -913,6 +913,20 @@ describe("ký HMAC-SHA256 ANSER-HMAC-V1 (#38)", () => {
     expect(await uploaded.text()).toBe("nội-dung-tệp");
   });
 
+  // `brain.internal:8000` không tái hiện được: `new URL` coi `brain.internal:` là scheme.
+  it.each<[string, () => Promise<unknown>, string]>([
+    ["JSON", () => buildReport({ sales: [] }), "/tools/report"],
+    ["multipart", () => importInventoryFile(excel()), "/tools/inventory-import"],
+  ])("BRAIN_URL thiếu scheme khi bật HMAC (%s) là unreachable/502, không thoát ra TypeError", async (_n, run, path) => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_URL", "brain.example.com");
+    const err = await caught(run());
+    expect(err.kind).toBe("unreachable");
+    expect(err.message).toContain(`Không nối được Brain tại brain.example.com${path}: `);
+    expect(brainErrorToHttp(err).status).toBe(502);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("mỗi lần gọi (kể cả thử lại và vòng hỏi lại /chat) sinh nonce mới, không bao giờ lặp", async () => {
     vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
     vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });

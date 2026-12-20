@@ -256,10 +256,11 @@ async function callBrain<T>(
   const url = brainUrl(path);
   // Tuần tự hoá thân ĐÚNG MỘT LẦN để chữ ký HMAC khớp từng byte với nội dung gửi đi.
   const bodyStr = init.body === undefined ? undefined : JSON.stringify(init.body);
-  const hmac = chuKyBrain(init.method, url, Buffer.from(bodyStr ?? "", "utf8"));
   let response: Response;
 
   try {
+    // Ký TRONG `try`: BRAIN_URL sai làm `new URL` ném, phải ra `unreachable` như khi fetch ném.
+    const hmac = chuKyBrain(init.method, url, Buffer.from(bodyStr ?? "", "utf8"));
     response = await fetch(url, {
       method: init.method,
       headers: { ...authHeaders(init.identity), ...hmac },
@@ -574,19 +575,19 @@ async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vi
   const token = process.env.BRAIN_API_TOKEN;
   if (token) headers["X-API-Token"] = token;
 
-  // Khi bật HMAC, dựng sẵn byte + boundary của multipart một lần bằng `Response` để
-  // ký trên đúng các byte gửi đi (tránh `fetch` tự sinh boundary khác lúc gửi).
-  let body: FormData | ArrayBuffer = form;
-  if (process.env.BRAIN_HMAC_KEY) {
-    const probe = new Response(form);
-    headers["Content-Type"] = probe.headers.get("content-type")!;
-    const raw = await probe.arrayBuffer();
-    Object.assign(headers, chuKyBrain("POST", url, Buffer.from(raw)));
-    body = raw;
-  }
-
   let response: Response;
   try {
+    // Khi bật HMAC, dựng sẵn byte + boundary của multipart một lần bằng `Response` để
+    // ký trên đúng các byte gửi đi (tránh `fetch` tự sinh boundary khác lúc gửi).
+    // Nằm TRONG `try` như ở `callBrain`: lỗi đọc form hay dựng URL cũng thành `BrainError`.
+    let body: FormData | ArrayBuffer = form;
+    if (process.env.BRAIN_HMAC_KEY) {
+      const probe = new Response(form);
+      headers["Content-Type"] = probe.headers.get("content-type")!;
+      const raw = await probe.arrayBuffer();
+      Object.assign(headers, chuKyBrain("POST", url, Buffer.from(raw)));
+      body = raw;
+    }
     response = await fetch(url, {
       method: "POST",
       headers,
