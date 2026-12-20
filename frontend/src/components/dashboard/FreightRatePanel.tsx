@@ -1,5 +1,6 @@
 "use client";
 
+import { carrierKey } from "@/lib/carrierKey";
 import { useState } from "react";
 import FindingList, { TuChoiKiem } from "@/components/dashboard/FindingList";
 import FreightRateResult from "@/components/dashboard/FreightRateResult";
@@ -84,10 +85,14 @@ export default function FreightRatePanel() {
         return;
       }
       const d = (await r.json()) as BrainRateImport;
-      // Cùng tên tệp và nhà xe thì thay bản cũ, không cộng đôi.
+      const nhaXe = carrierKey(khai.carrier, d.dong);
+      if (!d.ok || !nhaXe) {
+        setLoi(d.ly_do || "Chưa xác định được nhà xe. Điền tên nhà xe rồi nạp lại.");
+        return;
+      }
       setDaNap((cu) => [
-        ...cu.filter((t) => !(t.ten === tep.name && t.nhaXe === khai.carrier)),
-        { ...d, ten: tep.name, nhaXe: khai.carrier },
+        ...cu.filter((t) => !(t.ten === tep.name && t.nhaXe === nhaXe)),
+        { ...d, ten: tep.name, nhaXe },
       ]);
       setKq(null);
     } catch (e) {
@@ -220,11 +225,13 @@ export default function FreightRatePanel() {
 
       {daNap.map((t) => (
         <section
-          key={`${t.ten}-${t.nhaXe}`}
+          key={JSON.stringify([t.ten, t.nhaXe, t.ok])}
           className="space-y-2 rounded-xl border border-white/[0.08] bg-black/20 p-4"
         >
           <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-semibold text-zinc-100">{t.ten}</span>
+            <span className="font-semibold text-zinc-100">
+              {t.ten} · {t.nhaXe}
+            </span>
             <span className={t.ok ? "text-zinc-400" : "text-amber-300"}>
               {t.ok ? `${t.dong.length} dòng giá` : t.ly_do}
             </span>

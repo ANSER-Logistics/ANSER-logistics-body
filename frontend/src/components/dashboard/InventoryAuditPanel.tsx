@@ -65,7 +65,7 @@ export default function InventoryAuditPanel() {
   const [result, setResult] = useState<BrainInventoryImport | null>(null);
 
   // Nạp giá vốn — luôn xem trước rồi mới ghi.
-  const [preview, setPreview] = useState<CostImportPreview | null>(null);
+  const [preview, setPreview] = useState<(CostImportPreview & { previewId: string }) | null>(null);
   const [overwrite, setOverwrite] = useState(false);
   const [costBusy, setCostBusy] = useState(false);
   const [costError, setCostError] = useState<string | null>(null);
@@ -139,17 +139,20 @@ export default function InventoryAuditPanel() {
   async function handlePreviewCost() {
     setApplied(null);
     const data = await callCost({ dryRun: true });
-    if (data) setPreview(data.preview as CostImportPreview);
+    if (data) setPreview({ ...data.preview, previewId: data.previewId });
   }
 
   async function handleApplyCost() {
-    const data = await callCost({ dryRun: false, overwrite });
+    if (!preview || costBusy) return;
+    const data = await callCost({ dryRun: false, overwrite, previewId: preview.previewId });
+    setPreview(null);
+    setOverwrite(false);
     if (data) {
       setApplied({ updated: data.updated as number, skipped: data.skipped as number });
       // Xem lại ngay sau khi ghi: con số trên màn hình phải là trạng thái THẬT
       // của cơ sở dữ liệu, không phải thứ ta đoán là đã xảy ra.
       const fresh = await callCost({ dryRun: true });
-      if (fresh) setPreview(fresh.preview as CostImportPreview);
+      if (fresh) setPreview({ ...fresh.preview, previewId: fresh.previewId });
     }
   }
 
@@ -172,8 +175,13 @@ export default function InventoryAuditPanel() {
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             type="file"
+            disabled={busy || costBusy}
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => {
+              setPreview(null);
+              setCostError(null);
+              setApplied(null);
+              setOverwrite(false);
               setFile(e.target.files?.[0] ?? null);
               setResult(null);
               setError(null);
@@ -183,7 +191,7 @@ export default function InventoryAuditPanel() {
           <button
             type="button"
             onClick={handleUpload}
-            disabled={!file || busy}
+            disabled={!file || busy || costBusy}
             className="shrink-0 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
           >
             {busy ? "Đang đọc và kiểm..." : "Kiểm sổ"}
@@ -335,6 +343,7 @@ export default function InventoryAuditPanel() {
                   <label className="flex cursor-pointer items-start gap-2.5 text-sm">
                     <input
                       type="checkbox"
+                      disabled={costBusy}
                       checked={overwrite}
                       onChange={(e) => setOverwrite(e.target.checked)}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-sky-500"
