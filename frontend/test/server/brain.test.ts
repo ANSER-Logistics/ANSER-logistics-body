@@ -629,6 +629,20 @@ describe("askBrain", () => {
     expect(error).toMatchObject({ kind: "server_error", message });
   });
 
+  it("đọc lại cùng task khi mất kết nối, không gửi lại câu hỏi", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ task_id: "t1" }))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(json({ status: "completed", result: { answer: "OK" } }));
+    expect((await runAsk()).value?.answer).toBe("OK");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1][0]).toEqual(fetchMock.mock.calls[2][0]);
+  });
+  it("dừng sau ba lần đọc lỗi liên tiếp", async () => {
+    fetchMock.mockResolvedValueOnce(json({ task_id: "t1" })).mockRejectedValue(new TypeError("offline"));
+    expect((await runAsk()).error).toMatchObject({ kind: "unreachable" });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
   it("task chạy mãi thì dừng hỏi và báo timeout sau 60s mặc định", async () => {
     fetchMock
       .mockResolvedValueOnce(json({ task_id: "t-9" }))
