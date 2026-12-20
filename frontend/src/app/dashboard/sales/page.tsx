@@ -84,7 +84,22 @@ export default function SalesPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+    if (!customerId && !customerName.trim()) {
+      setError("Nhập tên khách hàng trước khi lập hoá đơn.");
+      return;
+    }
     setSubmitting(true);
+    try {
+      await saveInvoice();
+    } catch {
+      setError("Mất kết nối. Kiểm tra lịch sử hoá đơn trước khi gửi lại.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function saveInvoice() {
     setError(null);
 
     const res = await fetch("/api/sales/invoices", {
@@ -92,7 +107,7 @@ export default function SalesPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         customerId: customerId || undefined,
-        customerName: customerId ? undefined : customerName,
+        customerName: customerId ? undefined : customerName.trim(),
         note: note || undefined,
         dueDate: hanTra || undefined,
         items: items
@@ -100,8 +115,6 @@ export default function SalesPage() {
           .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
       }),
     });
-
-    setSubmitting(false);
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -126,7 +139,10 @@ export default function SalesPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 lg:col-span-2">
+        <fieldset
+          disabled={submitting}
+          className="min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 lg:col-span-2"
+        >
           <h3 className="mb-4 text-sm font-semibold text-zinc-200">Tạo hoá đơn</h3>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -260,13 +276,13 @@ export default function SalesPage() {
 
             <button
               type="submit"
-              disabled={submitting || (!customerId && !customerName) || products.length === 0}
+              disabled={submitting || (!customerId && !customerName.trim()) || products.length === 0}
               className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
             >
               {submitting ? "Đang xử lý..." : "Tạo hoá đơn"}
             </button>
           </form>
-        </div>
+        </fieldset>
 
         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
           <div className="border-b border-white/[0.08] p-5">
