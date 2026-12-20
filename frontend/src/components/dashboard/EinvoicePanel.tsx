@@ -71,7 +71,7 @@ export default function EinvoicePanel() {
       const d = await r.json().catch(() => ({}));
       if (r.ok) setData(d as KetQua);
       else {
-        let ly = d.detail ?? d.error ?? `Lỗi ${r.status}`;
+        let ly = d.message ?? d.detail ?? d.error ?? `Lỗi ${r.status}`;
         try {
           ly = JSON.parse(ly).detail ?? ly;
         } catch {

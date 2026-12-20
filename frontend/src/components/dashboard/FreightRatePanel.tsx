@@ -25,7 +25,7 @@ const KHAI_TRONG = { carrier: "", don_vi: "", thue: "", gio_ca: "", gio_mien_phi
 async function docLoi(r: Response): Promise<string> {
   const d = await r.json().catch(() => ({}));
   if (d.kind === "unreachable" || d.kind === "timeout") return "Chưa nối được dịch vụ so giá.";
-  let ly = d.detail ?? d.error ?? `Lỗi ${r.status}`;
+  let ly = d.message ?? d.detail ?? d.error ?? `Lỗi ${r.status}`;
   try {
     const x = JSON.parse(ly).detail;
     ly = typeof x === "string" ? x : "Có ô nhập không hợp lệ.";

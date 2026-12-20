@@ -43,7 +43,7 @@ describe("POST /api/ai/chat — history", () => {
   ])("history %s thì 400 và không gọi Brain", async (_name, history) => {
     const res = await post({ message: "tiếp", history });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: expect.any(String) });
+    expect(await res.json()).toEqual({ message: expect.any(String) });
     expect(askBrain).not.toHaveBeenCalled();
   });
 });
