@@ -161,6 +161,24 @@ export async function createProduct(input: {
 
 export class ProductUnitChangeError extends Error {}
 
+export const unitChangeMessage = "Không thể đổi đơn vị tính khi sản phẩm còn tồn hoặc đã có chứng từ.";
+
+export async function unitChangeBlocked(reader: Pick<typeof db, "select">, id: string, stock: number) {
+  if (stock !== 0) return true;
+  const [ledger] = await reader
+    .select({ id: inventoryTransactions.id })
+    .from(inventoryTransactions)
+    .where(eq(inventoryTransactions.productId, id))
+    .limit(1);
+  if (ledger) return true;
+  const [sale] = await reader
+    .select({ id: salesInvoiceItems.id })
+    .from(salesInvoiceItems)
+    .where(eq(salesInvoiceItems.productId, id))
+    .limit(1);
+  return Boolean(sale);
+}
+
 export async function updateProduct(
   id: string,
   patch: Partial<{
@@ -189,20 +207,8 @@ export async function updateProduct(
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(products).where(eq(products.id, id)).for("update");
     if (!current) return undefined;
-    if (patch.unit !== undefined && patch.unit !== current.unit) {
-      const [ledger] = await tx
-        .select({ id: inventoryTransactions.id })
-        .from(inventoryTransactions)
-        .where(eq(inventoryTransactions.productId, id))
-        .limit(1);
-      const [sale] = await tx
-        .select({ id: salesInvoiceItems.id })
-        .from(salesInvoiceItems)
-        .where(eq(salesInvoiceItems.productId, id))
-        .limit(1);
-      if (current.stock !== 0 || ledger || sale) {
-        throw new ProductUnitChangeError("Không thể đổi đơn vị tính khi sản phẩm còn tồn hoặc đã có chứng từ.");
-      }
+    if (patch.unit !== undefined && patch.unit !== current.unit && (await unitChangeBlocked(tx, id, current.stock))) {
+      throw new ProductUnitChangeError(unitChangeMessage);
     }
     const [updated] = await tx.update(products).set(updateData).where(eq(products.id, id)).returning();
     return updated;

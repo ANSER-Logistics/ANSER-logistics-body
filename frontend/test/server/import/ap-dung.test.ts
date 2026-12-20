@@ -136,7 +136,7 @@ describe("lapKeHoach — hàng hoá", () => {
 
   it("liệt kê đúng từng trường đổi; NULL khác 0 và khác false theo cả hai chiều", async () => {
     const kho = await taoKho();
-    await taoHang(kho, { code: "VT001", name: "A", unit: "Lít", stock: 10, cost: null, isReducedVat: null });
+    await taoHang(kho, { code: "VT001", name: "A", unit: "Lít", stock: 0, cost: null, isReducedVat: null });
     await taoHang(kho, { code: "VT002", name: "B", unit: "Lít", stock: 0, cost: 0, isReducedVat: false });
 
     const kh = await lapKeHoach(
@@ -149,7 +149,7 @@ describe("lapKeHoach — hàng hoá", () => {
     expect(kh.capNhat.map((m) => m.thayDoi)).toEqual([
       [
         { truong: "Đơn vị tính", cu: "Lít", moi: "Can" },
-        { truong: "Tồn kho", cu: 10, moi: 12.5 },
+        { truong: "Tồn kho", cu: 0, moi: 12.5 },
         { truong: "Giá vốn", cu: null, moi: 0 },
         { truong: "Giảm 2% VAT", cu: null, moi: false },
       ],
@@ -641,4 +641,39 @@ describe("apDung — khách hàng / nhà cung cấp", () => {
       phone: "0901",
     });
   });
+});
+
+it("bỏ cả dòng đổi đơn vị khi còn tồn hoặc đã có phiếu, vẫn nhập hàng hợp lệ", async () => {
+  const kho = await taoKho();
+  await taoHang(kho, { code: "A", unit: "L", stock: 10 });
+  const b = await taoHang(kho, { code: "B", unit: "L", stock: 0 });
+  await db.insert(inventoryTransactions).values([
+    { productId: b.id, warehouseId: kho, type: "import", quantity: 1 },
+    { productId: b.id, warehouseId: kho, type: "export", quantity: -1 },
+  ]);
+  await taoHang(kho, { code: "C", unit: "L", stock: 0 });
+  const data = file(
+    "hang_hoa",
+    ["A", "B", "C"].map((code) => dong({ code, name: "Đổi tên", unit: "Phuy", stock: 0 })),
+  );
+  const plan = await lapKeHoach(data);
+  expect(plan.loi.map((d) => d.code)).toEqual(["A", "B"]);
+  expect(plan.capNhat.map((m) => m.dong.code)).toEqual(["C"]);
+  const result = await apDung(data, kho);
+  expect(result.loi).toHaveLength(2);
+  expect(await hang("A")).toMatchObject({ unit: "L", stock: 10, name: "A" });
+  expect(await hang("B")).toMatchObject({ unit: "L", stock: 0, name: "B" });
+  expect(await hang("C")).toMatchObject({ unit: "Phuy", stock: 0 });
+});
+
+it("kiểm lại đơn vị sau khi khoá hàng nếu vừa phát sinh tồn", async () => {
+  const kho = await taoKho();
+  const p = await taoHang(kho, { code: "A", unit: "L", stock: 0 });
+  seam.truocKhiGhi = async () => {
+    await db.update(products).set({ stock: 1 }).where(eq(products.id, p.id));
+    await db.insert(inventoryTransactions).values({ productId: p.id, warehouseId: kho, type: "import", quantity: 1 });
+  };
+  const result = await apDung(file("hang_hoa", [dong({ code: "A", name: "Oil", category: "X", unit: "Phuy" })]), kho);
+  expect(result.loi).toHaveLength(1);
+  expect(await hang("A")).toMatchObject({ stock: 1, unit: "L" });
 });

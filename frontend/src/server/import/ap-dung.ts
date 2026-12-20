@@ -11,6 +11,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { categories, customers, inventoryTransactions, products, suppliers } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
+import { unitChangeBlocked, unitChangeMessage } from "@/server/store/products";
 import type { DongDoc, KetQuaDoc, LoaiFile } from "./doc-excel";
 
 /** Một trường sẽ đổi khi cập nhật — để bảng xem trước nói rõ đổi cái gì. */
@@ -61,7 +62,7 @@ function themNeuKhac(ra: ThayDoi[], truong: string, cu: unknown, moi: unknown) {
 // Lập kế hoạch (CHỈ ĐỌC)
 // --------------------------------------------------------------------------
 
-export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
+export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"> = db): Promise<KeHoach> {
   const kh: KeHoach = {
     loai: kq.loai,
     themMoi: [],
@@ -93,7 +94,7 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
   const chinhXac = new Map<string, Record<string, unknown>>();
   const theoThuong = new Map<string, Record<string, unknown>[]>();
   if (kq.loai === "hang_hoa") {
-    const rows = await db
+    const rows = await reader
       .select({
         id: products.id,
         code: products.code,
@@ -114,7 +115,7 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
     }
   } else {
     const bang = kq.loai === "khach_hang" ? customers : suppliers;
-    const rows = await db
+    const rows = await reader
       .select({
         id: bang.id,
         code: bang.code,
@@ -156,6 +157,10 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
     const td: ThayDoi[] = [];
     themNeuKhac(td, "Tên", ht.name, d.name);
     if (kq.loai === "hang_hoa") {
+      if (d.unit && d.unit !== ht.unit && (await unitChangeBlocked(reader, String(ht.id), Number(ht.stock)))) {
+        kh.loi.push({ ...d, loi: [unitChangeMessage] });
+        continue;
+      }
       themNeuKhac(td, "Đơn vị tính", ht.unit, d.unit);
       // So trên con số DB SẼ LƯU (numeric(14,3)), không phải con số trong file:
       // tồn 5.0004 lưu thành 5.000, nên với tồn đang có 5 là "không đổi".
@@ -285,10 +290,19 @@ export async function apDung(kq: KetQuaDoc, warehouseId?: string, employeeId?: s
         // thể đã cũ (một hoá đơn bán vừa trừ kho giữa lúc xem và lúc xác nhận),
         // và chênh lệch ghi vào sổ kho phải tính trên tồn thật ngay lúc ghi.
         const [ht] = await tx
-          .select({ stock: products.stock, warehouseId: products.warehouseId, cost: products.cost })
+          .select({
+            unit: products.unit,
+            stock: products.stock,
+            warehouseId: products.warehouseId,
+            cost: products.cost,
+          })
           .from(products)
           .where(eq(products.id, m.idHienTai!))
           .for("update");
+        if (d.unit && d.unit !== ht.unit && (await unitChangeBlocked(tx, m.idHienTai!, ht.stock))) {
+          kh.loi.push({ ...d, loi: [unitChangeMessage] });
+          continue;
+        }
         await tx
           .update(products)
           .set({
