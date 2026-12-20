@@ -196,7 +196,8 @@ export function chuKyBrain(
   body: Buffer,
   opts: { nowMs?: number; nonce?: string } = {},
 ): Record<string, string> {
-  const secret = process.env.BRAIN_HMAC_KEY;
+  // `trim()` như `nap_khoa()` bên Brain (`strip()`): khoá dán dính dấu cách/xuống dòng vẫn ký đúng.
+  const secret = process.env.BRAIN_HMAC_KEY?.trim();
   if (!secret) return {};
   const keyId = process.env.BRAIN_HMAC_KEY_ID?.trim() || "body";
   const parsed = new URL(url);
@@ -581,7 +582,7 @@ async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vi
     // ký trên đúng các byte gửi đi (tránh `fetch` tự sinh boundary khác lúc gửi).
     // Nằm TRONG `try` như ở `callBrain`: lỗi đọc form hay dựng URL cũng thành `BrainError`.
     let body: FormData | ArrayBuffer = form;
-    if (process.env.BRAIN_HMAC_KEY) {
+    if (process.env.BRAIN_HMAC_KEY?.trim()) {
       const probe = new Response(form);
       headers["Content-Type"] = probe.headers.get("content-type")!;
       const raw = await probe.arrayBuffer();

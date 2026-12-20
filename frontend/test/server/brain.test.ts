@@ -913,6 +913,25 @@ describe("ký HMAC-SHA256 ANSER-HMAC-V1 (#38)", () => {
     expect(await uploaded.text()).toBe("nội-dung-tệp");
   });
 
+  it("bỏ khoảng trắng hai đầu BRAIN_HMAC_KEY như Brain (`strip()`), vẫn ra chữ ký vector vàng", () => {
+    const v = GOLDEN_VECTORS[0];
+    vi.stubEnv("BRAIN_HMAC_KEY", ` ${TEST_SECRET}\n`);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", v.keyId);
+    const headers = chuKyBrain("POST", `${BASE}${v.path}`, Buffer.from(v.bodyHex, "hex"), {
+      nowMs: Number(v.timestamp) * 1000,
+      nonce: v.nonce,
+    });
+    expect(headers["X-Signature"]).toBe(`v1=${v.signature}`);
+  });
+
+  it("BRAIN_HMAC_KEY chỉ có khoảng trắng thì multipart gửi FormData thường, không ký", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", " \n");
+    fetchMock.mockResolvedValueOnce(json({}));
+    await uploadKnowledgeDocument(new File(["pdf"], "hd.pdf"), { workspaceId: "ws-1" });
+    expect(call().init.body).toBeInstanceOf(FormData);
+    expect(call().init.headers).toEqual({ "X-API-Token": "tok-123" });
+  });
+
   // `brain.internal:8000` không tái hiện được: `new URL` coi `brain.internal:` là scheme.
   it.each<[string, () => Promise<unknown>, string]>([
     ["JSON", () => buildReport({ sales: [] }), "/tools/report"],
