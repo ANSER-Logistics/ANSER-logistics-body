@@ -48,6 +48,18 @@ it.each(["12345", "", null, 123456])("từ chối mật khẩu không hợp lệ
   expect(await findUserById(staff.id)).toEqual(staff);
 });
 
+it("chấp nhận mật khẩu đúng 72 byte UTF-8", async () => {
+  const newPassword = "ế".repeat(24);
+  expect((await patch(staff.id, { newPassword })).status).toBe(200);
+  const saved = await findUserById(staff.id);
+  expect(await bcrypt.compare(newPassword, saved!.passwordHash)).toBe(true);
+});
+
+it.each(["a".repeat(73), "ế".repeat(25)])("từ chối mật khẩu vượt 72 byte UTF-8 %j", async (newPassword) => {
+  await expectError(await patch(staff.id, { newPassword }), 400);
+  expect(await findUserById(staff.id)).toEqual(staff);
+});
+
 it("chặn admin tự đặt lại mật khẩu", async () => {
   await expectError(await patch(admin.id, { newPassword: "abc123" }), 400);
   expect(await findUserById(admin.id)).toEqual(admin);

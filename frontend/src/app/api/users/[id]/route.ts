@@ -40,6 +40,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (typeof newPassword !== "string" || newPassword.length < 6) {
       return NextResponse.json({ message: "Mật khẩu phải có ít nhất 6 ký tự." }, { status: 400 });
     }
+    if (bcrypt.truncates(newPassword)) {
+      return NextResponse.json({ message: "Mật khẩu tối đa 72 byte UTF-8." }, { status: 400 });
+    }
     passwordHash = await bcrypt.hash(newPassword, 10);
   }
 
