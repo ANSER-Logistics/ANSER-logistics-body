@@ -164,6 +164,9 @@ theo đúng triết lý đó thay vì thiết kế ban đầu từng yêu cầu 
   liên kết (rule tự tạo qua "+ Thêm quy tắc", không qua template) vẫn hoạt động như bookkeeping
   thuần (chỉ đổi cờ `enabled` trong DB app) — có ô "liên kết" thủ công như một fallback nếu cần
   gán tay (vd workflow đã đổi tên trong n8n khiến auto-match theo tên thất bại).
+- Khi xoá quy tắc cuối liên kết một workflow, Body yêu cầu n8n dừng workflow trước.
+  Nếu thất bại, quy tắc được giữ lại và API trả 502. Khi đặt lịch báo cáo, API kiểm tra
+  giờ nguyên 0–23, thứ 0–6 hoặc ngày 1–31. Thiếu Schedule Trigger trả 409.
 - `src/server/n8nApi.ts` — client gọi n8n Public API (`X-N8N-API-KEY` header, cần tạo API key thủ
   công ở n8n UI Settings → n8n API, cấu hình qua `N8N_API_URL`/`N8N_API_KEY`):
   `listN8nWorkflows()` (GET `/api/v1/workflows`), `createN8nWorkflow()` (POST `/api/v1/
