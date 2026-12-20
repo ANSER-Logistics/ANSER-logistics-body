@@ -110,7 +110,7 @@ export function docSo(v: unknown): number | null {
   if (!s) return null;
   const am = /^\(.*\)$/.test(s); // kế toán ghi số âm bằng ngoặc
   if (am) s = s.slice(1, -1);
-  s = s.replace(/[₫đvnd]/gi, "");
+  s = s.replace(/^(?:₫|đ|vnd)|(?:₫|đ|vnd)$/gi, "");
   // Ô chỉ có ký hiệu tiền ("đ", "VND", "₫") hay chỉ "()" là CHƯA BIẾT, không phải
   // 0 — `Number("")` ra 0 nên phải chặn ở đây.
   if (!s) return null;
@@ -120,18 +120,37 @@ export function docSo(v: unknown): number | null {
   // bán theo lít, số lẻ là chuyện thường) chứ không phải 125.
   const dauLaKhong = (dau: "." | ",") => /^[-+]?0?$/.test(s.slice(0, s.indexOf(dau)));
   if (cham >= 0 && phay >= 0) {
-    // Cái nào đứng SAU là dấu thập phân.
+    // Cái nào đứng SAU là dấu thập phân; các nhóm nghìn phải đủ 3 chữ số.
+    const hopLe = phay > cham ? /^[+-]?\d{1,3}(?:\.\d{3})+,\d+$/.test(s) : /^[+-]?\d{1,3}(?:,\d{3})+\.\d+$/.test(s);
+    if (!hopLe) return null;
     s = phay > cham ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   } else if (phay >= 0) {
     // Chỉ có phẩy: là thập phân khi đứng cách đuôi != 3 chữ số, ngược lại là
     // phân cách nghìn. "1,5" -> 1.5 ; "1,234" -> 1234.
-    s = s.length - phay - 1 === 3 && !dauLaKhong(",") ? s.replace(/,/g, "") : s.replace(",", ".");
+    if (s.length - phay - 1 === 3 && !dauLaKhong(",")) {
+      if (!/^[+-]?\d{1,3}(?:,\d{3})+$/.test(s)) return null;
+      s = s.replace(/,/g, "");
+    } else s = s.replace(",", ".");
   } else if (cham >= 0) {
-    s = s.length - cham - 1 === 3 && !dauLaKhong(".") ? s.replace(/\./g, "") : s;
+    if (s.length - cham - 1 === 3 && !dauLaKhong(".")) {
+      if (!/^[+-]?\d{1,3}(?:\.\d{3})+$/.test(s)) return null;
+      s = s.replace(/\./g, "");
+    }
   }
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)) return null;
   const n = Number(s);
   if (!Number.isFinite(n)) return null;
   return am ? -n : n;
+}
+
+/** Ô trống có nghĩa riêng; ô có nội dung nhưng không đọc được là lỗi dòng. */
+function docSoDong(dong: DongDoc, value: unknown, cot: string): number | null {
+  const so = docSo(value);
+  const rong = value === null || value === undefined || (typeof value === "string" && !value.trim());
+  if (so === null && !rong) {
+    dong.loi.push(cot + " không hợp lệ" + (chuoi(value) ? ": " + chuoi(value) : ""));
+  }
+  return so;
 }
 
 const CO = new Set(["co", "x", "yes", "true", "1", "duoc giam", "giam", "co giam"]);
@@ -298,8 +317,8 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
       // (bất biến 7). Khác với ô trống trong một cột có mặt. Sinh `stock: 0` cho
       // file thiếu cột tồn là ra lệnh đưa tồn mọi mặt hàng về 0.
       const coCot = (t: string) => cot[t] !== undefined;
-      const sl = docSo(o(r, "stock"));
-      const gt = docSo(o(r, "giaTriTon"));
+      const sl = docSoDong(d, o(r, "stock"), "Số lượng tồn");
+      const gt = docSoDong(d, o(r, "giaTriTon"), "Giá trị tồn");
       d.stock = coCot("stock") ? (sl ?? 0) : undefined;
       d.giaTriTon = gt ?? undefined;
       // Tồn âm là LỖI SỔ SÁCH có thật (xuất quá tồn, nhập sau ghi trước) — bản
@@ -327,7 +346,7 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
       d.address = chuoi(o(r, "address")) || undefined;
       d.taxCode = chuoi(o(r, "taxCode")) || undefined;
       d.phone = chuoi(o(r, "phone")) || undefined;
-      d.openingDebt = cot.openingDebt === undefined ? undefined : docSo(o(r, "openingDebt"));
+      d.openingDebt = cot.openingDebt === undefined ? undefined : docSoDong(d, o(r, "openingDebt"), "Công nợ");
     }
     dong.push(d);
   }

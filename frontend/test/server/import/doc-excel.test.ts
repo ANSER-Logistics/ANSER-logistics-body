@@ -51,7 +51,8 @@ describe("docSo", () => {
   });
 
   it("chữ không phải số là null", () => {
-    for (const v of ["abc", "-", "Không có", "1.2.3", true]) expect(docSo(v)).toBeNull();
+    for (const v of ["abc", "-", "Không có", "1.2.3", "1,2,345", "1.23.456,00", "10vnd20", "0x10", true])
+      expect(docSo(v)).toBeNull();
   });
 
   it("ô công thức, rich text, hyperlink lấy giá trị hiển thị; ô lỗi là null", () => {
@@ -238,6 +239,7 @@ describe("docExcel — hàng hoá", () => {
 
     const d = kq.dong[0];
     expect([d.stock, d.giaTriTon, d.cost]).toEqual([5, undefined, null]);
+    expect(d.loi).toEqual([expect.stringContaining("Giá trị tồn")]);
   });
 
   it("ô công thức lỗi (#N/A) ở cột chữ là trống — dòng không mã bị báo 'thiếu mã', không ra '[object Object]'", async () => {
