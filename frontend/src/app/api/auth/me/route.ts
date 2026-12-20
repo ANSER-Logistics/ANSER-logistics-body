@@ -55,7 +55,16 @@ export async function PATCH(request: Request) {
   if (body.phone !== undefined) profilePatch.phone = body.phone || null;
 
   if (passwordHash !== undefined) profilePatch.passwordHash = passwordHash;
-  const updated = Object.keys(profilePatch).length > 0 ? await updateUser(user.id, profilePatch) : user;
+  const updated =
+    Object.keys(profilePatch).length > 0
+      ? await updateUser(user.id, profilePatch, passwordHash === undefined ? undefined : user.passwordHash)
+      : user;
+  if (!updated && passwordHash !== undefined) {
+    return NextResponse.json(
+      { message: "Mật khẩu đã thay đổi ở phiên khác. Vui lòng đăng nhập lại." },
+      { status: 409 },
+    );
+  }
   if (!updated) return NextResponse.json({ message: "Chưa đăng nhập." }, { status: 401 });
   if (passwordHash !== undefined) {
     const cookieStore = await cookies();

@@ -410,7 +410,7 @@ kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`r
 
 **Điều chỉnh sau rà soát lần 4**
 
-- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Người đang đổi mật khẩu nhận cookie mới.
+- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Khi đổi mật khẩu, `PATCH /api/auth/me` chỉ ghi nếu hash trong DB vẫn khớp với hash vừa xác thực. Yêu cầu thành công nhận cookie mới. Nếu phiên khác đã đổi mật khẩu, API trả 409 và bỏ qua cả thay đổi hồ sơ đi kèm.
 - Trước khi hạ quyền hoặc xoá tài khoản, store khoá bảng users để giữ ít nhất một admin. Tạo và đổi mật khẩu chặn trên 72 byte UTF-8 (bcrypt).
 - Thu hồi token khi đăng xuất cần lưu phiên phía server. Issue #108 còn mục này, chờ điều phối migration #67/#91.
 

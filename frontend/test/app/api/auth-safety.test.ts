@@ -1,15 +1,22 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import bcrypt from "bcryptjs";
+const sessions = await vi.hoisted(async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  return new AsyncLocalStorage<Map<string, string>>();
+});
 const jar = vi.hoisted(() => {
   vi.stubEnv("JWT_SECRET", "test-only");
   return new Map<string, string>();
 });
 vi.mock("@/server/db/client", () => import("@test/db"));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-    set: (name: string, value: string) => jar.set(name, value),
-  }),
+  cookies: async () => {
+    const store = sessions.getStore() ?? jar;
+    return {
+      get: (name: string) => (store.has(name) ? { name, value: store.get(name) } : undefined),
+      set: (name: string, value: string) => store.set(name, value),
+    };
+  },
 }));
 import { resetDb } from "@test/db";
 import { COOKIE_NAME, signToken } from "@/server/auth";
@@ -81,20 +88,47 @@ it("đặt lại hash qua store cũng thu hồi token đã cấp trước", asyn
   await updateUser(u.id, { passwordHash: await bcrypt.hash("reset-password", 4) });
   expect((await me()).status).toBe(401);
 });
-it("hai PATCH đồng thời không hạ quyền hết admin", async () => {
-  const { u: a } = await login("admin", "a@test.invalid");
-  const { u: b } = await login("admin", "b@test.invalid");
+it("hai tab đổi cùng mật khẩu chỉ ghi và cấp phiên cho một tab", async () => {
+  const { u, token } = await login("staff");
+  const tabs = ["first", "second"].map((name) => ({
+    name,
+    cookies: new Map([[COOKIE_NAME, token]]),
+    newPassword: name + "-password",
+  }));
+  const results = await Promise.all(
+    tabs.map(({ name, cookies, newPassword }) =>
+      sessions.run(cookies, () => profile(req({ currentPassword: "old-test-password", newPassword, firstName: name }))),
+    ),
+  );
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  const winner = tabs[results.findIndex((r) => r.status === 200)];
+  const loser = tabs[results.findIndex((r) => r.status === 409)];
+  const saved = await findUserById(u.id);
+  expect(saved?.firstName).toBe(winner.name);
+  expect(await bcrypt.compare(winner.newPassword, saved!.passwordHash)).toBe(true);
+  expect(loser.cookies.get(COOKIE_NAME)).toBe(token);
+  expect((await sessions.run(winner.cookies, me)).status).toBe(200);
+  expect((await sessions.run(loser.cookies, me)).status).toBe(401);
+});
+
+// PGlite dùng một kết nối và tuần tự hoá transaction. Cần nhiều kết nối PostgreSQL để kiểm tra LOCK TABLE.
+it("hai admin dùng phiên riêng hạ quyền nhau vẫn còn một admin", async () => {
+  const { u: a, token: tokenA } = await login("admin", "a@test.invalid");
+  const { u: b, token: tokenB } = await login("admin", "b@test.invalid");
   const res = await Promise.all([
-    editRole(req({ role: "staff" }), ctx(a.id)),
-    editRole(req({ role: "staff" }), ctx(b.id)),
+    sessions.run(new Map([[COOKIE_NAME, tokenB]]), () => editRole(req({ role: "staff" }), ctx(a.id))),
+    sessions.run(new Map([[COOKIE_NAME, tokenA]]), () => editRole(req({ role: "staff" }), ctx(b.id))),
   ]);
   expect(res.map((r) => r.status).sort()).toEqual([200, 400]);
   expect(await countAdmins()).toBe(1);
 });
 it("xoá và hạ quyền đồng thời vẫn giữ admin cuối", async () => {
-  const { u: a } = await login("admin", "a@test.invalid");
-  const { u: b } = await login("admin", "b@test.invalid");
-  const res = await Promise.all([remove(req({}), ctx(a.id)), editRole(req({ role: "staff" }), ctx(b.id))]);
+  const { u: a, token: tokenA } = await login("admin", "a@test.invalid");
+  const { u: b, token: tokenB } = await login("admin", "b@test.invalid");
+  const res = await Promise.all([
+    sessions.run(new Map([[COOKIE_NAME, tokenB]]), () => remove(req({}), ctx(a.id))),
+    sessions.run(new Map([[COOKIE_NAME, tokenA]]), () => editRole(req({ role: "staff" }), ctx(b.id))),
+  ]);
   expect(res.map((r) => r.status).filter((s) => s === 400)).toHaveLength(1);
   expect(await countAdmins()).toBe(1);
 });
