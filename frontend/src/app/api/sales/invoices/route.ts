@@ -11,6 +11,7 @@ import {
   listInvoices,
   NoItemError,
   ProductNotFoundError,
+  SalePriceChangedError,
 } from "@/server/store/sales";
 
 export async function GET(request: Request) {
@@ -40,8 +41,17 @@ export async function POST(request: Request) {
   }
 
   for (const item of items) {
-    if (!item.productId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
+    if (!item?.productId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
       return NextResponse.json({ message: "Danh sách sản phẩm không hợp lệ." }, { status: 400 });
+    }
+    if (item.expectedUnitPrice === undefined) {
+      return NextResponse.json(
+        { message: "Trang bán hàng đã cũ. Vui lòng tải lại trang để kiểm tra giá." },
+        { status: 400 },
+      );
+    }
+    if (!Number.isSafeInteger(item.expectedUnitPrice) || item.expectedUnitPrice <= 0) {
+      return NextResponse.json({ message: "Đơn giá bán phải là số nguyên lớn hơn 0₫." }, { status: 400 });
     }
   }
 
@@ -74,9 +84,10 @@ export async function POST(request: Request) {
       employeeId: user.employeeId ?? undefined,
       note: note || undefined,
       dueDate: han,
-      items: items.map((item: { productId: string; quantity: number }) => ({
+      items: items.map((item: { productId: string; quantity: number; expectedUnitPrice: number }) => ({
         productId: item.productId,
         quantity: Number(item.quantity),
+        expectedUnitPrice: item.expectedUnitPrice,
       })),
     });
     return NextResponse.json({ invoice }, { status: 201 });
@@ -87,7 +98,11 @@ export async function POST(request: Request) {
     if (error instanceof NoItemError) {
       return NextResponse.json({ message: error.message }, { status: 400 });
     }
-    if (error instanceof InsufficientStockError || error instanceof CrossWarehouseError) {
+    if (
+      error instanceof InsufficientStockError ||
+      error instanceof CrossWarehouseError ||
+      error instanceof SalePriceChangedError
+    ) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     return NextResponse.json({ message: "Lỗi hệ thống" }, { status: 500 });

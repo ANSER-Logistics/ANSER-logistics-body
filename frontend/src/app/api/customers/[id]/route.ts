@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
 import { docMaSoThue } from "@/server/maSoThueDauVao";
-import { deleteCustomer, getCustomerById, updateCustomer } from "@/server/store/customers";
+import { CustomerOpeningDebtError, deleteCustomer, getCustomerById, updateCustomer } from "@/server/store/customers";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { response } = await requireSessionUser();
@@ -59,6 +59,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (response) return response;
 
   const { id } = await params;
-  await deleteCustomer(id);
-  return new NextResponse(null, { status: 204 });
+  try {
+    await deleteCustomer(id);
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    if (error instanceof CustomerOpeningDebtError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    throw error;
+  }
 }

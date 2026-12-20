@@ -97,7 +97,11 @@ export default function SalesPage() {
         dueDate: hanTra || undefined,
         items: items
           .filter((row) => row.productId && Number(row.quantity) > 0)
-          .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+          .map((row) => ({
+            productId: row.productId,
+            quantity: Number(row.quantity),
+            expectedUnitPrice: priceOf(row.productId),
+          })),
       }),
     });
 
@@ -106,6 +110,7 @@ export default function SalesPage() {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.message ?? "Có lỗi xảy ra.");
+      if (res.status === 409) await load();
       return;
     }
 

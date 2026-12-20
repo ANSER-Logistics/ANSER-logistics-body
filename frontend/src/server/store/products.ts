@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
-import { categories, inventoryTransactions, products } from "@/server/db/schema";
+import { categories, inventoryTransactions, products, salesInvoiceItems } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
 
 export type Product = typeof products.$inferSelect & {
@@ -159,6 +159,26 @@ export async function createProduct(input: {
   });
 }
 
+export class ProductUnitChangeError extends Error {}
+
+export const unitChangeMessage = "Không thể đổi đơn vị tính khi sản phẩm còn tồn hoặc đã có chứng từ.";
+
+export async function unitChangeBlocked(reader: Pick<typeof db, "select">, id: string, stock: number) {
+  if (stock !== 0) return true;
+  const [ledger] = await reader
+    .select({ id: inventoryTransactions.id })
+    .from(inventoryTransactions)
+    .where(eq(inventoryTransactions.productId, id))
+    .limit(1);
+  if (ledger) return true;
+  const [sale] = await reader
+    .select({ id: salesInvoiceItems.id })
+    .from(salesInvoiceItems)
+    .where(eq(salesInvoiceItems.productId, id))
+    .limit(1);
+  return Boolean(sale);
+}
+
 export async function updateProduct(
   id: string,
   patch: Partial<{
@@ -184,8 +204,15 @@ export async function updateProduct(
   }
   delete updateData.category;
 
-  const rows = await db.update(products).set(updateData).where(eq(products.id, id)).returning();
-  return rows[0];
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(products).where(eq(products.id, id)).for("update");
+    if (!current) return undefined;
+    if (patch.unit !== undefined && patch.unit !== current.unit && (await unitChangeBlocked(tx, id, current.stock))) {
+      throw new ProductUnitChangeError(unitChangeMessage);
+    }
+    const [updated] = await tx.update(products).set(updateData).where(eq(products.id, id)).returning();
+    return updated;
+  });
 }
 
 export async function deleteProduct(id: string) {

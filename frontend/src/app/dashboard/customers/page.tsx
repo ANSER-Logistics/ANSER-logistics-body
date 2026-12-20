@@ -86,10 +86,10 @@ export default function CustomersPage() {
       name: form.name,
       // Gửi cả chuỗi rỗng để sửa được "xoá mã số thuế".
       taxCode: form.taxCode.trim(),
-      phone: form.phone || undefined,
-      email: form.email || undefined,
-      address: form.address || undefined,
-      note: form.note || undefined,
+      phone: form.phone || (editingId ? null : undefined),
+      email: form.email || (editingId ? null : undefined),
+      address: form.address || (editingId ? null : undefined),
+      note: form.note || (editingId ? null : undefined),
     };
 
     const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
@@ -113,7 +113,12 @@ export default function CustomersPage() {
 
   async function handleDelete(id: string) {
     if (!confirm("Xoá khách hàng này? Lịch sử hoá đơn cũ vẫn được giữ lại.")) return;
-    await fetch(`/api/customers/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.message ?? "Không xoá được khách hàng.");
+      return;
+    }
     await load();
   }
 

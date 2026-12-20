@@ -158,12 +158,12 @@ export default function StaffPage() {
 
     const payload = {
       name: employeeForm.name,
-      position: employeeForm.position || undefined,
-      phone: employeeForm.phone || undefined,
-      email: employeeForm.email || undefined,
-      hireDate: employeeForm.hireDate || undefined,
-      warehouseId: employeeForm.warehouseId || undefined,
-      note: employeeForm.note || undefined,
+      position: employeeForm.position || (editingEmployeeId ? null : undefined),
+      phone: employeeForm.phone || (editingEmployeeId ? null : undefined),
+      email: employeeForm.email || (editingEmployeeId ? null : undefined),
+      hireDate: employeeForm.hireDate || (editingEmployeeId ? null : undefined),
+      warehouseId: employeeForm.warehouseId || (editingEmployeeId ? null : undefined),
+      note: employeeForm.note || (editingEmployeeId ? null : undefined),
     };
 
     const res = await fetch(editingEmployeeId ? `/api/employees/${editingEmployeeId}` : "/api/employees", {
