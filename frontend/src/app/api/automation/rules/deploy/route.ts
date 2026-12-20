@@ -6,6 +6,7 @@ import { createRule, listRules, updateRule } from "@/server/store/automation";
 import {
   activateN8nWorkflow,
   createN8nWorkflow,
+  ensureWebhookAuthCredentialId,
   findSmtpCredentialId,
   isN8nApiConfigured,
   listN8nWorkflows,
@@ -20,6 +21,20 @@ function withSmtpCredential(nodes: WorkflowNode[], smtpCredentialId: string | nu
   return nodes.map((node) =>
     node.type === "n8n-nodes-base.emailSend" && !node.credentials
       ? { ...node, credentials: { smtp: { id: smtpCredentialId } } }
+      : node,
+  );
+}
+
+// issue #66 — gán credential httpHeaderAuth vào node Webhook, cùng giá trị Body
+// gửi kèm mỗi lần gọi (xem src/server/n8n.ts: webhookAuthHeaders()). Tham số
+// `authentication: "headerAuth"` đã nằm sẵn trong template JSON (new_customer_welcome.json)
+// — ở đây chỉ gắn credential ID, giống cách withSmtpCredential gắn cho node email.
+// Không có N8N_WEBHOOK_TOKEN thì bỏ qua — webhook vẫn tạo được, chỉ chưa xác thực.
+function withWebhookAuthCredential(nodes: WorkflowNode[], webhookAuthCredentialId: string | null): WorkflowNode[] {
+  if (!webhookAuthCredentialId) return nodes;
+  return nodes.map((node) =>
+    node.type === "n8n-nodes-base.webhook" && !node.credentials
+      ? { ...node, credentials: { httpHeaderAuth: { id: webhookAuthCredentialId } } }
       : node,
   );
 }
@@ -74,9 +89,17 @@ export async function POST(request: Request) {
 
     if (!workflowId) {
       const smtpCredentialId = await findSmtpCredentialId().catch(() => null);
+      const webhookToken = process.env.N8N_WEBHOOK_TOKEN;
+      const webhookAuthCredentialId = webhookToken
+        ? await ensureWebhookAuthCredentialId(webhookToken).catch(() => null)
+        : null;
+      const nodesWithCredentials = withWebhookAuthCredential(
+        withSmtpCredential(template.nodes as WorkflowNode[], smtpCredentialId),
+        webhookAuthCredentialId,
+      );
       const created = await createN8nWorkflow({
         name: template.name,
-        nodes: withSmtpCredential(template.nodes as WorkflowNode[], smtpCredentialId),
+        nodes: nodesWithCredentials,
         connections: template.connections,
         settings: template.settings,
       });

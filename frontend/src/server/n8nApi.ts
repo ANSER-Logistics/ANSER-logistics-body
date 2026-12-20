@@ -52,6 +52,28 @@ export async function findSmtpCredentialId(): Promise<string | null> {
   return smtp ? String(smtp.id) : null;
 }
 
+const WEBHOOK_AUTH_CREDENTIAL_NAME = "Body - X-Webhook-Token";
+
+// issue #66 — khác SMTP (mật khẩu người dùng gõ tay 1 lần trong n8n UI): giá trị
+// header này Body đã biết sẵn (N8N_WEBHOOK_TOKEN), nên tự tạo credential thay vì
+// chỉ tìm — không bắt người dùng gõ lại đúng y chang một chuỗi bí mật vào n8n UI.
+export async function ensureWebhookAuthCredentialId(headerValue: string): Promise<string> {
+  const data = await n8nApiFetch(`/credentials`);
+  const items: Array<{ id: string | number; type: string; name: string }> = data.data ?? [];
+  const existing = items.find((c) => c.type === "httpHeaderAuth" && c.name === WEBHOOK_AUTH_CREDENTIAL_NAME);
+  if (existing) return String(existing.id);
+
+  const created = await n8nApiFetch(`/credentials`, {
+    method: "POST",
+    body: JSON.stringify({
+      name: WEBHOOK_AUTH_CREDENTIAL_NAME,
+      type: "httpHeaderAuth",
+      data: { name: "X-Webhook-Token", value: headerValue },
+    }),
+  });
+  return String(created.id);
+}
+
 export async function listN8nWorkflows(): Promise<Array<{ id: string; name: string; active: boolean }>> {
   const data = await n8nApiFetch(`/workflows?limit=100`);
   const items: Array<{ id: string | number; name: string; active: boolean }> = data.data ?? [];

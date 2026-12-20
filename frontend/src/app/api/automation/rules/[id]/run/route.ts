@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { webhookAuthHeaders } from "@/server/n8n";
 import { requireAdminUser } from "@/server/session";
 import { getRule, updateRule } from "@/server/store/automation";
 import { activateN8nWorkflow, isN8nApiConfigured } from "@/server/n8nApi";
@@ -58,7 +59,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     const res = await fetch(`${webhookBase}/${webhookPath}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...webhookAuthHeaders() },
       body: JSON.stringify({ name: "Khách hàng thử nghiệm", phone: "", email: "", address: "" }),
       signal: AbortSignal.timeout(5000),
     });

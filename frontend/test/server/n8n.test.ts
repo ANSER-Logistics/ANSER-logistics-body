@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { triggerN8nWebhook } from "@/server/n8n";
+import { triggerN8nWebhook, webhookAuthHeaders } from "@/server/n8n";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -13,6 +13,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("webhookAuthHeaders", () => {
+  it("chưa đặt N8N_WEBHOOK_TOKEN thì không có header nào", () => {
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "");
+    expect(webhookAuthHeaders()).toEqual({});
+  });
+
+  it("có N8N_WEBHOOK_TOKEN thì trả X-Webhook-Token đúng giá trị", () => {
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "bi-mat-123");
+    expect(webhookAuthHeaders()).toEqual({ "X-Webhook-Token": "bi-mat-123" });
+  });
+});
+
+describe("triggerN8nWebhook — header xác thực (issue #66)", () => {
+  it("có N8N_WEBHOOK_TOKEN thì gửi kèm header X-Webhook-Token", async () => {
+    vi.stubEnv("N8N_WEBHOOK_URL", "http://localhost:5679/webhook");
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "bi-mat-123");
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await triggerN8nWebhook("new-customer", {});
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Webhook-Token": "bi-mat-123",
+    });
+  });
+
+  it("chưa đặt N8N_WEBHOOK_TOKEN thì không gửi header đó (webhook cũ chưa deploy lại vẫn gọi được)", async () => {
+    vi.stubEnv("N8N_WEBHOOK_URL", "http://localhost:5679/webhook");
+    vi.stubEnv("N8N_WEBHOOK_TOKEN", "");
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await triggerN8nWebhook("new-customer", {});
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.headers).toEqual({ "Content-Type": "application/json" });
+  });
 });
 
 describe("triggerN8nWebhook", () => {
