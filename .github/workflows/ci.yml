@@ -9,7 +9,7 @@ jobs:
     name: Một lockfile, và chỉ một
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Repo KHÔNG giới hạn trình quản lý gói: không `packageManager`, không
       # `preinstall: only-allow`. Cài bằng npm/yarn/bun/pnpm là quyền của bạn.
@@ -69,13 +69,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Ghim thẳng version, KHÔNG dùng `node-version-file` trỏ vào package.json:
       # nó sẽ đọc `engines.node: ">=20.9.0"` rồi giải ra bản Node MỚI NHẤT, tức
       # CI âm thầm nhảy sang Node 25/26 ngay khi chúng ra mắt. `engines` là sàn
       # tương thích, không phải bản dùng để chạy.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
 
@@ -149,10 +149,10 @@ jobs:
       JWT_SECRET: ci-only-not-a-real-secret
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Ba bước dưới giống hệt job `lint` — lý do xem chú thích ở đó.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
 
@@ -185,9 +185,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
 
