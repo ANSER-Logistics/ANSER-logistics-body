@@ -134,7 +134,7 @@ export const products = pgTable(
     // `mode: "number"` BẮT BUỘC: mặc định Drizzle trả numeric về CHUỖI, và
     // "38.4" + 12 ra "38.412".
     stock: numeric("stock", { precision: 14, scale: 3, mode: "number" }).notNull().default(0),
-    // ĐỀ XUẤT #65 — cột này BỊ BỎ trong migration của Việc 1 (chốt 22/10: giá lấy từ
+    // #65 — cột này sẽ BỊ BỎ trong migration của PR code (#77) (chốt 22/10: giá lấy từ
     // `product_prices`, giá cũ không chuyển sang). Còn giữ ở đây chỉ để code hiện tại
     // còn biên dịch cho tới PR code; ERD vẽ KHÔNG có cột này.
     price: bigint("price", { mode: "number" }).notNull().default(0),
@@ -162,7 +162,7 @@ export const products = pgTable(
   ],
 );
 
-// ĐỀ XUẤT #65 (Việc 1) — CHƯA có migration. Số migration lấy sau khi #47–#57 gộp.
+// #65 (Việc 1) — bảng tạo ở migration 0016, 3 mức seed ở 0017.
 //
 // Bảng tra cứu, không phải CHECK cứng: thêm mức (cấp 3, online...) là một câu
 // INSERT, không phải migration (BLOCKERS G1, G2). Migration seed đúng 3 mức đã
