@@ -63,16 +63,41 @@ it("tồn của hàng không đổi lúc xem trước bị xuất 2 lít trướ
   expect((await db.select().from(products).where(eq(products.code, "A")))[0].stock).toBe(10);
 });
 
-it.each(["oops", "1,2,3", "12L", { error: "#N/A" } as const])("báo lỗi ô tồn %j và giữ dữ liệu cũ", async (bad) => {
+it("giữ dấu xem trước khi thứ tự mã trùng đổi nhưng kế hoạch vẫn như cũ", async () => {
   const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
-  await importFile(await xlsx(header, ["A", "Oil", "L", 10, 50000]), w.id);
-  const file = await xlsx(header, ["A", "Oil", "L", bad, 50000], ["B", "Tea", "L", 1, 100]);
-  const preview = await importFile(file, w.id);
+  const [first] = await db
+    .insert(products)
+    .values(
+      ["VT001", "vt001"].map((code) => ({ code, name: code, warehouseId: w.id, unit: "L", price: 100, stock: 0 })),
+    )
+    .returning();
+  const file = await xlsx(header, ["Vt001", "Oil", "L", 10, 50000], ["B", "Tea", "L", 1, 100]);
+  const preview = await (await post(file, w.id)).json();
   expect(preview.tomTat).toMatchObject({ loi: 1, themMoi: 1 });
-  expect(preview.loi[0]).toMatchObject({ dongExcel: 2, loi: [expect.stringContaining("Số lượng tồn")] });
-  expect((await db.select().from(products).where(eq(products.code, "A")))[0]).toMatchObject({ stock: 10, cost: 5000 });
-  expect(await db.select().from(inventoryTransactions)).toHaveLength(2);
+  await createTransaction({ productId: first.id, type: "import", quantity: 1 });
+  const next = await (await post(file, w.id)).json();
+  expect(next.loi[0].loi).toEqual([expect.stringContaining("(VT001, vt001)")]);
+  expect(next.dauXemTruoc).toBe(preview.dauXemTruoc);
+  expect((await post(file, w.id, preview.dauXemTruoc)).status).toBe(200);
+  expect(await db.select().from(products).where(eq(products.code, "B"))).toHaveLength(1);
 });
+
+it.each(["oops", "-", "1,2,3", "12L", { error: "#N/A" } as const])(
+  "báo lỗi ô tồn %j và giữ dữ liệu cũ",
+  async (bad) => {
+    const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+    await importFile(await xlsx(header, ["A", "Oil", "L", 10, 50000]), w.id);
+    const file = await xlsx(header, ["A", "Oil", "L", bad, 50000], ["B", "Tea", "L", 1, 100]);
+    const preview = await importFile(file, w.id);
+    expect(preview.tomTat).toMatchObject({ loi: 1, themMoi: 1 });
+    expect(preview.loi[0]).toMatchObject({ dongExcel: 2, loi: [expect.stringContaining("Số lượng tồn")] });
+    expect((await db.select().from(products).where(eq(products.code, "A")))[0]).toMatchObject({
+      stock: 10,
+      cost: 5000,
+    });
+    expect(await db.select().from(inventoryTransactions)).toHaveLength(2);
+  },
+);
 
 it("báo lỗi giá trị tồn sai và giữ giá vốn", async () => {
   const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
@@ -87,7 +112,9 @@ it.each([
   { cols: ["Mã nhà cung cấp", "Tên nhà cung cấp", "Công nợ"], table: suppliers },
 ])("báo lỗi công nợ và giữ dư đầu kỳ $cols", async ({ cols, table }) => {
   await importFile(await xlsx(cols, ["C1", "Lan", 100000]));
-  const preview = await importFile(await xlsx(cols, ["C1", "Lan", "oops"]));
-  expect(preview.loi[0].loi).toEqual([expect.stringContaining("Công nợ")]);
-  expect((await db.select().from(table))[0].openingDebt).toBe(100000);
+  for (const invalid of ["oops", "-"]) {
+    const preview = await importFile(await xlsx(cols, ["C1", "Lan", invalid]));
+    expect(preview.loi[0].loi).toEqual([expect.stringContaining("Công nợ")]);
+    expect((await db.select().from(table))[0].openingDebt).toBe(100000);
+  }
 });

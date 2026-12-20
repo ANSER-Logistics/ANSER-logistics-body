@@ -139,10 +139,15 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
       if (!ht) {
         const ungVien = theoThuong.get(d.code.toLowerCase()) ?? [];
         if (ungVien.length > 1) {
+          // Câu lỗi nằm trong dấu xem trước nên thứ tự mã phải ổn định.
+          const danhSachMa = ungVien
+            .map((r) => r.code)
+            .sort()
+            .join(", ");
           // Không đoán: ghi nhầm vào mặt hàng khác là sai số liệu không ai thấy.
           kh.loi.push({
             ...d,
-            loi: [`mã khớp nhiều mặt hàng chỉ khác hoa thường (${ungVien.map((r) => r.code).join(", ")})`],
+            loi: [`mã khớp nhiều mặt hàng chỉ khác hoa thường (${danhSachMa})`],
           });
           continue;
         }

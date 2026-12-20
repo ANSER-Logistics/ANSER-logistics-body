@@ -110,7 +110,7 @@ export function docSo(v: unknown): number | null {
   if (!s) return null;
   const am = /^\(.*\)$/.test(s); // kế toán ghi số âm bằng ngoặc
   if (am) s = s.slice(1, -1);
-  s = s.replace(/^(?:₫|đ|vnd)|(?:₫|đ|vnd)$/gi, "");
+  s = s.replace(/^(?:₫|vnđ|vnd|đ)|(?:₫|vnđ|vnd|đ)$/gi, "");
   // Ô chỉ có ký hiệu tiền ("đ", "VND", "₫") hay chỉ "()" là CHƯA BIẾT, không phải
   // 0 — `Number("")` ra 0 nên phải chặn ở đây.
   if (!s) return null;
