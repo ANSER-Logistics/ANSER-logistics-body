@@ -41,14 +41,17 @@ export async function POST(request: Request) {
   }
 
   for (const item of items) {
-    if (
-      !item?.productId ||
-      !Number.isFinite(Number(item.quantity)) ||
-      Number(item.quantity) <= 0 ||
-      !Number.isSafeInteger(item.expectedUnitPrice) ||
-      item.expectedUnitPrice < 0
-    ) {
+    if (!item?.productId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
       return NextResponse.json({ message: "Danh sách sản phẩm không hợp lệ." }, { status: 400 });
+    }
+    if (item.expectedUnitPrice === undefined) {
+      return NextResponse.json(
+        { message: "Trang bán hàng đã cũ. Vui lòng tải lại trang để kiểm tra giá." },
+        { status: 400 },
+      );
+    }
+    if (!Number.isSafeInteger(item.expectedUnitPrice) || item.expectedUnitPrice <= 0) {
+      return NextResponse.json({ message: "Đơn giá bán phải là số nguyên lớn hơn 0₫." }, { status: 400 });
     }
   }
 
