@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
-import { deleteProduct, getProductById, updateProduct } from "@/server/store/products";
+import { ProductUnitChangeError, deleteProduct, getProductById, updateProduct } from "@/server/store/products";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -74,8 +74,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ message: "Không tìm thấy sản phẩm." }, { status: 404 });
   }
 
-  const product = await updateProduct(id, patch);
-  return NextResponse.json({ product });
+  try {
+    const product = await updateProduct(id, patch);
+    if (!product) return NextResponse.json({ message: "Không tìm thấy sản phẩm." }, { status: 404 });
+    return NextResponse.json({ product });
+  } catch (error) {
+    if (error instanceof ProductUnitChangeError) {
+      return NextResponse.json({ message: error.message }, { status: 409 });
+    }
+    throw error;
+  }
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
