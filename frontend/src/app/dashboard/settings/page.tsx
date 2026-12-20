@@ -145,7 +145,6 @@ export default function SettingsPage() {
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 >
                   <option value="VND">VND</option>
-                  <option value="USD">USD</option>
                 </select>
               </div>
             </div>
