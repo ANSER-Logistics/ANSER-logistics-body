@@ -61,7 +61,8 @@ function ProductsView() {
   const [categoryId, setCategoryId] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [nhapOpen, setNhapOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [original, setOriginal] = useState<Product | null>(null);
+  const editingId = original?.id;
   const [form, setForm] = useState<FormState>({
     name: "",
     categoryId: "",
@@ -105,7 +106,7 @@ function ProductsView() {
   }
 
   function openCreate() {
-    setEditingId(null);
+    setOriginal(null);
     setForm({
       name: "",
       categoryId: categories[0]?.id ?? "",
@@ -120,10 +121,10 @@ function ProductsView() {
   }
 
   function openEdit(product: Product) {
-    setEditingId(product.id);
+    setOriginal(product);
     setForm({
       name: product.name,
-      categoryId: product.categoryId ?? categories[0]?.id ?? "",
+      categoryId: product.categoryId ?? "",
       unit: product.unit,
       stock: String(product.stock),
       price: String(product.price),
@@ -151,10 +152,21 @@ function ProductsView() {
       warehouseId: form.warehouseId,
     };
 
+    // Chỉ gửi giá trị người dùng đã sửa so với lúc mở form.
+    const changes = original
+      ? {
+          name: payload.name !== original.name ? payload.name : undefined,
+          categoryId: payload.categoryId !== original.categoryId ? payload.categoryId : undefined,
+          unit: payload.unit !== original.unit ? payload.unit : undefined,
+          price: payload.price !== original.price ? payload.price : undefined,
+          warehouseId: payload.warehouseId !== original.warehouseId ? payload.warehouseId : undefined,
+          ...(payload.cost !== original.cost ? { cost: payload.cost, expectedCost: original.cost } : {}),
+        }
+      : payload;
     const res = await fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
       method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(changes),
     });
 
     setSubmitting(false);
@@ -162,6 +174,7 @@ function ProductsView() {
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       setError(data.message ?? "Có lỗi xảy ra.");
+      if (res.status === 409) await load();
       return;
     }
 
