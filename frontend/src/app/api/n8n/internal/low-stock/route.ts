@@ -23,12 +23,19 @@ export async function GET(request: Request) {
   }
 
   const alerts = await evaluateAlerts([warehouseId]);
+  // Một hàng có thể khớp nhiều rule; dùng ngưỡng cao nhất đang cảnh báo.
+  const byProduct = new Map<string, (typeof alerts)[number]>();
+  for (const alert of alerts) {
+    const previous = byProduct.get(alert.productId);
+    if (!previous || alert.thresholdQty > previous.thresholdQty) byProduct.set(alert.productId, alert);
+  }
+  const uniqueAlerts = [...byProduct.values()];
 
   return NextResponse.json({
     warehouseId,
     warehouseName: warehouse.name,
-    count: alerts.length,
-    items: alerts.map((a) => ({
+    count: uniqueAlerts.length,
+    items: uniqueAlerts.map((a) => ({
       name: a.productName,
       code: a.productCode,
       stock_quantity: a.stock,
