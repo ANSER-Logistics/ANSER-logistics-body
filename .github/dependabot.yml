@@ -3,6 +3,8 @@
 #   với chính sách tuổi gói 24h (`minimumReleaseAge`) của pnpm@11.2.2 trong CI.
 # - Bỏ qua nhảy bản major (Next.js, React, ESLint, TypeScript...): bản lớn nâng
 #   bằng tay kèm kiểm thử đầy đủ.
+# - `groups`: các gói phải cùng phiên bản thì nâng trong MỘT PR. React 19 báo lỗi khi
+#   `react` và `react-dom` lệch phiên bản (PR #119 từng nâng mỗi `react`).
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -18,6 +20,13 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      next:
+        patterns: ["next", "eslint-config-next", "@next/*"]
+      drizzle:
+        patterns: ["drizzle-orm", "drizzle-kit"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
