@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { docExcel } from "@/server/import/doc-excel";
-import { apDung, lapKeHoach } from "@/server/import/ap-dung";
+import { apDung, dauKeHoach, KeHoachDaDoiError, lapKeHoach } from "@/server/import/ap-dung";
 import { requireAdminUser } from "@/server/session";
 
 // Trần kích thước. Bản xuất thật lớn nhất trong tay: 26KB. 5MB là dư xa, và nó
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     const kh = await lapKeHoach(kq);
     return NextResponse.json({
       loai: kh.loai,
+      dauXemTruoc: dauKeHoach(kh),
       tenSheet: kq.tenSheet,
       tenFile: file.name,
       dongTieuDe: kq.dongTieuDe,
@@ -91,10 +92,20 @@ export async function POST(request: Request) {
     });
   }
 
+  const dauXemTruoc = form.get("dauXemTruoc");
+  if (typeof dauXemTruoc !== "string" || !/^[a-f0-9]{64}$/.test(dauXemTruoc)) {
+    return NextResponse.json({ message: "Vui lòng xem trước file trước khi xác nhận." }, { status: 400 });
+  }
   try {
-    const ra = await apDung(kq, warehouseId, user.employeeId ?? undefined);
+    const ra = await apDung(kq, warehouseId, user.employeeId ?? undefined, dauXemTruoc);
     return NextResponse.json({ ...ra, loai: kq.loai });
   } catch (e) {
+    // Drizzle có thể bọc lỗi PostgreSQL trong cause.
+    const pgCode = (err: unknown): unknown =>
+      err instanceof Error ? ("code" in err ? err.code : pgCode(err.cause)) : undefined;
+    if (e instanceof KeHoachDaDoiError || pgCode(e) === "40001" || pgCode(e) === "23505") {
+      return NextResponse.json({ message: new KeHoachDaDoiError().message }, { status: 409 });
+    }
     return NextResponse.json({ message: e instanceof Error ? e.message : "Ghi thất bại." }, { status: 400 });
   }
 }

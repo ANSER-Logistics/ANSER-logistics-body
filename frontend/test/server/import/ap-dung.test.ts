@@ -2,23 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/db/client", () => import("@test/db"));
 
-// `getOrCreateCategoryByName` chạy SAU lapKeHoach và TRƯỚC db.transaction
-// (ap-dung.ts:173-179) — khe duy nhất để chen một thay đổi vào giữa "xem trước"
-// và "ghi". Bọc hàm thật: ghi lại tên được gọi, chạy móc một lần rồi gọi tiếp.
-const seam = vi.hoisted(() => ({
-  truocKhiGhi: undefined as (() => Promise<void>) | undefined,
-  nhomDaGoi: [] as string[],
-}));
+// Ghi lại số lần tạo/tra danh mục để kiểm tra tái sử dụng cùng tên.
+const seam = vi.hoisted(() => ({ nhomDaGoi: [] as string[] }));
 vi.mock("@/server/store/categories", async (orig) => {
   const that = await orig<typeof import("@/server/store/categories")>();
   return {
     ...that,
-    getOrCreateCategoryByName: async (ten: string) => {
-      seam.nhomDaGoi.push(ten);
-      const moc = seam.truocKhiGhi;
-      seam.truocKhiGhi = undefined;
-      await moc?.();
-      return that.getOrCreateCategoryByName(ten);
+    getOrCreateCategoryByName: async (...args: Parameters<typeof that.getOrCreateCategoryByName>) => {
+      seam.nhomDaGoi.push(args[0]);
+      return that.getOrCreateCategoryByName(...args);
     },
   };
 });
@@ -35,11 +27,10 @@ import {
   warehouses,
 } from "@/server/db/schema";
 import type { DongDoc, KetQuaDoc, LoaiFile } from "@/server/import/doc-excel";
-import { apDung, lapKeHoach } from "@/server/import/ap-dung";
+import { apDung, dauKeHoach, KeHoachDaDoiError, lapKeHoach } from "@/server/import/ap-dung";
 
 beforeEach(resetDb);
 beforeEach(() => {
-  seam.truocKhiGhi = undefined;
   seam.nhomDaGoi = [];
 });
 
@@ -424,44 +415,39 @@ describe("apDung — hàng hoá", () => {
     expect(await hangLech()).toEqual([]);
   });
 
-  it("chênh lệch tính trên tồn đọc lại trong giao dịch, không phải tồn lúc xem trước", async () => {
+  it("từ chối kế hoạch cũ nếu tồn thay đổi sau xem trước; không tạo danh mục", async () => {
     const kho = await taoKho();
     const p = await taoHang(kho, { code: "VT001", name: "A", stock: 7 });
-    // Một phiếu xuất 2 chen vào giữa lúc xem trước (thấy 7) và lúc ghi.
-    seam.truocKhiGhi = async () => {
-      await db
+    const kq = file("hang_hoa", [dong({ code: "VT001", name: "A", stock: 12, category: "X" })]);
+    const token = dauKeHoach(await lapKeHoach(kq));
+
+    await db.transaction(async (tx) => {
+      await tx
         .insert(inventoryTransactions)
         .values({ productId: p.id, warehouseId: kho, type: "export", quantity: -2 });
-      await db.update(products).set({ stock: 5 }).where(eq(products.id, p.id));
-    };
+      await tx.update(products).set({ stock: 5 }).where(eq(products.id, p.id));
+    });
 
-    await apDung(file("hang_hoa", [dong({ code: "VT001", name: "A", stock: 12, category: "X" })]), kho);
-
-    expect((await soKho()).filter((t) => t.type === "adjustment")).toMatchObject([
-      { quantity: 7, note: "Nhập Excel MISA: điều chỉnh tồn 5 → 12" },
-    ]);
-    expect((await hang("VT001")).stock).toBe(12);
+    await expect(apDung(kq, kho, undefined, token)).rejects.toBeInstanceOf(KeHoachDaDoiError);
+    expect((await hang("VT001")).stock).toBe(5);
+    expect(await soKho()).toHaveLength(2);
+    expect(await db.select().from(categories)).toEqual([]);
     expect(await hangLech()).toEqual([]);
   });
 
-  it("mặt hàng bị xoá giữa lúc xem trước và lúc ghi: lỗi, rollback cả lượt", async () => {
+  it("mặt hàng bị xoá giữa lúc xem trước và xác nhận: không ghi dòng mới", async () => {
     const kho = await taoKho();
     const p = await taoHang(kho, { code: "VT001", name: "A" });
-    seam.truocKhiGhi = async () => {
-      await db.delete(products).where(eq(products.id, p.id));
-    };
+    const kq = file("hang_hoa", [
+      dong({ code: "VT002", name: "Mới", stock: 3, category: "X" }),
+      dong({ code: "VT001", name: "A đổi tên", stock: 1 }),
+    ]);
+    const token = dauKeHoach(await lapKeHoach(kq));
+    await db.delete(products).where(eq(products.id, p.id));
 
-    await expect(
-      apDung(
-        file("hang_hoa", [
-          dong({ code: "VT002", name: "Mới", stock: 3, category: "X" }),
-          dong({ code: "VT001", name: "A đổi tên", stock: 1 }),
-        ]),
-        kho,
-      ),
-    ).rejects.toThrow();
-
+    await expect(apDung(kq, kho, undefined, token)).rejects.toBeInstanceOf(KeHoachDaDoiError);
     expect(await db.select().from(products)).toEqual([]);
+    expect(await db.select().from(categories)).toEqual([]);
     expect(await soKho()).toEqual([]);
   });
 
@@ -556,7 +542,7 @@ describe("apDung — hàng hoá", () => {
     expect((await hang("VT002")).categoryId).toBe((await hang("VT003")).categoryId);
   });
 
-  it("lỗi giữa chừng thì rollback cả lượt — không còn mặt hàng hay dòng sổ kho nào; nhóm tạo trước giao dịch thì ở lại", async () => {
+  it("lỗi giữa chừng thì rollback cả lượt, kể cả danh mục", async () => {
     const kho = await taoKho();
     // Hai dòng cùng mã lọt qua bộ đọc: dòng thứ hai vỡ unique `products.code`.
     const kq = file("hang_hoa", [
@@ -567,8 +553,7 @@ describe("apDung — hàng hoá", () => {
     await expect(apDung(kq, kho)).rejects.toThrow();
     expect(await db.select().from(products)).toEqual([]);
     expect(await soKho()).toEqual([]);
-    // Đánh đổi có chủ đích (ap-dung.ts:169-171): nhóm tạo ngoài giao dịch nên không rollback.
-    expect((await db.select().from(categories)).map((c) => c.name)).toEqual(["Dầu nhớt"]);
+    expect(await db.select().from(categories)).toEqual([]);
   });
 
   it("cập nhật hàng hoá: trường undefined giữ nguyên, không ghi sổ kho khi file không có tồn", async () => {

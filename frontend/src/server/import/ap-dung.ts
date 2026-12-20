@@ -6,6 +6,7 @@
 // hàm vừa đối chiếu vừa ghi thì không chèn được người vào giữa, và một file cũ
 // tải nhầm sẽ đè giá bán với tồn kho hiện tại mà không ai kịp thấy.
 
+import { createHash } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { db } from "@/server/db/client";
@@ -61,7 +62,7 @@ function themNeuKhac(ra: ThayDoi[], truong: string, cu: unknown, moi: unknown) {
 // Lập kế hoạch (CHỈ ĐỌC)
 // --------------------------------------------------------------------------
 
-export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
+export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"> = db): Promise<KeHoach> {
   const kh: KeHoach = {
     loai: kq.loai,
     themMoi: [],
@@ -93,7 +94,7 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
   const chinhXac = new Map<string, Record<string, unknown>>();
   const theoThuong = new Map<string, Record<string, unknown>[]>();
   if (kq.loai === "hang_hoa") {
-    const rows = await db
+    const rows = await reader
       .select({
         id: products.id,
         code: products.code,
@@ -114,7 +115,7 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
     }
   } else {
     const bang = kq.loai === "khach_hang" ? customers : suppliers;
-    const rows = await db
+    const rows = await reader
       .select({
         id: bang.id,
         code: bang.code,
@@ -181,6 +182,17 @@ export async function lapKeHoach(kq: KetQuaDoc): Promise<KeHoach> {
 // Ghi (chỉ gọi sau khi người xác nhận)
 // --------------------------------------------------------------------------
 
+/** Dấu của toàn bộ kế hoạch, kể cả các dòng không đổi và dòng bị cắt ở UI. */
+export function dauKeHoach(kh: KeHoach): string {
+  return createHash("sha256").update(JSON.stringify(kh)).digest("hex");
+}
+
+export class KeHoachDaDoiError extends Error {
+  constructor() {
+    super("Dữ liệu đã thay đổi. Vui lòng xem trước lại file.");
+  }
+}
+
 export type KetQuaGhi = { them: number; sua: number; boQua: number; loi: string[] };
 
 type GiaoDich = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -223,10 +235,12 @@ async function ghiSoKho(
   });
 }
 
-export async function apDung(kq: KetQuaDoc, warehouseId?: string, employeeId?: string): Promise<KetQuaGhi> {
-  const kh = await lapKeHoach(kq);
-  const ra: KetQuaGhi = { them: 0, sua: 0, boQua: kh.boQua.length + kh.khongDoi.length, loi: [] };
-
+export async function apDung(
+  kq: KetQuaDoc,
+  warehouseId?: string,
+  employeeId?: string,
+  dauXemTruoc?: string,
+): Promise<KetQuaGhi> {
   if (kq.loai === "hang_hoa" && !warehouseId) {
     throw new Error(
       "Chưa chọn kho. Bản xuất `Danh sách hàng hoá, dịch vụ` của MISA không có " +
@@ -235,116 +249,120 @@ export async function apDung(kq: KetQuaDoc, warehouseId?: string, employeeId?: s
     );
   }
 
-  // Danh mục tạo TRƯỚC giao dịch: `getOrCreateCategoryByName` tự mở giao dịch
-  // riêng, lồng nó vào trong đây là giữ khoá lâu vô ích. Số nhóm rất ít (bản
-  // xuất thật: 3 nhóm cho 161 mặt hàng) nên vòng này gần như không tốn gì.
-  const idNhom = new Map<string, string>();
-  if (kq.loai === "hang_hoa") {
-    for (const ten of new Set([...kh.themMoi, ...kh.capNhat].map((m) => m.dong.category).filter(Boolean) as string[])) {
-      idNhom.set(ten, (await getOrCreateCategoryByName(ten)).id);
-    }
-  }
+  // Một transaction cho kế hoạch, danh mục, dữ liệu nhập và sổ kho.
+  // SERIALIZABLE từ chối ghi nếu có cập nhật đồng thời sau snapshot.
+  return db.transaction(
+    async (tx) => {
+      const kh = await lapKeHoach(kq, tx);
+      if (dauXemTruoc !== undefined && dauKeHoach(kh) !== dauXemTruoc) throw new KeHoachDaDoiError();
+      const ra: KetQuaGhi = { them: 0, sua: 0, boQua: kh.boQua.length + kh.khongDoi.length, loi: [] };
 
-  // MỘT giao dịch cho cả lượt nhập. Nửa chừng gãy mà đã ghi được 80 dòng là
-  // trạng thái tệ nhất: người dùng không biết nhập lại có an toàn không.
-  await db.transaction(async (tx) => {
-    if (kq.loai === "hang_hoa") {
-      for (const m of kh.themMoi) {
-        const d = m.dong;
-        const stock = lam3(d.stock ?? 0);
-        const [moi] = await tx
-          .insert(products)
-          .values({
+      const idNhom = new Map<string, string>();
+      if (kq.loai === "hang_hoa") {
+        for (const ten of new Set(
+          [...kh.themMoi, ...kh.capNhat].map((m) => m.dong.category).filter(Boolean) as string[],
+        )) {
+          idNhom.set(ten, (await getOrCreateCategoryByName(ten, tx)).id);
+        }
+      }
+      if (kq.loai === "hang_hoa") {
+        for (const m of kh.themMoi) {
+          const d = m.dong;
+          const stock = lam3(d.stock ?? 0);
+          const [moi] = await tx
+            .insert(products)
+            .values({
+              code: d.code,
+              name: d.name,
+              warehouseId: warehouseId!,
+              categoryId: d.category ? (idNhom.get(d.category) ?? null) : null,
+              unit: d.unit || "Cái",
+              stock,
+              cost: d.cost ?? null,
+              isReducedVat: d.isReducedVat ?? null,
+            })
+            .returning({ id: products.id });
+          await ghiSoKho(tx, {
+            productId: moi.id,
+            warehouseId: warehouseId!,
+            delta: stock,
+            unitCost: d.cost ?? null,
+            employeeId,
+            note: `Nhập Excel MISA: tồn đầu ${stock}`,
+          });
+          ra.them++;
+        }
+        for (const m of kh.capNhat) {
+          const d = m.dong;
+          // Chỉ ghi trường file CÓ nhắc tới (bất biến 7): `undefined` = giữ nguyên,
+          // đúng như bảng xem trước đã hứa với người bấm Xác nhận. Ghi `stock ?? 0`
+          // hay `unit || "Cái"` ở đây là xoá dữ liệu mà màn hình không hề báo.
+          const stock = d.stock === undefined ? undefined : lam3(d.stock);
+          // Đọc lại tồn TRONG giao dịch và khoá dòng: con số ở bước xem trước có
+          // thể đã cũ (một hoá đơn bán vừa trừ kho giữa lúc xem và lúc xác nhận),
+          // và chênh lệch ghi vào sổ kho phải tính trên tồn thật ngay lúc ghi.
+          const [ht] = await tx
+            .select({ stock: products.stock, warehouseId: products.warehouseId, cost: products.cost })
+            .from(products)
+            .where(eq(products.id, m.idHienTai!))
+            .for("update");
+          await tx
+            .update(products)
+            .set({
+              name: d.name,
+              ...(d.unit ? { unit: d.unit } : {}),
+              ...(stock !== undefined ? { stock } : {}),
+              ...(d.cost !== undefined ? { cost: d.cost } : {}),
+              ...(d.isReducedVat !== undefined ? { isReducedVat: d.isReducedVat } : {}),
+              ...(d.category ? { categoryId: idNhom.get(d.category) ?? null } : {}),
+              updatedAt: new Date(),
+            })
+            .where(eq(products.id, m.idHienTai!));
+          if (stock !== undefined) {
+            await ghiSoKho(tx, {
+              productId: m.idHienTai!,
+              warehouseId: ht.warehouseId,
+              delta: stock - ht.stock,
+              unitCost: d.cost === undefined ? ht.cost : d.cost,
+              employeeId,
+              note: `Nhập Excel MISA: điều chỉnh tồn ${ht.stock} → ${stock}`,
+            });
+          }
+          ra.sua++;
+        }
+      } else {
+        const bang = kq.loai === "khach_hang" ? customers : suppliers;
+        for (const m of kh.themMoi) {
+          const d = m.dong;
+          await tx.insert(bang).values({
             code: d.code,
             name: d.name,
-            warehouseId: warehouseId!,
-            categoryId: d.category ? (idNhom.get(d.category) ?? null) : null,
-            unit: d.unit || "Cái",
-            stock,
-            cost: d.cost ?? null,
-            isReducedVat: d.isReducedVat ?? null,
-          })
-          .returning({ id: products.id });
-        await ghiSoKho(tx, {
-          productId: moi.id,
-          warehouseId: warehouseId!,
-          delta: stock,
-          unitCost: d.cost ?? null,
-          employeeId,
-          note: `Nhập Excel MISA: tồn đầu ${stock}`,
-        });
-        ra.them++;
-      }
-      for (const m of kh.capNhat) {
-        const d = m.dong;
-        // Chỉ ghi trường file CÓ nhắc tới (bất biến 7): `undefined` = giữ nguyên,
-        // đúng như bảng xem trước đã hứa với người bấm Xác nhận. Ghi `stock ?? 0`
-        // hay `unit || "Cái"` ở đây là xoá dữ liệu mà màn hình không hề báo.
-        const stock = d.stock === undefined ? undefined : lam3(d.stock);
-        // Đọc lại tồn TRONG giao dịch và khoá dòng: con số ở bước xem trước có
-        // thể đã cũ (một hoá đơn bán vừa trừ kho giữa lúc xem và lúc xác nhận),
-        // và chênh lệch ghi vào sổ kho phải tính trên tồn thật ngay lúc ghi.
-        const [ht] = await tx
-          .select({ stock: products.stock, warehouseId: products.warehouseId, cost: products.cost })
-          .from(products)
-          .where(eq(products.id, m.idHienTai!))
-          .for("update");
-        await tx
-          .update(products)
-          .set({
-            name: d.name,
-            ...(d.unit ? { unit: d.unit } : {}),
-            ...(stock !== undefined ? { stock } : {}),
-            ...(d.cost !== undefined ? { cost: d.cost } : {}),
-            ...(d.isReducedVat !== undefined ? { isReducedVat: d.isReducedVat } : {}),
-            ...(d.category ? { categoryId: idNhom.get(d.category) ?? null } : {}),
-            updatedAt: new Date(),
-          })
-          .where(eq(products.id, m.idHienTai!));
-        if (stock !== undefined) {
-          await ghiSoKho(tx, {
-            productId: m.idHienTai!,
-            warehouseId: ht.warehouseId,
-            delta: stock - ht.stock,
-            unitCost: d.cost === undefined ? ht.cost : d.cost,
-            employeeId,
-            note: `Nhập Excel MISA: điều chỉnh tồn ${ht.stock} → ${stock}`,
+            address: d.address ?? null,
+            taxCode: d.taxCode ?? null,
+            phone: d.phone ?? null,
+            openingDebt: d.openingDebt ?? null,
           });
+          ra.them++;
         }
-        ra.sua++;
+        for (const m of kh.capNhat) {
+          const d = m.dong;
+          await tx
+            .update(bang)
+            .set({
+              // Ô trống / cột thiếu (`undefined`) = giữ nguyên, không phải xoá.
+              name: d.name,
+              ...(d.address !== undefined ? { address: d.address } : {}),
+              ...(d.taxCode !== undefined ? { taxCode: d.taxCode } : {}),
+              ...(d.phone !== undefined ? { phone: d.phone } : {}),
+              ...(d.openingDebt !== undefined ? { openingDebt: d.openingDebt } : {}),
+            })
+            .where(and(eq(bang.id, m.idHienTai!)));
+          ra.sua++;
+        }
       }
-    } else {
-      const bang = kq.loai === "khach_hang" ? customers : suppliers;
-      for (const m of kh.themMoi) {
-        const d = m.dong;
-        await tx.insert(bang).values({
-          code: d.code,
-          name: d.name,
-          address: d.address ?? null,
-          taxCode: d.taxCode ?? null,
-          phone: d.phone ?? null,
-          openingDebt: d.openingDebt ?? null,
-        });
-        ra.them++;
-      }
-      for (const m of kh.capNhat) {
-        const d = m.dong;
-        await tx
-          .update(bang)
-          .set({
-            // Ô trống / cột thiếu (`undefined`) = giữ nguyên, không phải xoá.
-            name: d.name,
-            ...(d.address !== undefined ? { address: d.address } : {}),
-            ...(d.taxCode !== undefined ? { taxCode: d.taxCode } : {}),
-            ...(d.phone !== undefined ? { phone: d.phone } : {}),
-            ...(d.openingDebt !== undefined ? { openingDebt: d.openingDebt } : {}),
-          })
-          .where(and(eq(bang.id, m.idHienTai!)));
-        ra.sua++;
-      }
-    }
-  });
-
-  ra.loi = kh.loi.map((d) => `dòng ${d.dongExcel}: ${d.loi.join(", ")}`);
-  return ra;
+      ra.loi = kh.loi.map((d) => `dòng ${d.dongExcel}: ${d.loi.join(", ")}`);
+      return ra;
+    },
+    { isolationLevel: "serializable" },
+  );
 }
