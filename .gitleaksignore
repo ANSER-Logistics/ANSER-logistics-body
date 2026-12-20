@@ -1,0 +1,2 @@
+# Body #90 and Brain tests/integration/api/test_hmac_auth.py share this HMAC test vector.
+70774be7f41696aca636fe8d14c2ab710bd7c797:frontend/test/server/brain.test.ts:generic-api-key:718
