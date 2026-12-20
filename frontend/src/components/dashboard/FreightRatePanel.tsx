@@ -3,6 +3,7 @@
 import { useState } from "react";
 import FindingList, { TuChoiKiem } from "@/components/dashboard/FindingList";
 import FreightRateResult from "@/components/dashboard/FreightRateResult";
+import { useFreightComparison } from "@/components/dashboard/useFreightComparison";
 import { docSoGio } from "@/lib/soGio.mjs";
 import type { BrainRateComparison, BrainRateImport } from "@/server/brain";
 
@@ -49,9 +50,18 @@ export default function FreightRatePanel() {
     ngay: "",
     biDanh: "",
   });
-  const [kq, setKq] = useState<BrainRateComparison | null>(null);
+  const { kq, startComparison, clearComparison } = useFreightComparison();
   const [loi, setLoi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function invalidateComparison() {
+    clearComparison();
+    setLoi(null);
+  }
+  function changeQuery(next: typeof hoi) {
+    invalidateComparison();
+    setHoi(next);
+  }
 
   const dong = daNap.flatMap((t) => t.dong);
   const diaDanh = (truong: "diem_di" | "diem_den") => [...new Set(dong.map((d) => d[truong]))].sort();
@@ -89,7 +99,7 @@ export default function FreightRatePanel() {
         ...cu.filter((t) => !(t.ten === tep.name && t.nhaXe === khai.carrier)),
         { ...d, ten: tep.name, nhaXe: khai.carrier },
       ]);
-      setKq(null);
+      clearComparison();
     } catch (e) {
       setLoi(e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,7 +108,7 @@ export default function FreightRatePanel() {
   };
 
   const so = async () => {
-    setKq(null);
+    const request = startComparison();
     // Không điền 0 khi không đọc được: 0 giờ chờ là "không tốn phí lưu ca" và làm bảng xếp hạng sai mà không báo.
     const gioCho = docSoGio(hoi.gio_cho);
     if (gioCho === null) {
@@ -128,10 +138,15 @@ export default function FreightRatePanel() {
           bi_danh: biDanh,
         }),
       });
-      if (r.ok) setKq((await r.json()) as BrainRateComparison);
-      else setLoi(await docLoi(r));
+      if (!r.ok) {
+        const error = await docLoi(r);
+        if (request.isCurrent()) setLoi(error);
+        return;
+      }
+      const result: BrainRateComparison = await r.json();
+      request.complete(result);
     } catch (e) {
-      setLoi(e instanceof Error ? e.message : String(e));
+      if (request.isCurrent()) setLoi(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -143,7 +158,7 @@ export default function FreightRatePanel() {
       <input
         className={O_NHAP}
         value={hoi[truong]}
-        onChange={(e) => setHoi({ ...hoi, [truong]: e.target.value })}
+        onChange={(e) => changeQuery({ ...hoi, [truong]: e.target.value })}
         {...them}
       />
     </label>
@@ -233,7 +248,7 @@ export default function FreightRatePanel() {
               className="text-xs text-zinc-500 hover:text-red-300"
               onClick={() => {
                 setDaNap((cu) => cu.filter((x) => x !== t));
-                setKq(null);
+                invalidateComparison();
               }}
             >
               Bỏ tệp
@@ -273,7 +288,7 @@ export default function FreightRatePanel() {
               <select
                 className={O_NHAP}
                 value={hoi.don_vi}
-                onChange={(e) => setHoi({ ...hoi, don_vi: e.target.value })}
+                onChange={(e) => changeQuery({ ...hoi, don_vi: e.target.value })}
               >
                 <option value="chuyen">Một chuyến</option>
                 <option value="tan">Một tấn</option>
@@ -289,7 +304,7 @@ export default function FreightRatePanel() {
               className={O_NHAP}
               rows={2}
               value={hoi.biDanh}
-              onChange={(e) => setHoi({ ...hoi, biDanh: e.target.value })}
+              onChange={(e) => changeQuery({ ...hoi, biDanh: e.target.value })}
             />
           </label>
           <button
