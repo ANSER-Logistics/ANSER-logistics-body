@@ -1,7 +1,8 @@
 import BrainChat from "@/components/dashboard/BrainChat";
 import Sidebar from "@/components/dashboard/Sidebar";
 import Topbar from "@/components/dashboard/Topbar";
-import { requireAdmin } from "@/server/session";
+import { getSessionUser } from "@/server/session";
+import { redirect } from "next/navigation";
 
 // Trang tổng quan và Báo cáo đọc database trực tiếp trong server component. Không có
 // dòng này, `next build` prerender chúng MỘT LẦN lúc build — production hiển thị số liệu
@@ -10,7 +11,9 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Mục không có quyền thì ẩn hẳn. Đây chỉ là thực đơn: quyền thật kiểm ở từng trang và route.
-  const laAdmin = Boolean(await requireAdmin());
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  const laAdmin = user.role === "admin";
   return (
     <div className="flex min-h-screen bg-[#030305] text-white">
       <Sidebar laAdmin={laAdmin} />

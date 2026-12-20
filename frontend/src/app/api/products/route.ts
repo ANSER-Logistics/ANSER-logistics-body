@@ -38,7 +38,7 @@ function parseCost(raw: unknown): number | null | "invalid" {
 export async function POST(request: Request) {
   // Cùng mức với nhập hàng loạt ở /api/import: tạo sản phẩm là đặt giá bán, giá vốn
   // và tồn đầu.
-  const { response } = await requireAdminUser();
+  const { user, response } = await requireAdminUser();
   if (response) return response;
 
   const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request.json().catch(() => ({}));
@@ -68,6 +68,7 @@ export async function POST(request: Request) {
     category,
     categoryId,
     unit,
+    employeeId: user.employeeId ?? undefined,
     stock: stockNum,
     price: priceNum,
     cost: costValue,

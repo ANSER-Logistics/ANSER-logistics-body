@@ -24,8 +24,11 @@ export async function POST(request: Request) {
   if (!firstName || !lastName || !email || !password) {
     return NextResponse.json({ message: "Thiếu thông tin bắt buộc." }, { status: 400 });
   }
-  if (String(password).length < 6) {
+  if (typeof password !== "string" || password.length < 6) {
     return NextResponse.json({ message: "Mật khẩu phải có ít nhất 6 ký tự." }, { status: 400 });
+  }
+  if (bcrypt.truncates(password)) {
+    return NextResponse.json({ message: "Mật khẩu tối đa 72 byte UTF-8." }, { status: 400 });
   }
   if (role !== undefined && !ASSIGNABLE_ROLES.includes(role)) {
     return NextResponse.json({ message: "Vai trò không hợp lệ." }, { status: 400 });

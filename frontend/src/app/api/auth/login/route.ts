@@ -8,7 +8,7 @@ import { findUserByEmail, toPublicUser } from "@/server/store/users";
 export async function POST(request: Request) {
   const { email, password } = await request.json().catch(() => ({}));
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     return NextResponse.json({ message: "Thiếu email hoặc mật khẩu." }, { status: 400 });
   }
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   }
 
   const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, signToken(user.id), authCookieOptions);
+  cookieStore.set(COOKIE_NAME, signToken(user.id, user.passwordHash), authCookieOptions);
 
   return NextResponse.json({ user: toPublicUser(user) });
 }

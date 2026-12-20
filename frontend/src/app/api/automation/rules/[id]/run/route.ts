@@ -31,6 +31,10 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ message: "Tự động hoá chưa được thiết lập." }, { status: 400 });
   }
 
+  if (rule.type === "customer_welcome" && (!process.env.N8N_NOTIFY_EMAIL?.trim() || !process.env.N8N_WEBHOOK_URL)) {
+    return NextResponse.json({ message: "Chưa cấu hình email nhận thông báo hoặc URL webhook n8n." }, { status: 400 });
+  }
+
   let active = rule.enabled;
   if (!active) {
     try {
@@ -59,7 +63,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const res = await fetch(`${webhookBase}/${webhookPath}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Khách hàng thử nghiệm", phone: "", email: "", address: "" }),
+      body: JSON.stringify({
+        name: "Khách hàng thử nghiệm",
+        phone: "",
+        email: "",
+        address: "",
+        notify_email: process.env.N8N_NOTIFY_EMAIL?.trim(),
+      }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {

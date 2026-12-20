@@ -24,13 +24,13 @@ afterEach(() => {
 describe("signToken / verifyToken", () => {
   it("token ký ra xác minh lại được và mang đúng userId", async () => {
     const { signToken, verifyToken } = await loadAuth();
-    expect(verifyToken(signToken("user-123"))?.sub).toBe("user-123");
+    expect(verifyToken(signToken("user-123", "test-password-hash"))?.sub).toBe("user-123");
   });
 
   it("ký bằng JWT_SECRET lấy từ môi trường", async () => {
     const { JWT_SECRET, signToken } = await loadAuth();
     expect(JWT_SECRET).toBe(SECRET);
-    expect(jwt.verify(signToken("user-123"), SECRET)).toMatchObject({ sub: "user-123" });
+    expect(jwt.verify(signToken("user-123", "test-password-hash"), SECRET)).toMatchObject({ sub: "user-123" });
   });
 
   it("token sống đúng 7 ngày, khớp với maxAge của cookie", async () => {
@@ -38,7 +38,7 @@ describe("signToken / verifyToken", () => {
     const start = new Date("2026-01-01T00:00:00Z").getTime();
     vi.setSystemTime(start);
     const { authCookieOptions, signToken, verifyToken } = await loadAuth();
-    const token = signToken("user-123");
+    const token = signToken("user-123", "test-password-hash");
 
     const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
     expect(exp - iat).toBe(SEVEN_DAYS);
@@ -53,7 +53,7 @@ describe("signToken / verifyToken", () => {
 
   it("sửa payload (đổi sub) mà giữ chữ ký cũ thì bị từ chối", async () => {
     const { signToken, verifyToken } = await loadAuth();
-    const [header, payload, signature] = signToken("user-123").split(".");
+    const [header, payload, signature] = signToken("user-123", "test-password-hash").split(".");
     const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
     const forged = [header, base64url({ ...claims, sub: "admin-khac" }), signature].join(".");
 

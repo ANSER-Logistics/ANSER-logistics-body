@@ -130,6 +130,12 @@ ANSER-logistics/
   mới `ALTER COLUMN ... SET NOT NULL`** ở migration sau — vì bảng `products` đã có dữ liệu
   thật lúc thêm cột này.
 
+**Điều chỉnh sau rà soát lần 4**
+
+- company_settings được tạo dưới khoá bảng trong transaction. Nếu DB có nhiều dòng cũ, dùng dòng cập nhật gần nhất theo updatedAt (tie-break id). Chỉ hỗ trợ VND vì các chứng từ lưu tiền đồng; cấu hình USD cũ được chuẩn hoá về VND.
+- Danh sách hoá đơn gần đây và lịch sử lọc kho dùng kho trên hoá đơn. Hoá đơn trước migration 0012 mới fallback sang kho hiện hành của sản phẩm.
+- Bộ lọc lịch sử huỷ request cũ khi thay đổi điều kiện. Phản hồi đến muộn không ghi đè dữ liệu của bộ lọc mới.
+
 ### 4.2 Tự động hoá & n8n
 
 Adapt từ `d:\ASDEMO\ANSER\workflow_templates\` (app Flask ANSER bán lẻ) — không copy nguyên
@@ -190,6 +196,12 @@ theo đúng triết lý đó thay vì thiết kế ban đầu từng yêu cầu 
   `n8n-nodes-base.emailSend` (`credentials.smtp.id`) của bất kỳ workflow **mới** nào được tạo qua
   `POST /api/automation/rules/deploy` sau đó — không cần vào n8n UI gán tay cho từng mẫu mới.
 
+**Điều chỉnh sau rà soát lần 4**
+
+- API low-stock gộp các rule khớp cùng sản phẩm và lấy ngưỡng cao nhất. Template cảnh báo tạo một email cho mỗi kho có dữ liệu; giữ đúng địa chỉ nhận theo warehouseId.
+- Chạy thử Welcome dùng N8N_NOTIFY_EMAIL. Thiếu email hoặc webhook URL trả 400. Nội dung văn bản được escape trước khi ghép HTML.
+- Workflow đang chạy trên n8n cần cập nhật code node theo JSON mới; deploy template hiện tái dùng workflow cùng tên.
+
 ### 4.3 Nhân sự & phân quyền
 
 **2 cấp** `role` trên `users` (`"staff" | "admin"`, mặc định `"staff"`) — đơn giản hơn
@@ -248,10 +260,10 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/server/n8n.ts` | `triggerN8nWebhook(path, payload)` — POST fire-and-forget tới `${N8N_WEBHOOK_URL}/{path}`, log lỗi nhưng không throw. |
 | `src/server/n8nApi.ts` | Client n8n Public API thật (`X-N8N-API-KEY`): `activateN8nWorkflow()`, `deactivateN8nWorkflow()`, `listN8nExecutions()`, `getN8nWorkflow()`/`updateN8nWorkflow()` (đổi lịch chạy — mục 4.2), `findSmtpCredentialId()`, `isN8nApiConfigured()`. Throw lỗi có message rõ ràng (khác `n8n.ts` — nơi này **có** throw vì route gọi nó cần biết để không cập nhật DB sai). |
 | `src/server/store/users.ts` | Query Postgres qua Drizzle. Export `findUserByEmail`, `findUserById`, `listUsers()`, `createUser` (nhận `role?`/`employeeId?`), `updateUser`, `deleteUser`, `countAdmins()`, `toPublicUser` (ẩn `passwordHash`), `DEMO_ACCOUNT`, `seedDemoUser()`. |
-| `src/server/store/products.ts` | `listProducts` (nhận `warehouseIds?`), `getProductById`, `createProduct` (bắt buộc `warehouseId` + `unit`, tự sinh mã `SP-XXX`), `updateProduct`, `deleteProduct`. `products.unit` (text, VD "Chai 1L"/"Thùng 20L"/"Phuy 200L", mặc định `"Cái"`) là đơn vị đóng gói tự do, không phải enum cố định — snapshot lại vào `salesInvoiceItems.unit` lúc bán để hoá đơn cũ không đổi nếu đơn vị sản phẩm đổi sau này. Hằng số `PRODUCT_CATEGORIES`, `LOW_STOCK_THRESHOLD`, hàm `productStatus()`. |
+| `src/server/store/products.ts` | `listProducts` (nhận `warehouseIds?`), `getProductById`, `createProduct` (ghi tồn đầu dương bằng một dòng `adjustment` trong cùng transaction với sản phẩm, bắt buộc `warehouseId` + `unit`, tự sinh mã `SP-XXX`), `updateProduct`, `deleteProduct`. `products.unit` (text, VD "Chai 1L"/"Thùng 20L"/"Phuy 200L", mặc định `"Cái"`) là đơn vị đóng gói tự do, không phải enum cố định — snapshot lại vào `salesInvoiceItems.unit` lúc bán để hoá đơn cũ không đổi nếu đơn vị sản phẩm đổi sau này. Hằng số `PRODUCT_CATEGORIES`, `LOW_STOCK_THRESHOLD`, hàm `productStatus()`. |
 | `src/server/store/inventory.ts` | `listTransactions`, `createTransaction` — dùng `db.transaction()` để vừa insert dòng giao dịch vừa cộng/trừ `products.stock` trong 1 transaction; chặn xuất kho vượt tồn (`InsufficientStockError`). |
 | `src/server/store/automation.ts` | CRUD `automationRules` (có `n8nWorkflowId` nullable) + `getRule()` + `evaluateAlerts()` (đối chiếu rule đang bật với tồn kho hiện tại, trả cảnh báo — chỉ dựa vào `enabled` trong DB app, không hỏi n8n). |
-| `src/server/store/customers.ts` | `listCustomers(search?)` (JOIN `salesInvoices`, trả kèm `invoiceCount`/`totalSpent`/`lastOrderAt` tính từ dữ liệu thật), `getCustomerById`, `createCustomer`, `updateCustomer`, `deleteCustomer` (xoá khách không xoá hoá đơn cũ — `salesInvoices.customerId` dùng `onDelete: "set null"`), hàm `customerType(invoiceCount)` → `"Khách hàng mới"` nếu `invoiceCount === 0`, ngược lại `"Khách hàng cũ"` (tự động, không gán tay). Khách hàng dùng chung toàn doanh nghiệp — không gắn `warehouseId`. |
+| `src/server/store/customers.ts` | `listCustomers(search?)` (JOIN `salesInvoices`, trả kèm `invoiceCount`/`totalSpent`/`lastOrderAt` tính từ dữ liệu thật), `getCustomerById`, `createCustomer`, `updateCustomer`, `deleteCustomer` (xoá khách không xoá hoá đơn cũ — `salesInvoices.customerId` dùng `onDelete: "set null"`), hàm `customerType(invoiceCount)` → `"Khách hàng mới"` nếu `invoiceCount === 0`, ngược lại `"Khách hàng cũ"` (tự động, không gán tay). PATCH không có trường thay đổi trả khách hàng hiện tại. Khách hàng dùng chung toàn doanh nghiệp — không gắn `warehouseId`. |
 | `src/server/store/sales.ts` | `listInvoices`, `getInvoiceById`, `createInvoice` (nhận `customerId?` tuỳ chọn — liên kết khách hàng đã lưu, hoặc để trống cho khách vãng lai chỉ có `customerName` tự do) — 1 `db.transaction()` gộp cả 3 việc: insert hoá đơn + dòng hàng (snapshot `productName`/`unitPrice` tại thời điểm bán — không dùng giá hiện tại để không làm sai lịch sử doanh thu khi giá đổi), trừ `products.stock`, và ghi 1 dòng `inventoryTransactions` (`type: "export"`) để lịch sử kho vẫn đầy đủ. Gộp số lượng nếu cùng sản phẩm xuất hiện nhiều dòng trong 1 hoá đơn trước khi kiểm tra tồn kho. |
 | `src/server/reports.ts` | `getReportSummary()` — tổng hợp tồn kho/nhập-xuất/cảnh báo/**doanh thu** (từ `salesInvoices`/`salesInvoiceItems`) dùng chung bởi trang Dashboard và trang Báo cáo. `getSalesReportForPeriod("day"\|"week"\|"month")` — tổng đơn/doanh thu/top 5 sản phẩm trong khung thời gian, dùng bởi endpoint n8n. |
 | `src/app/api/health/route.ts` | `GET` → `{ status: "ok" }`. |
@@ -276,7 +288,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/app/api/automation/rules/[id]/run/route.ts`, `.../schedule/route.ts` | `POST` chạy rule (đảm bảo Active; loại webhook thì gọi webhook ngay 1 lần); `PATCH` đổi giờ/ngày chạy báo cáo bằng cách sửa node Schedule Trigger trong n8n. |
 | `src/app/api/auth/me/route.ts` | `GET` thông tin tài khoản đang đăng nhập (đọc cookie qua `getSessionUser()`), `PATCH` sửa tên/SĐT và/hoặc đổi mật khẩu (yêu cầu đúng `currentPassword`). |
 | `src/app/api/employees/route.ts`, `.../[id]/route.ts` | CRUD hồ sơ nhân viên (tên, chức vụ, liên hệ, kho phụ trách, ngày vào làm) — chỉ admin (`requireAdmin()`). |
-| `src/app/api/users/route.ts`, `.../[id]/route.ts` | `GET`/`POST` tài khoản đăng nhập (có thể gắn `employeeId`, gán `role`), `PATCH` đổi role, `DELETE` xoá tài khoản — chỉ admin. Chặn hạ quyền/xoá admin cuối cùng (`countAdmins()`) và tự xoá chính mình. |
+| `src/app/api/users/route.ts`, `.../[id]/route.ts` | Chỉ admin. `GET`/`POST` liệt kê hoặc tạo tài khoản (có thể gắn `employeeId`, gán `role`). `PATCH` đổi role hoặc đặt lại mật khẩu cho tài khoản `staff` (`newPassword` tối thiểu 6 ký tự). Tự đổi mật khẩu qua `PATCH /api/auth/me`. `DELETE` xoá tài khoản. Chặn hạ quyền/xoá admin cuối cùng và tự xoá chính mình. |
 
 ### Endpoint chi tiết
 
@@ -395,6 +407,12 @@ Next.js khởi động lần đầu — idempotent, chỉ chạy nếu bảng t�
 redirect `/login` nếu thiếu/không hợp lệ. Chỉ kiểm tra token hợp lệ (không tra DB) để nhẹ;
 kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`requireSessionUser()`/
 `requireAdminUser()`), không chỉ dựa vào proxy — xem mục 4.3.
+
+**Điều chỉnh sau rà soát lần 4**
+
+- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Người đang đổi mật khẩu nhận cookie mới.
+- Trước khi hạ quyền hoặc xoá tài khoản, store khoá bảng users để giữ ít nhất một admin. Tạo và đổi mật khẩu chặn trên 72 byte UTF-8 (bcrypt).
+- Thu hồi token khi đăng xuất cần lưu phiên phía server. Issue #108 còn mục này, chờ điều phối migration #67/#91.
 
 ## 7. Hạn chế hiện tại / việc cần làm tiếp
 

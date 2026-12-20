@@ -1,12 +1,31 @@
-import { eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { companySettings } from "@/server/db/schema";
 
 export async function ensureCompanySettingsRow() {
-  const rows = await db.select().from(companySettings).limit(1);
-  if (rows.length > 0) return rows[0];
-  const created = await db.insert(companySettings).values({ name: "ANSER" }).returning();
-  return created[0];
+  return db.transaction(async (tx) => {
+    // Khoá cả lúc bảng trống: khoá dòng không giúp khi chưa có dòng nào.
+    await tx.execute(sql`LOCK TABLE company_settings IN SHARE ROW EXCLUSIVE MODE`);
+    const [current] = await tx
+      .select()
+      .from(companySettings)
+      .orderBy(desc(companySettings.updatedAt), companySettings.id)
+      .limit(1);
+    if (current) {
+      // Toàn bộ hoá đơn hiện ghi đơn vị đồng. Sửa lựa chọn tiền tệ cũ chưa được hỗ trợ.
+      if (current.currency !== "VND") {
+        const [updated] = await tx
+          .update(companySettings)
+          .set({ currency: "VND" })
+          .where(eq(companySettings.id, current.id))
+          .returning();
+        return updated;
+      }
+      return current;
+    }
+    const [created] = await tx.insert(companySettings).values({ name: "ANSER" }).returning();
+    return created;
+  });
 }
 
 export async function getCompanySettings() {
@@ -20,7 +39,7 @@ export async function updateCompanySettings(
     phone: string | null;
     email: string | null;
     taxCode: string | null;
-    currency: string;
+    currency: "VND";
   }>,
 ) {
   const current = await ensureCompanySettingsRow();
