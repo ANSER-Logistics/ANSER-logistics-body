@@ -2,7 +2,8 @@
 export function validStockQuantity(value: unknown, allowZero = false): boolean {
   if (typeof value !== "number" && typeof value !== "string") return false;
   const raw = String(value).trim();
-  if (!/^\d+(?:\.\d{1,3})?$/.test(raw)) return false;
+  // Nhận cả .5 và 2.7550, chỉ cho phép số 0 sau chữ số thập phân thứ ba.
+  if (!/^(?:\d+|\d*\.\d{1,3}0*)$/.test(raw)) return false;
   const amount = Number(raw);
   return amount < 1e11 && (allowZero || amount > 0);
 }
