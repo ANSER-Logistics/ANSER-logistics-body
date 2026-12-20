@@ -190,6 +190,12 @@ theo đúng triết lý đó thay vì thiết kế ban đầu từng yêu cầu 
   `n8n-nodes-base.emailSend` (`credentials.smtp.id`) của bất kỳ workflow **mới** nào được tạo qua
   `POST /api/automation/rules/deploy` sau đó — không cần vào n8n UI gán tay cho từng mẫu mới.
 
+**Điều chỉnh sau rà soát lần 4**
+
+- API low-stock gộp các rule khớp cùng sản phẩm và lấy ngưỡng cao nhất. Template cảnh báo tạo một email cho mỗi kho có dữ liệu; giữ đúng địa chỉ nhận theo warehouseId.
+- Chạy thử Welcome dùng N8N_NOTIFY_EMAIL. Thiếu email hoặc webhook URL trả 400. Nội dung văn bản được escape trước khi ghép HTML.
+- Workflow đang chạy trên n8n cần cập nhật code node theo JSON mới; deploy template hiện tái dùng workflow cùng tên.
+
 ### 4.3 Nhân sự & phân quyền
 
 **2 cấp** `role` trên `users` (`"staff" | "admin"`, mặc định `"staff"`) — đơn giản hơn
