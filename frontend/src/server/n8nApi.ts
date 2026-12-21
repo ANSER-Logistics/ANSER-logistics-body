@@ -20,6 +20,15 @@ export function isN8nApiConfigured() {
   return n8nConfig().configured;
 }
 
+export class N8nApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function n8nApiFetch(path: string, init?: RequestInit) {
   const { baseUrl, apiKey, configured } = n8nConfig();
   if (!configured) {
@@ -38,7 +47,8 @@ async function n8nApiFetch(path: string, init?: RequestInit) {
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(
+    throw new N8nApiError(
+      res.status,
       `n8n API lỗi ${res.status}${text ? `: ${text}` : ""} — kiểm tra lại Workflow ID đã liên kết và API key.`,
     );
   }

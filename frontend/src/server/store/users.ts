@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { users } from "@/server/db/schema";
 
@@ -24,6 +24,8 @@ export async function listUsers() {
   return db.select().from(users).orderBy(asc(users.firstName));
 }
 
+export class LastAdminError extends Error {}
+
 export async function updateUser(
   id: string,
   patch: Partial<{
@@ -37,12 +39,35 @@ export async function updateUser(
 ): Promise<User | undefined> {
   // Drizzle ném "No values to set" với .set({}) — patch rỗng thì trả bản ghi hiện tại thay vì 500.
   if (Object.values(patch).every((v) => v === undefined)) return findUserById(id);
-  const rows = await db.update(users).set(patch).where(eq(users.id, id)).returning();
-  return rows[0];
+  if (patch.role !== undefined) {
+    return db.transaction(async (tx) => {
+      // Hai thao tác giảm số admin phải xếp hàng, kể cả khi đụng hai dòng khác nhau.
+      await tx.execute(sql`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`);
+      const [target] = await tx.select().from(users).where(eq(users.id, id));
+      if (!target) return undefined;
+      if (target.role === "admin" && patch.role !== "admin") {
+        const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
+        if (admins.length <= 1) throw new LastAdminError("Không thể hạ quyền admin cuối cùng.");
+      }
+      const [updated] = await tx.update(users).set(patch).where(eq(users.id, id)).returning();
+      return updated;
+    });
+  }
+  const [updated] = await db.update(users).set(patch).where(eq(users.id, id)).returning();
+  return updated;
 }
 
 export async function deleteUser(id: string) {
-  await db.delete(users).where(eq(users.id, id));
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`);
+    const [target] = await tx.select().from(users).where(eq(users.id, id));
+    if (!target) return;
+    if (target.role === "admin") {
+      const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
+      if (admins.length <= 1) throw new LastAdminError("Không thể xoá admin cuối cùng.");
+    }
+    await tx.delete(users).where(eq(users.id, id));
+  });
 }
 
 export async function countAdmins() {

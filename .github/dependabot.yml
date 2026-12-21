@@ -1,0 +1,43 @@
+# Cập nhật phụ thuộc tự động có kiểm soát cho Body.
+# - `cooldown: 3` ngày: tránh gói vừa phát hành bị dính lỗi chuỗi cung ứng và khớp
+#   với chính sách tuổi gói 24h (`minimumReleaseAge`) của pnpm@11.2.2 trong CI.
+# - Bỏ qua nhảy bản major (Next.js, React, ESLint, TypeScript...): bản lớn nâng
+#   bằng tay kèm kiểm thử đầy đủ.
+# - `groups`: các gói phải cùng phiên bản thì nâng trong MỘT PR. React 19 báo lỗi khi
+#   `react` và `react-dom` lệch phiên bản (PR #119 từng nâng mỗi `react`).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      timezone: "Asia/Ho_Chi_Minh"
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "javascript"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      next:
+        patterns: ["next", "eslint-config-next", "@next/*"]
+      drizzle:
+        patterns: ["drizzle-orm", "drizzle-kit"]
+      # `@tailwindcss/postcss` 4.3.5 đòi đúng `tailwindcss` 4.3.5 (#126, #127 bị tách đôi).
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 2
+    labels: ["dependencies"]
+    groups:
+      actions:
+        patterns: ["*"]

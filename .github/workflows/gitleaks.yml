@@ -1,0 +1,35 @@
+name: Gitleaks
+
+# Quét bí mật (khoá API, token, DATABASE_URL, mật khẩu) trên toàn bộ lịch sử git
+# của repo công khai — đồng bộ với workflow quét của Brain.
+# Luôn bật `--redact` để log CI công khai không bao giờ in giá trị nghi ngờ.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  gitleaks:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        run: >-
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
+          detect --source=/repo --log-opts="--all" --redact --no-banner

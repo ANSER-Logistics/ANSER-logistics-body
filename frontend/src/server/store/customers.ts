@@ -74,6 +74,7 @@ export async function updateCustomer(
     taxCode: string | null;
   }>,
 ) {
+  if (Object.values(patch).every((v) => v === undefined)) return getCustomerById(id);
   const [customer] = await db.update(customers).set(patch).where(eq(customers.id, id)).returning();
   return customer;
 }

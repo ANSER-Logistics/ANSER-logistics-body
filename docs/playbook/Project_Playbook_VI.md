@@ -2,7 +2,7 @@
 
 > Bản dịch tiếng Việt của `docs/playbook/Project_Playbook.md`.
 > Cập nhật lần cuối 18/09/2026.
-> Tài liệu này không thay thế các tài liệu đánh số `0.`–`4.` bên dưới (trong `docs/decisions/`) — nó chỉ trỏ tới từng tài liệu, cho biết phần nào đã cũ, và bổ sung những gì xảy ra sau khi `4.` được viết lần cuối. 
+> Tài liệu này không thay thế các tài liệu đánh số `0.`–`4.` bên dưới (trong `docs/decisions/Database merge operation/`) — nó chỉ trỏ tới từng tài liệu, cho biết phần nào đã cũ, và bổ sung những gì xảy ra sau khi `4.` được viết lần cuối. 
 > Nếu bản này và bản tiếng Anh lệch nhau sau khi chỉnh sửa, coi bản tiếng Anh là gốc.
 
 ## 0. Cách dùng tài liệu này
@@ -31,13 +31,13 @@ backend riêng.
 
 | Tài liệu | Nhánh | Nội dung | Trạng thái |
 |---|---|---|---|
-| `docs/decisions/0. HA_TANG_VA_ERD.md` | cả hai | Hạ tầng gốc + ERD v3, đề xuất D1–D7 | Lịch sử |
-| `docs/decisions/1. ERD_Merge_Finalization_Strategy.md` | cả hai | Đề xuất gộp của tôi, M1–M6 | Lịch sử |
-| `docs/decisions/2. ERD_PHAN_HOI_VA_LUOC_DO.md` | cả hai | Phản hồi của đội dev, thêm B1–B7 | Lịch sử |
-| `docs/decisions/3. ERD_CHUAN.md` | cả hai | **ERD chuẩn** sau khi chạy dữ liệu MISA thật qua bộ nạp. Thêm C1/C2. Có kèm `schema.ts` mục tiêu đầy đủ, index, SQL đối chiếu. | **Đã cũ một phần** — xem §3.1 |
-| `docs/decisions/4. Database_Implementation_Documentation.md` | **chỉ có ở master** | Nhật ký triển khai từng bước cho Task 1–4 của ERD_CHUAN (migrate schema, kiểm tra constraint, sửa quy ước dấu trong `sales.ts`, `/api/inventory/reconcile`), kèm một đoạn nhìn lại ngắn cho Task 5, thêm ngày 18/09. | Chưa merge vào `feat/database-application` — đọc trên `master` |
-| `docs/decisions/evidence/all_constrain.json`, `docs/decisions/evidence/single_table_data_types_and_columns.json` | **chỉ có ở master** | Dữ liệu thô từ Neon (`pg_constraint`/`information_schema`) dùng để kiểm tra Task 2 ở trên | Tài liệu tham chiếu, không phải tài liệu sống |
-| `docs/decisions/5. Database_Session_Log.md` | nhánh này, chưa commit | Nhật ký phiên làm việc chi tiết: bug đã tìm/đã sửa, phát hiện khi nhập dữ liệu thật, danh sách việc còn mở theo thứ tự ưu tiên | Mọi thứ ở §5 đều lấy từ đây — đọc trực tiếp để biết chi tiết đầy đủ |
+| `docs/decisions/Database merge operation/0. HA_TANG_VA_ERD.md` | cả hai | Hạ tầng gốc + ERD v3, đề xuất D1–D7 | Lịch sử |
+| `docs/decisions/Database merge operation/1. ERD_Merge_Finalization_Strategy.md` | cả hai | Đề xuất gộp của tôi, M1–M6 | Lịch sử |
+| `docs/decisions/Database merge operation/2. ERD_PHAN_HOI_VA_LUOC_DO.md` | cả hai | Phản hồi của đội dev, thêm B1–B7 | Lịch sử |
+| `docs/decisions/Database merge operation/3. ERD_CHUAN.md` | cả hai | **ERD chuẩn** sau khi chạy dữ liệu MISA thật qua bộ nạp. Thêm C1/C2. Có kèm `schema.ts` mục tiêu đầy đủ, index, SQL đối chiếu. | **Đã cũ một phần** — xem §3.1 |
+| `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md` | **chỉ có ở master** | Nhật ký triển khai từng bước cho Task 1–4 của ERD_CHUAN (migrate schema, kiểm tra constraint, sửa quy ước dấu trong `sales.ts`, `/api/inventory/reconcile`), kèm một đoạn nhìn lại ngắn cho Task 5, thêm ngày 18/09. | Chưa merge vào `feat/database-application` — đọc trên `master` |
+| `docs/decisions/Database merge operation/evidence/all_constrain.json`, `docs/decisions/Database merge operation/evidence/single_table_data_types_and_columns.json` | **chỉ có ở master** | Dữ liệu thô từ Neon (`pg_constraint`/`information_schema`) dùng để kiểm tra Task 2 ở trên | Tài liệu tham chiếu, không phải tài liệu sống |
+| `docs/decisions/Database merge operation/5. Database_Session_Log.md` | nhánh này, chưa commit | Nhật ký phiên làm việc chi tiết: bug đã tìm/đã sửa, phát hiện khi nhập dữ liệu thật, danh sách việc còn mở theo thứ tự ưu tiên | Mọi thứ ở §5 đều lấy từ đây — đọc trực tiếp để biết chi tiết đầy đủ |
 | `docs/architecture/ARCHITECTURE.md` | nhánh này | Bản đồ đầy đủ từng file của app Next.js, luồng request, bảng hạn chế hiện tại | Còn hiện hành, tiếp tục dùng |
 | `src/server/db/schema.ts` | nhánh này | **Nguồn chuẩn xác nhất.** Đã vượt qua ERD_CHUAN — xem §3.1 | Luôn cập nhật |
 
@@ -149,7 +149,7 @@ erDiagram
 ```
 
 Toàn bộ lý do cho từng cột/ràng buộc (vì sao `quantity` có dấu, vì sao `NULL` khác `0` ở
-`cost`, vì sao có `linked_product_id`, v.v.) nằm trong `docs/decisions/3. ERD_CHUAN.md` §4 — vẫn đúng cho
+`cost`, vì sao có `linked_product_id`, v.v.) nằm trong `docs/decisions/Database merge operation/3. ERD_CHUAN.md` §4 — vẫn đúng cho
 mọi thứ nó đề cập. Đừng suy luận lại các quyết định đó; đọc trực tiếp.
 
 ### 3.1 Những chỗ `schema.ts` thực tế đã vượt qua `ERD_CHUAN`
@@ -169,14 +169,14 @@ không đổi phần lõi của schema ngoài các cột `0014` ở trên.
 
 ## 4. Quá trình đi đến đây (rút gọn)
 
-1. Hai bản ERD vẽ tay + `docs/decisions/0. HA_TANG_VA_ERD.md` (v3, D1–D7) cần được đối chiếu với `schema.ts`
-   thực tế → tôi viết `docs/decisions/1. ERD_Merge_Finalization_Strategy.md` (M1–M6).
+1. Hai bản ERD vẽ tay + `docs/decisions/Database merge operation/0. HA_TANG_VA_ERD.md` (v3, D1–D7) cần được đối chiếu với `schema.ts`
+   thực tế → tôi viết `docs/decisions/Database merge operation/1. ERD_Merge_Finalization_Strategy.md` (M1–M6).
 2. Đội dev đồng ý, thêm B1–B7 (quan trọng nhất là **B1**: `quantity` có dấu thay vì logic
-   cộng/trừ theo loại giao dịch không dấu) → `docs/decisions/2. ERD_PHAN_HOI_VA_LUOC_DO.md`.
+   cộng/trừ theo loại giao dịch không dấu) → `docs/decisions/Database merge operation/2. ERD_PHAN_HOI_VA_LUOC_DO.md`.
 3. Chạy dữ liệu MISA thật qua bộ nạp, phát sinh thêm 2 quyết định (C1 `linked_product_id`,
    C2 `allows_zero_value`) và xác nhận M3 (KHO KHUYẾN MẠI chỉ là nhãn ghi sổ — thực tế pilot
-   chạy một kho) → `docs/decisions/3. ERD_CHUAN.md`, **schema chuẩn**, kèm thứ tự triển khai 7 bước ở cuối.
-4. `docs/decisions/4. Database_Implementation_Documentation.md` (chỉ có ở master) thực hiện đúng thứ tự
+   chạy một kho) → `docs/decisions/Database merge operation/3. ERD_CHUAN.md`, **schema chuẩn**, kèm thứ tự triển khai 7 bước ở cuối.
+4. `docs/decisions/Database merge operation/4. Database_Implementation_Documentation.md` (chỉ có ở master) thực hiện đúng thứ tự
    đó, từng bước, kèm diff code thật:
    - **Task 1** — dán `schema.ts`, sinh `0012_misty_cammi.sql`, tự tay diff SQL sinh ra với
      source (drizzle-kit từng bị biết là bỏ sót `check()` constraint), tạo nhánh Neon `dev`
@@ -370,7 +370,7 @@ tính giá thật sự tính vào hoá đơn nên nằm ở backend tất địn
 
 1. Mới vào codebase, hoặc mới học lập trình? Đọc `docs/onboarding/Onboarding_Playbook.md`
    trước (cài đặt, cách code chia tầng, những điều không bao giờ làm).
-2. Đọc §1–§4 và §6 ở đây để nắm bức tranh toàn cảnh, rồi `docs/decisions/5. Database_Session_Log.md` để xem nhật ký
+2. Đọc §1–§4 và §6 ở đây để nắm bức tranh toàn cảnh, rồi `docs/decisions/Database merge operation/5. Database_Session_Log.md` để xem nhật ký
    chi tiết (sổ tay này chỉ lập mục lục cho nó).
 3. Chọn việc trong `docs/tasks/Backend_Task_Board_1Nov26.md`, và làm theo quy tắc phối hợp ở đó
    (tạo nhánh từ đâu, ai được tạo migration).

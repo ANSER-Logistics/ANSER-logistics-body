@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
+import { invoiceIdsInWarehouses } from "@/server/store/sales";
 import {
   inventoryTransactions,
   invoicePayments,
@@ -82,7 +83,7 @@ export async function searchInvoices(loc: KhoangTraCuu) {
   const dk: SQL[] = [];
   if (loc.tu) dk.push(gte(salesInvoices.createdAt, loc.tu));
   if (loc.truoc) dk.push(lt(salesInvoices.createdAt, loc.truoc));
-  if (loc.warehouseIds) dk.push(inArray(salesInvoices.warehouseId, loc.warehouseIds));
+  if (loc.warehouseIds) dk.push(inArray(salesInvoices.id, invoiceIdsInWarehouses(loc.warehouseIds)));
 
   const hoaDon = await db
     .select()

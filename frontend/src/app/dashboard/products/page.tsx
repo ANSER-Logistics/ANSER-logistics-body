@@ -145,7 +145,7 @@ function ProductsView() {
       name: form.name,
       categoryId: form.categoryId || null,
       unit: form.unit,
-      stock: Number(form.stock),
+      stock: form.stock,
       price: Number(form.price),
       cost: form.cost.trim() === "" ? null : Number(form.cost),
       warehouseId: form.warehouseId,
@@ -377,6 +377,8 @@ function ProductsView() {
                     required
                     type="number"
                     min={0}
+                    step={0.001}
+                    max={99999999999.999}
                     value={form.stock}
                     onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"

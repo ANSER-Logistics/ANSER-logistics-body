@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const raw = $input.first().json;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst name = body.name || '';\nconst notify_email = body.notify_email || '';\nconst html = `<h2>👋 Khách hàng mới!</h2><p>Tên: <b>${name}</b></p><p>SĐT: ${body.phone || 'Chưa có'}</p><p>Email: ${body.email || 'Chưa có'}</p><p>Địa chỉ: ${body.address || 'Chưa có'}</p>`;\nreturn [{ json: { name, notify_email, email_html: html } }];"
+        "jsCode": "const escapeHtml = value => String(value ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\").replace(/\\x27/g, \"&#39;\");\nconst raw = $input.first().json;\nconst body = (raw.body && typeof raw.body === 'object') ? raw.body : raw;\nconst name = body.name || '';\nconst notify_email = body.notify_email || '';\nconst html = `<h2>👋 Khách hàng mới!</h2><p>Tên: <b>${escapeHtml(name)}</b></p><p>SĐT: ${escapeHtml(body.phone || 'Chưa có')}</p><p>Email: ${escapeHtml(body.email || 'Chưa có')}</p><p>Địa chỉ: ${escapeHtml(body.address || 'Chưa có')}</p>`;\nreturn [{ json: { name, notify_email, email_html: html } }];"
       },
       "id": "nc-format",
       "name": "Tạo thông báo",

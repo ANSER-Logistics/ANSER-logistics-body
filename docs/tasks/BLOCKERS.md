@@ -1,6 +1,6 @@
 # BLOCKERS — việc đang chờ xác nhận
 
-> Cập nhật 26/10/2026
+> Cập nhật 19/12/2026
 > Danh sách những việc **không được tự quyết** khi code: đang chờ khách hàng (Hoàng Phát),
 > đội Brain, hoặc trưởng nhóm xác nhận. Mỗi mục ghi rõ **hiện tại code làm gì** trong lúc chờ.
 >
@@ -11,7 +11,7 @@ Ký hiệu nguồn:
 **[H11/10]** = buổi họp với công ty ngày 11/10/2026 (ghi chú họp lưu ngoài repo; nội dung
 **lẫn lộn** giữa thực tế Hoàng Phát và thông lệ chung của ngành — chưa điểm nào trong đó được
 coi là yêu cầu đã xác nhận).
-**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `docs/decisions/5. Database_Session_Log.md`.
+**[PB]** = `docs/playbook/Project_Playbook_VI.md`. **[CL]** = `docs/decisions/Database merge operation/5. Database_Session_Log.md`.
 
 ## 1. Giá bán & mức giá
 
@@ -63,7 +63,7 @@ coi là yêu cầu đã xác nhận).
 | # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
 |---|---|---|---|---|
 | S1 | **Quy chuẩn viết code** (`docs/standards/`, file riêng — chưa viết) | Trưởng nhóm + cả nhóm bàn | Theo `docs/onboarding/Onboarding_Playbook.md` §3.2 và §8 | Bàn 01/11/2026 |
-| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
+| S2 | `CLAUDE.md` cho AI assistant | Chốt: `AGENTS.md` ở gốc repo là nguồn quy tắc duy nhất, `CLAUDE.md` chỉ nạp lại file đó. Nhật ký cũ chuyển nguyên sang `docs/decisions/Database merge operation/5. Database_Session_Log.md` | 06/12/2026 (PR #8) |
 
 **Bản nháp S1 — gom từ những quy tắc đã có trong repo, để nhóm bàn, chưa phải quy chuẩn:**
 
@@ -83,6 +83,12 @@ coi là yêu cầu đã xác nhận).
 8. **Trước khi đẩy code**: `pnpm lint` và `npx tsc --noEmit` không lỗi.
 9. *Cần bàn thêm*: ngôn ngữ chú thích (Việt/Anh), quy ước đặt tên file, kiểm tra dữ liệu vào bằng
    `zod` (sau việc zod trên bảng việc), test bắt buộc tới đâu.
+
+## 7. Tính năng nhóm đề xuất, chờ khách đồng ý
+
+| # | Việc | Cần ai xác nhận | Trong lúc chờ, code làm gì | Nguồn |
+|---|---|---|---|---|
+| T1 | **Bản tin soát sổ hằng tuần qua email** (#72): tiền đang đọng ở đâu, phát hiện cần kế toán xem, phần chưa kiểm được. Khách **chưa yêu cầu**. Câu hỏi: (1) chú có muốn nhận không, nếu có thì mỗi tuần vào ngày nào; (2) gửi tới email nào, ngoài chú còn ai được nhận và xem (liên quan #69); (3) chú quan tâm nhất phần nào: tồn kho đọng, nợ quá hạn hay sai lệch sổ sách; (4) muốn đọc ngay trong email hay kèm file Word | Chú Quyết, hỏi ở buổi demo 27/12/2026 (Dgsonn, hoặc PCBoiz nếu Dgsonn vắng) | **Không code** cho tới khi có câu trả lời; nếu khách đồng ý thì làm sau giai đoạn đóng băng. Nợ quá hạn chỉ tính được khi hoá đơn có hạn trả, tức phụ thuộc C1 | #72 |
 
 ## Đã giải quyết
 

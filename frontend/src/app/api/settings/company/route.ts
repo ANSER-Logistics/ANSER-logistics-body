@@ -20,8 +20,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "Tên doanh nghiệp không được để trống." }, { status: 400 });
   }
 
-  if (body.currency !== undefined && !["VND", "USD"].includes(body.currency)) {
-    return NextResponse.json({ message: "Đơn vị tiền tệ không hợp lệ." }, { status: 400 });
+  if (body.currency !== undefined && body.currency !== "VND") {
+    return NextResponse.json({ message: "Hệ thống hiện chỉ hỗ trợ VND." }, { status: 400 });
   }
 
   const settings = await updateCompanySettings({
