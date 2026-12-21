@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser } from "@/server/session";
-import { applyCostImport, previewCostImport, type UnitCostRow } from "@/server/store/inventoryCostImport";
+import {
+  costPreviewId,
+  StaleCostPreviewError,
+  applyCostImport,
+  previewCostImport,
+  type UnitCostRow,
+} from "@/server/store/inventoryCostImport";
 
 /**
  * Nạp giá vốn từ bảng Tổng hợp N-X-T vào cột `products.cost`.
@@ -59,9 +65,19 @@ export async function POST(request: Request) {
     : undefined;
 
   if (dryRun) {
-    return NextResponse.json({ dryRun: true, preview: await previewCostImport(rows) });
+    const preview = await previewCostImport(rows);
+    return NextResponse.json({ dryRun: true, preview, previewId: costPreviewId(rows, preview) });
   }
 
-  const result = await applyCostImport(rows, { overwrite, productIds });
-  return NextResponse.json({ dryRun: false, ...result });
+  try {
+    if (typeof body.previewId !== "string") throw new StaleCostPreviewError();
+    const result = await applyCostImport(rows, { overwrite, productIds, previewId: body.previewId });
+    return NextResponse.json({ dryRun: false, ...result });
+  } catch (error) {
+    if (!(error instanceof StaleCostPreviewError)) throw error;
+    return NextResponse.json(
+      { error: "Dữ liệu đã thay đổi hoặc chưa được xem trước. Vui lòng xem lại giá vốn." },
+      { status: 409 },
+    );
+  }
 }
