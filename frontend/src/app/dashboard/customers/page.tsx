@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useDirectory } from "@/app/dashboard/useDirectory";
+import { FormEvent, useState } from "react";
 import DienTuHoaDon from "@/components/dashboard/DienTuHoaDon";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
 import { kiemMaSoThue } from "@/lib/maSoThue";
@@ -30,8 +31,6 @@ type FormState = {
 const emptyForm: FormState = { name: "", taxCode: "", phone: "", email: "", address: "", note: "" };
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<CustomerWithStats[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [original, setOriginal] = useState<CustomerWithStats | null>(null);
@@ -42,20 +41,7 @@ export default function CustomersPage() {
   const [canhBao, setCanhBao] = useState<string | null>(null);
   const mst = kiemMaSoThue(form.taxCode);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    const res = await fetch(`/api/customers?${params.toString()}`);
-    const data = await res.json();
-    setCustomers(data.customers ?? []);
-    setLoading(false);
-  }, [search]);
-
-  useEffect(() => {
-    const timeout = setTimeout(load, 250);
-    return () => clearTimeout(timeout);
-  }, [load]);
+  const { rows: customers, loading, error: listError, load } = useDirectory<CustomerWithStats>("customers", search);
 
   function openCreate() {
     setOriginal(null);
@@ -80,6 +66,7 @@ export default function CustomersPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
 
@@ -96,29 +83,33 @@ export default function CustomersPage() {
     }
     if (original) payload.expected = expected;
 
-    const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    try {
+      const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
 
-    setSubmitting(false);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.message ?? "Có lỗi xảy ra.");
+        return;
+      }
+      setCanhBao(data.warning ?? null);
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data.message ?? "Có lỗi xảy ra.");
-      return;
+      setModalOpen(false);
+      load();
+    } catch {
+      setError("Mất kết nối. Kiểm tra danh sách trước khi gửi lại để tránh lưu trùng.");
+    } finally {
+      setSubmitting(false);
     }
-    setCanhBao(data.warning ?? null);
-
-    setModalOpen(false);
-    await load();
   }
 
   async function handleDelete(id: string) {
     if (!confirm("Xoá khách hàng này? Lịch sử hoá đơn cũ vẫn được giữ lại.")) return;
     await fetch(`/api/customers/${id}`, { method: "DELETE" });
-    await load();
+    load();
   }
 
   return (
@@ -154,6 +145,15 @@ export default function CustomersPage() {
       />
 
       <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
+        {listError && (
+          <p role="alert" className="text-red-400">
+            {listError}{" "}
+            <button type="button" onClick={load} className="underline">
+              Thử lại
+            </button>
+          </p>
+        )}
+        {loading && <p role="status">Đang tải danh sách…</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -167,7 +167,7 @@ export default function CustomersPage() {
               </tr>
             </thead>
             <tbody>
-              {!loading && customers.length === 0 && (
+              {!loading && !listError && customers.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-5 py-8 text-center text-zinc-500">
                     Chưa có khách hàng nào.
@@ -226,93 +226,99 @@ export default function CustomersPage() {
           <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-bold">{editingId ? "Sửa khách hàng" : "Thêm khách hàng"}</h2>
-              <button onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-zinc-400 hover:text-white">
+              <button
+                disabled={submitting}
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+              >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+            <form onSubmit={handleSubmit}>
+              <fieldset disabled={submitting} className="flex flex-col gap-4">
+                {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
 
-              <DienTuHoaDon dangCo={form} dien={(moi) => setForm((f) => ({ ...f, ...moi }))} />
+                <DienTuHoaDon dangCo={form} dien={(moi) => setForm((f) => ({ ...f, ...moi }))} />
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên khách hàng</label>
-                <input
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="mst" className="mb-1.5 block text-xs font-semibold text-zinc-400">
-                  Mã số thuế (tuỳ chọn)
-                </label>
-                <input
-                  id="mst"
-                  inputMode="numeric"
-                  value={form.taxCode}
-                  onChange={(e) => setForm((f) => ({ ...f, taxCode: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-                {mst.chuan ? (
-                  <p
-                    className={`mt-1.5 text-xs ${
-                      mst.hopLe === false ? "text-red-400" : mst.hopLe ? "text-emerald-400" : "text-amber-300"
-                    }`}
-                  >
-                    {mst.hopLe ? "Đúng số kiểm tra (chưa tra xem doanh nghiệp còn hoạt động)." : mst.lyDo}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên khách hàng</label>
                   <input
-                    value={form.phone}
-                    onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                 </div>
+
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                  <label htmlFor="mst" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Mã số thuế (tuỳ chọn)
+                  </label>
                   <input
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                    id="mst"
+                    inputMode="numeric"
+                    value={form.taxCode}
+                    onChange={(e) => setForm((f) => ({ ...f, taxCode: e.target.value }))}
+                    className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                  />
+                  {mst.chuan ? (
+                    <p
+                      className={`mt-1.5 text-xs ${
+                        mst.hopLe === false ? "text-red-400" : mst.hopLe ? "text-emerald-400" : "text-amber-300"
+                      }`}
+                    >
+                      {mst.hopLe ? "Đúng số kiểm tra (chưa tra xem doanh nghiệp còn hoạt động)." : mst.lyDo}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                    <input
+                      value={form.phone}
+                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Địa chỉ (tuỳ chọn)</label>
+                  <input
+                    value={form.address}
+                    onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Địa chỉ (tuỳ chọn)</label>
-                <input
-                  value={form.address}
-                  onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú (tuỳ chọn)</label>
+                  <input
+                    value={form.note}
+                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                    className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú (tuỳ chọn)</label>
-                <input
-                  value={form.note}
-                  onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-              >
-                {submitting ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Tạo khách hàng"}
-              </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  {submitting ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Tạo khách hàng"}
+                </button>
+              </fieldset>
             </form>
           </div>
         </div>
