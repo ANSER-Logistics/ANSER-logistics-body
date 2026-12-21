@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "@/components/dashboard/icons";
 import InventoryAuditPanel from "@/components/dashboard/InventoryAuditPanel";
 import LichSuPhieu from "@/components/dashboard/LichSuPhieu";
@@ -56,27 +56,54 @@ export default function InventoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Bộ chọn kho là tính năng riêng của trang này — lấy danh sách kho + mặc định chọn tất cả.
+  const revision = useRef(0);
+  const [loadError, setLoadError] = useState(false);
+  function changeWarehouses(ids: string[]) {
+    revision.current++;
+    setProducts([]);
+    setLoadError(false);
+    setForm(emptyForm);
+    setSelectedWarehouseIds(ids);
+  }
+
+  const [warehouseStatus, setWarehouseStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
-      const res = await fetch("/api/warehouses");
-      const data = await res.json();
-      const list: Warehouse[] = data.warehouses ?? [];
-      setWarehouses(list);
-      setSelectedWarehouseIds(list.map((w) => w.id));
+      try {
+        const res = await fetch("/api/warehouses", { signal });
+        if (!res.ok) throw new Error();
+        const { warehouses: list } = await res.json();
+        if (!Array.isArray(list)) throw new Error();
+        if (signal.aborted) return;
+        setWarehouses(list);
+        changeWarehouses(list.map((w: Warehouse) => w.id));
+        setWarehouseStatus("ready");
+      } catch {
+        if (!signal.aborted) setWarehouseStatus("error");
+      }
     })();
-  }, []);
+    return () => controller.abort();
+  }, [attempt]);
 
   const load = useCallback(async () => {
     if (selectedWarehouseIds.length === 0) return;
-    const warehouseQuery = `warehouseIds=${selectedWarehouseIds.join(",")}`;
-    const productsRes = await fetch(`/api/products?${warehouseQuery}`);
-    const productsData = await productsRes.json();
-    const nextProducts: Product[] = productsData.products ?? [];
-    setProducts(nextProducts);
-    setForm((f) =>
-      nextProducts.some((p) => p.id === f.productId) ? f : { ...f, productId: nextProducts[0]?.id ?? "" },
-    );
+    const request = ++revision.current;
+    setLoadError(false);
+    setProducts([]);
+    try {
+      const res = await fetch(`/api/products?warehouseIds=${selectedWarehouseIds.join(",")}`);
+      if (!res.ok) throw new Error("Không tải được sản phẩm");
+      const data = await res.json();
+      if (request !== revision.current) return;
+      const visible: Product[] = data.products.filter((p: Product) => selectedWarehouseIds.includes(p.warehouseId));
+      setProducts(visible);
+      setForm({ ...emptyForm, productId: visible[0]?.id ?? "" });
+    } catch {
+      if (request === revision.current) setLoadError(true);
+    }
   }, [selectedWarehouseIds]);
 
   useEffect(() => {
@@ -101,12 +128,8 @@ export default function InventoryPage() {
     setModalOpen(true);
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-
-    const res = await fetch("/api/inventory/transactions", {
+  function sendTransaction() {
+    return fetch("/api/inventory/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -120,23 +143,65 @@ export default function InventoryPage() {
         note: form.note || undefined,
       }),
     });
+  }
 
-    setSubmitting(false);
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.message ?? "Có lỗi xảy ra.");
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    if (!products.some((p) => p.id === form.productId && selectedWarehouseIds.includes(p.warehouseId))) {
+      setError("Chọn lại sản phẩm thuộc kho hiện tại.");
       return;
     }
+    setSubmitting(true);
+    try {
+      setError(null);
 
-    setForm((f) => ({ ...f, quantity: "1", unitCost: "", counterparty: "", note: "" }));
-    setModalOpen(false);
-    setSoPhieuMoi((n) => n + 1);
-    await load();
+      const res = await sendTransaction();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? "Có lỗi xảy ra.");
+        return;
+      }
+
+      setForm((f) => ({ ...f, quantity: "1", unitCost: "", counterparty: "", note: "" }));
+      setModalOpen(false);
+      setSoPhieuMoi((n) => n + 1);
+      await load();
+    } catch {
+      setError("Mất kết nối. Kiểm tra lịch sử phiếu trước khi gửi lại để tránh ghi trùng.");
+    } finally {
+      setSubmitting(false);
+    }
   }
+
+  if (warehouseStatus === "loading") return <p role="status">Đang tải danh sách kho…</p>;
+  if (warehouseStatus === "error")
+    return (
+      <p role="alert">
+        Không tải được danh sách kho.{" "}
+        <button
+          type="button"
+          className="underline"
+          onClick={() => {
+            setWarehouseStatus("loading");
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Thử lại
+        </button>
+      </p>
+    );
 
   return (
     <div className="flex flex-col gap-6">
+      {loadError && (
+        <p role="alert">
+          Chưa tải được sản phẩm.{" "}
+          <button type="button" onClick={load}>
+            Thử lại
+          </button>
+        </p>
+      )}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold">Quản lý kho</h1>
@@ -148,11 +213,12 @@ export default function InventoryPage() {
           <WarehouseSwitcher
             warehouses={warehouses}
             selectedIds={selectedWarehouseIds}
-            onChange={setSelectedWarehouseIds}
+            onChange={changeWarehouses}
             onWarehouseCreated={handleWarehouseCreated}
             onWarehouseUpdated={handleWarehouseUpdated}
           />
           <button
+            disabled={!products.length || submitting}
             onClick={openCreate}
             className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5"
           >
@@ -265,7 +331,15 @@ export default function InventoryPage() {
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-bold">Tạo phiếu</h2>
-              <button onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-zinc-400 hover:text-white">
+              <button
+                disabled={submitting}
+                aria-label="Đóng phiếu"
+                onClick={() => {
+                  setForm({ ...emptyForm, productId: products[0]?.id ?? "" });
+                  setModalOpen(false);
+                }}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+              >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
@@ -301,12 +375,12 @@ export default function InventoryPage() {
                 <select
                   required
                   value={form.productId}
-                  onChange={(e) => setForm((f) => ({ ...f, productId: e.target.value }))}
+                  onChange={(e) => setForm({ ...emptyForm, type: form.type, productId: e.target.value })}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.code} · {p.name} (tồn: {p.stock} {p.unit})
+                      {warehouseName(p.warehouseId)} · {p.code} · {p.name} (tồn: {p.stock} {p.unit})
                     </option>
                   ))}
                 </select>

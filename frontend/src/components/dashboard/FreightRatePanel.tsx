@@ -1,8 +1,10 @@
 "use client";
 
+import { carrierKey } from "@/lib/carrierKey";
 import { useState } from "react";
 import FindingList, { TuChoiKiem } from "@/components/dashboard/FindingList";
 import FreightRateResult from "@/components/dashboard/FreightRateResult";
+import { useFreightComparison } from "@/components/dashboard/useFreightComparison";
 import { docSoGio } from "@/lib/soGio.mjs";
 import type { BrainRateComparison, BrainRateImport } from "@/server/brain";
 
@@ -49,9 +51,18 @@ export default function FreightRatePanel() {
     ngay: "",
     biDanh: "",
   });
-  const [kq, setKq] = useState<BrainRateComparison | null>(null);
+  const { kq, startComparison, clearComparison } = useFreightComparison();
   const [loi, setLoi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function invalidateComparison() {
+    clearComparison();
+    setLoi(null);
+  }
+  function changeQuery(next: typeof hoi) {
+    invalidateComparison();
+    setHoi(next);
+  }
 
   const dong = daNap.flatMap((t) => t.dong);
   const diaDanh = (truong: "diem_di" | "diem_den") => [...new Set(dong.map((d) => d[truong]))].sort();
@@ -84,12 +95,16 @@ export default function FreightRatePanel() {
         return;
       }
       const d = (await r.json()) as BrainRateImport;
-      // Cùng tên tệp và nhà xe thì thay bản cũ, không cộng đôi.
+      const nhaXe = carrierKey(khai.carrier, d.dong);
+      if (!d.ok || !nhaXe) {
+        setLoi(d.ly_do || "Chưa xác định được nhà xe. Điền tên nhà xe rồi nạp lại.");
+        return;
+      }
       setDaNap((cu) => [
-        ...cu.filter((t) => !(t.ten === tep.name && t.nhaXe === khai.carrier)),
-        { ...d, ten: tep.name, nhaXe: khai.carrier },
+        ...cu.filter((t) => !(t.ten === tep.name && t.nhaXe === nhaXe)),
+        { ...d, ten: tep.name, nhaXe },
       ]);
-      setKq(null);
+      clearComparison();
     } catch (e) {
       setLoi(e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,7 +113,7 @@ export default function FreightRatePanel() {
   };
 
   const so = async () => {
-    setKq(null);
+    const request = startComparison();
     // Không điền 0 khi không đọc được: 0 giờ chờ là "không tốn phí lưu ca" và làm bảng xếp hạng sai mà không báo.
     const gioCho = docSoGio(hoi.gio_cho);
     if (gioCho === null) {
@@ -128,10 +143,15 @@ export default function FreightRatePanel() {
           bi_danh: biDanh,
         }),
       });
-      if (r.ok) setKq((await r.json()) as BrainRateComparison);
-      else setLoi(await docLoi(r));
+      if (!r.ok) {
+        const error = await docLoi(r);
+        if (request.isCurrent()) setLoi(error);
+        return;
+      }
+      const result: BrainRateComparison = await r.json();
+      request.complete(result);
     } catch (e) {
-      setLoi(e instanceof Error ? e.message : String(e));
+      if (request.isCurrent()) setLoi(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -143,7 +163,7 @@ export default function FreightRatePanel() {
       <input
         className={O_NHAP}
         value={hoi[truong]}
-        onChange={(e) => setHoi({ ...hoi, [truong]: e.target.value })}
+        onChange={(e) => changeQuery({ ...hoi, [truong]: e.target.value })}
         {...them}
       />
     </label>
@@ -220,11 +240,13 @@ export default function FreightRatePanel() {
 
       {daNap.map((t) => (
         <section
-          key={`${t.ten}-${t.nhaXe}`}
+          key={JSON.stringify([t.ten, t.nhaXe, t.ok])}
           className="space-y-2 rounded-xl border border-white/[0.08] bg-black/20 p-4"
         >
           <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-semibold text-zinc-100">{t.ten}</span>
+            <span className="font-semibold text-zinc-100">
+              {t.ten} · {t.nhaXe}
+            </span>
             <span className={t.ok ? "text-zinc-400" : "text-amber-300"}>
               {t.ok ? `${t.dong.length} dòng giá` : t.ly_do}
             </span>
@@ -233,7 +255,7 @@ export default function FreightRatePanel() {
               className="text-xs text-zinc-500 hover:text-red-300"
               onClick={() => {
                 setDaNap((cu) => cu.filter((x) => x !== t));
-                setKq(null);
+                invalidateComparison();
               }}
             >
               Bỏ tệp
@@ -273,7 +295,7 @@ export default function FreightRatePanel() {
               <select
                 className={O_NHAP}
                 value={hoi.don_vi}
-                onChange={(e) => setHoi({ ...hoi, don_vi: e.target.value })}
+                onChange={(e) => changeQuery({ ...hoi, don_vi: e.target.value })}
               >
                 <option value="chuyen">Một chuyến</option>
                 <option value="tan">Một tấn</option>
@@ -289,7 +311,7 @@ export default function FreightRatePanel() {
               className={O_NHAP}
               rows={2}
               value={hoi.biDanh}
-              onChange={(e) => setHoi({ ...hoi, biDanh: e.target.value })}
+              onChange={(e) => changeQuery({ ...hoi, biDanh: e.target.value })}
             />
           </label>
           <button

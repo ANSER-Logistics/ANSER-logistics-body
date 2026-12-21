@@ -81,6 +81,19 @@ describe("dữ liệu biểu mẫu lấy từ database", () => {
     );
   });
 
+  it("không suy ra công nợ từ hoá đơn chưa đặt hạn, vẫn cho lập biên bản giao nhận", async () => {
+    const { hd, khach } = await gieo();
+    for (const customerId of [null, khach.id]) {
+      const h = await hd(customerId, 100000, null);
+      await expect(duLieuBieuMau({ mau: "de_nghi_thanh_toan", invoiceId: h.id })).rejects.toThrow("chưa theo dõi");
+      await expect(duLieuBieuMau({ mau: "bien_ban_giao_nhan", invoiceId: h.id })).resolves.toMatchObject({
+        tong: 100000,
+      });
+      if (!customerId)
+        await expect(duLieuBieuMau({ mau: "doi_chieu_cong_no", invoiceId: h.id })).rejects.toThrow("chưa theo dõi");
+    }
+  });
+
   it("đề nghị thanh toán: đã thu lấy từ sổ thanh toán", async () => {
     const { khach, hd } = await gieo();
     const h = await hd(khach.id, 1000, HAN);

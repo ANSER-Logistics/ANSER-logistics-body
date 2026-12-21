@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { dauNgayVN } from "@/lib/ngayVN";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
 import { getInvoiceDetail } from "@/server/store/history";
-import { InvoiceNotFoundError, setDueDate } from "@/server/store/receivables";
+import { InvalidDueDateError, InvoiceNotFoundError, setDueDate } from "@/server/store/receivables";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +36,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   try {
     return NextResponse.json({ invoice: await setDueDate(id, han) });
   } catch (error) {
+    if (error instanceof InvalidDueDateError) return NextResponse.json({ message: error.message }, { status: 400 });
     if (error instanceof InvoiceNotFoundError) {
       return NextResponse.json({ message: error.message }, { status: 404 });
     }

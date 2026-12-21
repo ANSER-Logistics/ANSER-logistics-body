@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { lienKetAnToan } from "@/lib/lienKetAnToan";
 import type { BrainLegalDocument, BrainLegalUpdates } from "@/server/brain";
 
@@ -60,7 +60,13 @@ export default function LegalUpdatesPanel() {
   const [chiLienQuan, setChiLienQuan] = useState(true);
   const [bayGio, setBayGio] = useState(0);
 
+  const checking = useRef(false);
+  const latest = useRef<number | null>(null);
+
   const kiem = useCallback(async (lamMoi: boolean) => {
+    // Bộ hẹn giờ vẫn chạy khi người dùng bấm Kiểm ngay.
+    if (checking.current) return;
+    checking.current = true;
     setBusy(true);
     try {
       const r = await fetch("/api/ai/legal-updates", {
@@ -76,11 +82,22 @@ export default function LegalUpdatesPanel() {
         setLoi(noiHong ? "chưa nối được dịch vụ đọc văn bản." : (d.detail ?? d.error ?? `Lỗi ${r.status}`));
         return;
       }
+      const time = Date.parse(d.kiem_luc);
+      if (!Number.isFinite(time) || !Array.isArray(d.van_ban) || !Array.isArray(d.nguon) || !Array.isArray(d.luu_y)) {
+        setLoi("Dữ liệu kiểm tra không hợp lệ.");
+        return;
+      }
+      if (latest.current !== null && time < latest.current) {
+        setLoi("Dịch vụ trả về bản cũ hơn.");
+        return;
+      }
+      latest.current = time;
       setData(d as BrainLegalUpdates);
       setLoi(null);
     } catch (e) {
       setLoi(e instanceof Error ? e.message : String(e));
     } finally {
+      checking.current = false;
       setBayGio(Date.now());
       setBusy(false);
     }

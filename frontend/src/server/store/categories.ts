@@ -29,32 +29,36 @@ export class EmptyCategoryNameError extends Error {
   }
 }
 
-export async function getOrCreateCategoryByName(name: string): Promise<Category> {
+export async function getOrCreateCategoryByName(
+  name: string,
+  runner: Pick<typeof db, "select" | "insert"> = db,
+): Promise<Category> {
   const normalized = normalizeCategoryName(name);
   // "   " chuẩn hoá thành "" — không chặn ở đây thì thành một danh mục không tên.
   if (!normalized) throw new EmptyCategoryNameError();
 
-  const existing = await db
-    .select()
-    .from(categories)
-    .where(sql`lower(${categories.name}) = lower(${normalized})`)
-    .limit(1);
-  if (existing[0]) return existing[0];
+  const find = async () =>
+    (
+      await runner
+        .select()
+        .from(categories)
+        .where(sql`lower(${categories.name}) = lower(${normalized})`)
+        .limit(1)
+    )[0];
+  const existing = await find();
+  if (existing) return existing;
 
+  // ON CONFLICT giữ transaction dùng được nếu request khác vừa tạo cùng tên.
   try {
-    const inserted = await db.insert(categories).values({ name: normalized }).returning();
-    return inserted[0];
-  } catch {
-    // Lost the race: another request inserted the same name (case-insensitively)
-    // between our SELECT and INSERT. Re-select instead of surfacing the constraint error.
-    const retry = await db
-      .select()
-      .from(categories)
-      .where(sql`lower(${categories.name}) = lower(${normalized})`)
-      .limit(1);
-    if (retry[0]) return retry[0];
-    throw new Error(`Không thể tạo hoặc tìm danh mục: ${normalized}`);
+    const [inserted] = await runner.insert(categories).values({ name: normalized }).onConflictDoNothing().returning();
+    if (inserted) return inserted;
+  } catch (error) {
+    // Giữ thông báo của store và giữ cause để route nhận biết lỗi transaction.
+    throw new Error("Không thể tạo hoặc tìm danh mục: " + normalized, { cause: error });
   }
+  const retry = await find();
+  if (retry) return retry;
+  throw new Error(`Không thể tạo hoặc tìm danh mục: ${normalized}`);
 }
 
 export async function seedCategories(): Promise<Category[]> {

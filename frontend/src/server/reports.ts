@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { categories, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
 import { evaluateAlerts } from "@/server/store/automation";
@@ -6,7 +6,7 @@ import { listCategories } from "@/server/store/categories";
 import { listProducts } from "@/server/store/products";
 import { invoiceIdsInWarehouses, invoiceInWarehouses, listInvoices } from "@/server/store/sales";
 import { listWarehouses } from "@/server/store/warehouses";
-import { DAY_MS, vnDisplayDate, vnStartOfDay, vnWeekday } from "@/server/vnTime";
+import { DAY_MS, vnDisplayDate, vnIsoDate, vnStartOfDay, vnStartOfDayMonthsAgo, vnWeekday } from "@/server/vnTime";
 
 const WEEKDAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
@@ -201,6 +201,7 @@ export type SalesReportPeriod = "day" | "week" | "month";
 // /api/n8n/internal/daily-sales.
 export async function getSalesReportForPeriod(period: SalesReportPeriod) {
   const since = new Date();
+  let until: Date | undefined;
   let periodLabel: string;
 
   if (period === "day") {
@@ -210,38 +211,41 @@ export async function getSalesReportForPeriod(period: SalesReportPeriod) {
     since.setTime(since.getTime() - 7 * DAY_MS);
     periodLabel = `7 ngày qua (từ ${vnDisplayDate(since)})`;
   } else {
-    since.setTime(since.getTime() - 30 * DAY_MS);
-    periodLabel = `30 ngày qua (từ ${vnDisplayDate(since)})`;
+    until = new Date(vnIsoDate(since).slice(0, 7) + "-01T00:00:00+07:00");
+    since.setTime(vnStartOfDayMonthsAgo(until, 1).getTime());
+    const [year, month] = vnIsoDate(since).split("-");
+    periodLabel = `Tháng ${month}/${year}`;
   }
 
-  const invoices = await db
+  const periodInvoices = db
     .select({ id: salesInvoices.id, total: salesInvoices.total })
     .from(salesInvoices)
-    .where(gte(salesInvoices.createdAt, since));
+    .where(and(gte(salesInvoices.createdAt, since), until ? lt(salesInvoices.createdAt, until) : undefined));
 
-  const totalOrders = invoices.length;
-  const totalRevenue = invoices.reduce((s, inv) => s + inv.total, 0);
+  const scoped = periodInvoices.as("period_invoices");
+  const [{ totalOrders, totalRevenue }] = await db
+    .select({
+      totalOrders: sql`count(*)`.mapWith(Number),
+      totalRevenue: sql`coalesce(sum(${scoped.total}),0)`.mapWith(Number),
+    })
+    .from(scoped);
 
-  const invoiceIds = invoices.map((inv) => inv.id);
-  const topProductsRaw =
-    invoiceIds.length === 0
-      ? []
-      : await db
-          .select({
-            productName: salesInvoiceItems.productName,
-            // quantity là numeric(14,3) — KHÔNG cast ::integer, sẽ cắt mất phần lẻ (vd bán
-            // theo kg/lít). Driver pg trả numeric dạng string, chuyển bằng Number() bên dưới.
-            qtySold: sql<string>`sum(${salesInvoiceItems.quantity})`,
-            revenue: sql<number>`sum(${salesInvoiceItems.lineTotal})`.mapWith(Number),
-          })
-          .from(salesInvoiceItems)
-          .where(inArray(salesInvoiceItems.invoiceId, invoiceIds))
-          .groupBy(salesInvoiceItems.productName)
-          .orderBy(desc(sql`sum(${salesInvoiceItems.lineTotal})`))
-          .limit(5);
-
-  const topProducts = topProductsRaw.map((p) => ({ ...p, qtySold: Number(p.qtySold) }));
-
+  // Dùng thông tin lúc bán, kể cả khi sản phẩm đã bị xoá.
+  const items = salesInvoiceItems;
+  const revenue = sql`sum(${items.lineTotal})`.mapWith(Number);
+  const topProducts = await db
+    .select({
+      productId: items.productId,
+      productName: items.productName,
+      unit: items.unit,
+      qtySold: sql`sum(${items.quantity})`.mapWith(Number),
+      revenue,
+    })
+    .from(items)
+    .innerJoin(scoped, eq(scoped.id, items.invoiceId))
+    .groupBy(items.productId, items.productName, items.unit)
+    .orderBy(desc(revenue), items.productName, items.unit, items.productId)
+    .limit(5);
   return {
     periodLabel,
     totalOrders,

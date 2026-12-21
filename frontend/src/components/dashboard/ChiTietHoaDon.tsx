@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RECEIVABLES_CHANGED } from "@/lib/receivablesEvents";
 import { XIcon } from "@/components/dashboard/icons";
 import NutBieuMau from "@/components/dashboard/NutBieuMau";
 import ThanhToanHoaDon from "@/components/dashboard/ThanhToanHoaDon";
@@ -23,6 +24,8 @@ export default function ChiTietHoaDon({
   const [loi, setLoi] = useState<string | null>(null);
 
   const tai = useCallback(async () => {
+    setData(null);
+    setLoi(null);
     try {
       const r = await fetch(`/api/sales/invoices/${id}`, { cache: "no-store" });
       const d = await r.json();
@@ -57,7 +60,14 @@ export default function ChiTietHoaDon({
           </button>
         </div>
 
-        {loi ? <p className="text-sm text-red-400">{loi}</p> : null}
+        {loi ? (
+          <div role="alert" className="text-sm text-red-400">
+            <p>{loi}</p>
+            <button type="button" onClick={tai} className="mt-2 underline">
+              Tải lại hoá đơn
+            </button>
+          </div>
+        ) : null}
         {!data && !loi ? <p className="text-sm text-zinc-500">Đang tải…</p> : null}
 
         {data ? (
@@ -65,7 +75,7 @@ export default function ChiTietHoaDon({
             <div className="text-sm">
               <p className="font-semibold text-white">{data.invoice.customerName}</p>
               <p className="text-zinc-500">
-                {new Date(data.invoice.createdAt).toLocaleString("vi-VN")}
+                {new Date(data.invoice.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                 {data.invoice.note ? ` · ${data.invoice.note}` : ""}
               </p>
             </div>
@@ -98,10 +108,12 @@ export default function ChiTietHoaDon({
               <span className="font-bold text-emerald-400">{vnd(data.invoice.total)}</span>
             </p>
             <div className="flex flex-wrap items-start gap-3">
-              <NutBieuMau
-                nhan="Đề nghị thanh toán (.docx)"
-                yeuCau={() => ({ mau: "de_nghi_thanh_toan", invoiceId: data.invoice.id })}
-              />
+              {data.invoice.dueDate ? (
+                <NutBieuMau
+                  nhan="Đề nghị thanh toán (.docx)"
+                  yeuCau={() => ({ mau: "de_nghi_thanh_toan", invoiceId: data.invoice.id })}
+                />
+              ) : null}
               <NutBieuMau
                 nhan="Biên bản giao nhận (.docx)"
                 yeuCau={() => ({ mau: "bien_ban_giao_nhan", invoiceId: data.invoice.id })}
@@ -117,8 +129,9 @@ export default function ChiTietHoaDon({
               key={`${data.invoice.id}-${data.payments.length}-${String(data.invoice.dueDate)}`}
               data={data}
               taiLai={async () => {
-                await tai();
+                window.dispatchEvent(new Event(RECEIVABLES_CHANGED));
                 khiDoi?.();
+                await tai();
               }}
             />
           </div>

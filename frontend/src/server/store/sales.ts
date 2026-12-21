@@ -1,6 +1,7 @@
+import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { employees, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
+import { inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
 import { InsufficientStockError } from "@/server/store/inventory";
 
 export type SalesInvoice = typeof salesInvoices.$inferSelect;
@@ -9,6 +10,10 @@ export type SalesInvoiceItem = typeof salesInvoiceItems.$inferSelect;
 export class CrossWarehouseError extends Error {}
 export class NoItemError extends Error {}
 export class ProductNotFoundError extends Error {}
+export class InvoiceAmountError extends Error {}
+
+// Cột tiền là `bigint` đọc ra `number` (mode "number") — khớp giới hạn `tienAnToan` trong schema.ts.
+const MAX_SAFE_VND = Number.MAX_SAFE_INTEGER;
 
 /**
  * Điều kiện "hoá đơn thuộc một trong các kho này", theo kho LÚC BÁN.
@@ -77,7 +82,11 @@ export async function createInvoice(input: {
   // Merge duplicate product lines so stock is checked against the combined quantity.
   const quantityByProduct = new Map<string, number>();
   for (const item of input.items) {
-    quantityByProduct.set(item.productId, (quantityByProduct.get(item.productId) ?? 0) + item.quantity);
+    if (!validSalesQuantity(item.quantity)) throw new RangeError("Số lượng bán không hợp lệ.");
+    quantityByProduct.set(
+      item.productId,
+      (quantityByProduct.get(item.productId) ?? 0) + Math.round(item.quantity * 1000),
+    );
   }
 
   // .transaction: A function to tell Drizzle to execute everthing inside as one database transaction
@@ -95,7 +104,9 @@ export async function createInvoice(input: {
       warehouseId: string;
     }[] = [];
 
-    for (const [productId, quantity] of quantityByProduct) {
+    const lockedProducts = new Map<string, typeof products.$inferSelect>();
+    for (const [productId, thousandths] of quantityByProduct) {
+      const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {
         throw new ProductNotFoundError("Không tìm thấy sản phẩm.");
@@ -103,6 +114,18 @@ export async function createInvoice(input: {
       if (product.stock < quantity) {
         throw new InsufficientStockError(
           `Tồn kho không đủ cho ${product.name}: còn ${product.stock}, yêu cầu ${quantity}.`,
+        );
+      }
+      lockedProducts.set(productId, product);
+    }
+
+    for (const { productId, quantity } of input.items) {
+      const product = lockedProducts.get(productId)!;
+      const lineTotal = salesLineTotal(product.price, quantity);
+      // Kiểm từng dòng: một dòng có tiền không được che dòng 0₫ (AGENTS.md, quy tắc 8).
+      if (lineTotal <= 0) {
+        throw new InvoiceAmountError(
+          `Dòng "${product.name}" có thành tiền làm tròn ra 0₫. Kiểm tra lại đơn giá hoặc số lượng.`,
         );
       }
       lineItems.push({
@@ -117,7 +140,7 @@ export async function createInvoice(input: {
         // `null` giữ nguyên là chưa biết, không quy về 0.
         unitCost: product.cost ?? null,
         quantity,
-        lineTotal: product.price * quantity,
+        lineTotal,
         warehouseId: product.warehouseId,
       });
     }
@@ -140,6 +163,12 @@ export async function createInvoice(input: {
     const warehouseId = [...distinctWarehouses][0];
 
     const total = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    // Mọi dòng đều > 0 nên tổng chặn được cả từng dòng; kiểm trước khi ghi để không mất chính xác hoặc lỗi check constraint.
+    if (!Number.isSafeInteger(total)) {
+      throw new InvoiceAmountError(
+        `Tổng hoá đơn ${total.toLocaleString("vi-VN")}₫ vượt mức tối đa hệ thống ghi được (${MAX_SAFE_VND.toLocaleString("vi-VN")}₫). Tách thành nhiều hoá đơn.`,
+      );
+    }
 
     const [invoice] = await tx
       .insert(salesInvoices)

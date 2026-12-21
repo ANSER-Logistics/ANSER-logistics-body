@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { users } from "@/server/db/schema";
 
@@ -36,9 +36,14 @@ export async function updateUser(
     role: Role;
     employeeId: string | null;
   }>,
+  expectedPasswordHash?: string,
 ): Promise<User | undefined> {
   // Drizzle ném "No values to set" với .set({}) — patch rỗng thì trả bản ghi hiện tại thay vì 500.
   if (Object.values(patch).every((v) => v === undefined)) return findUserById(id);
+  const targetFilter = and(
+    eq(users.id, id),
+    expectedPasswordHash === undefined ? undefined : eq(users.passwordHash, expectedPasswordHash),
+  );
   if (patch.role !== undefined) {
     return db.transaction(async (tx) => {
       // Hai thao tác giảm số admin phải xếp hàng, kể cả khi đụng hai dòng khác nhau.
@@ -49,11 +54,11 @@ export async function updateUser(
         const admins = await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
         if (admins.length <= 1) throw new LastAdminError("Không thể hạ quyền admin cuối cùng.");
       }
-      const [updated] = await tx.update(users).set(patch).where(eq(users.id, id)).returning();
+      const [updated] = await tx.update(users).set(patch).where(targetFilter).returning();
       return updated;
     });
   }
-  const [updated] = await db.update(users).set(patch).where(eq(users.id, id)).returning();
+  const [updated] = await db.update(users).set(patch).where(targetFilter).returning();
   return updated;
 }
 

@@ -84,3 +84,56 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     );
   }
 }
+
+function inRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+// Chỉ mở lịch mà form biểu diễn được, tránh làm mất các mốc chạy tuỳ chỉnh.
+function readSchedule(type: string, nodes: N8nWorkflowNode[]) {
+  const triggers = nodes.filter((node) => node.type === "n8n-nodes-base.scheduleTrigger");
+  if (triggers.length !== 1) return null;
+  const rule = triggers[0].parameters.rule as { interval?: unknown } | undefined;
+  const intervals = rule?.interval;
+  if (!Array.isArray(intervals) || intervals.length !== 1 || !intervals[0]) return null;
+  const interval: Record<string, unknown> = intervals[0];
+  const hour = interval.triggerAtHour;
+  if (!inRange(hour, 0, 23) || (interval.triggerAtMinute ?? 0) !== 0) return null;
+  if (type === "sales_report_monthly" && interval.field === "months" && (interval.monthsInterval ?? 1) === 1) {
+    const day = interval.triggerAtDayOfMonth;
+    return inRange(day, 1, 28) ? { hour, day } : null;
+  }
+  if (type === "sales_report_weekly" && interval.field === "weeks" && (interval.weeksInterval ?? 1) === 1) {
+    const days = interval.triggerAtDay;
+    return Array.isArray(days) && days.length === 1 && inRange(days[0], 0, 6) ? { hour, day: days[0] } : null;
+  }
+  if (
+    type === "sales_report_daily" &&
+    ((interval.field === "hours" && interval.hoursInterval === 24) ||
+      (interval.field === "days" && (interval.daysInterval ?? 1) === 1))
+  )
+    return { hour };
+  return null;
+}
+
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { response } = await requireAdminUser();
+  if (response) return response;
+  const { id } = await params;
+  const rule = await getRule(id);
+  if (!rule) return NextResponse.json({ message: "Không tìm thấy quy tắc." }, { status: 404 });
+  if (!rule.n8nWorkflowId || !isN8nApiConfigured())
+    return NextResponse.json({ message: "Chưa kết nối quy tắc với n8n." }, { status: 400 });
+  try {
+    const workflow = await getN8nWorkflow(rule.n8nWorkflowId);
+    const schedule = readSchedule(rule.type, workflow.nodes);
+    if (!schedule)
+      return NextResponse.json(
+        { message: "Không thể sửa lịch này tại đây. Vui lòng kiểm tra lịch trong n8n." },
+        { status: 409 },
+      );
+    return NextResponse.json(schedule, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ message: "Không đọc được lịch từ n8n. Hãy thử lại." }, { status: 502 });
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { knownTotal, partnerKind, workingCapital } from "@/lib/cashHealth";
 import type { BrainInventoryImport, BrainPartnerImport } from "@/server/brain";
 import FindingList, { KhungTaiFile, O, TuChoiKiem, vnd } from "./FindingList";
 
@@ -45,9 +46,15 @@ export default function CashHealthPanel() {
         return;
       }
       const kq = data as BrainPartnerImport;
-      // Brain tự nhận ra file là khách hàng hay nhà cung cấp từ tiêu đề — người
-      // dùng không phải chọn, và cũng không chọn nhầm được.
-      if (kq.import.role === "nhà cung cấp") setNcc(kq);
+      const kind = partnerKind(kq.import.role);
+      if (!kind) {
+        setLoi(
+          kq.audit_skipped_reason ||
+            "Chưa xác định được loại đối tác. Kiểm tra tiêu đề cột mã khách hàng hoặc mã nhà cung cấp.",
+        );
+        return;
+      }
+      if (kind === "supplier") setNcc(kq);
       else setKhach(kq);
       setFileDoiTac(null);
     } catch (e) {
@@ -88,23 +95,23 @@ export default function CashHealthPanel() {
    */
   const giaVonNgay = useMemo(() => {
     if (!kho?.import.ok) return null;
-    const tongXuat = kho.import.lines.reduce((s, l) => s + (l.out_value ?? 0), 0);
+    const tongXuat = knownTotal(kho.import.lines.map((line) => line.out_value));
     const { period_start: t, period_end: d } = kho.import;
-    if (!t || !d || tongXuat <= 0) return null;
+    if (!t || !d || tongXuat === null || tongXuat <= 0) return null;
     const ngay = Math.round((Date.parse(d) - Date.parse(t)) / 86_400_000);
     if (!Number.isFinite(ngay) || ngay <= 0 || ngay > NGAY_MOT_KY * 3) return null;
     return tongXuat / ngay;
   }, [kho]);
 
   const tonKho = useMemo(
-    () => (kho?.import.ok ? kho.import.lines.reduce((s, l) => s + (l.closing_value ?? 0), 0) : null),
+    () => (kho?.import.ok ? knownTotal(kho.import.lines.map((line) => line.closing_value)) : null),
     [kho],
   );
 
   const phaiThu = khach?.audit?.summary.tổng_phải_thu ?? null;
   const phaiTra = ncc?.audit?.summary.tổng_phải_trả ?? null;
 
-  const ket = phaiThu !== null && tonKho !== null ? phaiThu + tonKho - (phaiTra ?? 0) : null;
+  const ket = workingCapital(phaiThu, tonKho, phaiTra);
 
   const ngay = (v: number | null) =>
     v !== null && giaVonNgay ? `${(v / giaVonNgay).toFixed(0)} ngày giá vốn` : undefined;
@@ -142,13 +149,14 @@ export default function CashHealthPanel() {
         <TuChoiKiem lyDo={khach.audit_skipped_reason} />
       ) : null}
 
+      {ncc && !ncc.import.ok && ncc.audit_skipped_reason ? <TuChoiKiem lyDo={ncc.audit_skipped_reason} /> : null}
       {chuaCoGi ? (
         <p className="rounded-2xl border border-dashed border-white/[0.10] p-8 text-center text-sm text-zinc-500">
           Chưa có dữ liệu. Tải danh sách khách hàng lên để bắt đầu.
         </p>
       ) : null}
 
-      {phaiThu !== null || tonKho !== null ? (
+      {phaiThu !== null || phaiTra !== null || tonKho !== null ? (
         <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
           <h2 className="text-sm font-semibold text-zinc-200">Tiền đang nằm ở đâu</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -180,9 +188,10 @@ export default function CashHealthPanel() {
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             Vốn kẹt = khách nợ mình + hàng trong kho − mình nợ nhà cung cấp. Đây là phần tiền đã bỏ ra mà chưa quay về
             tài khoản.
+            {ket === null && " Cần đủ phải thu, giá trị tồn kho và phải trả để tính vốn bị kẹt."}
             {giaVonNgay
               ? " Số ngày quy theo giá vốn bán ra mỗi ngày của chính kỳ trong bảng tồn kho."
-              : " Nạp thêm bảng tồn kho để quy ra số ngày."}
+              : " Cần đủ giá trị xuất kho và kỳ báo cáo để tính số ngày."}
           </p>
         </section>
       ) : null}

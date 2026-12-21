@@ -21,6 +21,8 @@ export async function GET(request: Request) {
     },
     top_products: report.topProducts.map((p) => ({
       product_name: p.productName,
+      product_id: p.productId,
+      unit: p.unit,
       qty_sold: p.qtySold,
       revenue: p.revenue,
     })),

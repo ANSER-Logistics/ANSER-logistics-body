@@ -1,3 +1,4 @@
+import { validSalesQuantity } from "@/lib/salesQuantity";
 import { NextResponse } from "next/server";
 import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { requireSessionUser } from "@/server/session";
@@ -8,6 +9,7 @@ import { docThamSoTraCuu } from "@/server/thamSoTraCuu";
 import {
   createInvoice,
   CrossWarehouseError,
+  InvoiceAmountError,
   listInvoices,
   NoItemError,
   ProductNotFoundError,
@@ -33,15 +35,19 @@ export async function POST(request: Request) {
   const { user, response } = await requireSessionUser();
   if (response) return response;
 
-  const { customerId, customerName, note, items, dueDate } = await request.json().catch(() => ({}));
+  const { customerId, customerName: rawName, note, items, dueDate } = (await request.json().catch(() => null)) ?? {};
+  const customerName = typeof rawName === "string" ? rawName.trim() : "";
 
   if ((!customerId && !customerName) || !Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ message: "Thiếu tên khách hàng hoặc danh sách sản phẩm." }, { status: 400 });
   }
 
   for (const item of items) {
-    if (!item.productId || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
-      return NextResponse.json({ message: "Danh sách sản phẩm không hợp lệ." }, { status: 400 });
+    if (!item?.productId || !validSalesQuantity(item.quantity)) {
+      return NextResponse.json(
+        { message: "Mỗi dòng cần sản phẩm và số lượng dương có tối đa 3 chữ số thập phân." },
+        { status: 400 },
+      );
     }
   }
 
@@ -63,7 +69,9 @@ export async function POST(request: Request) {
     if (!customer) {
       return NextResponse.json({ message: "Không tìm thấy khách hàng." }, { status: 400 });
     }
-    resolvedCustomerName = customer.name;
+    resolvedCustomerName = customer.name.trim();
+    if (!resolvedCustomerName)
+      return NextResponse.json({ message: "Bổ sung tên khách hàng trước khi lập hoá đơn." }, { status: 400 });
   }
 
   try {
@@ -84,7 +92,7 @@ export async function POST(request: Request) {
     if (error instanceof ProductNotFoundError) {
       return NextResponse.json({ message: error.message }, { status: 404 });
     }
-    if (error instanceof NoItemError) {
+    if (error instanceof NoItemError || error instanceof InvoiceAmountError) {
       return NextResponse.json({ message: error.message }, { status: 400 });
     }
     if (error instanceof InsufficientStockError || error instanceof CrossWarehouseError) {

@@ -39,7 +39,9 @@ nắm nhanh hiện trạng code mà không cần đọc lại toàn bộ lịch 
   số tiền do code tính, không do model. Xem `STACK_DECISIONS.md`.
 - **Nhập từ MISA**: `POST /api/import` đọc ba bản xuất danh mục (hàng hoá, khách hàng, nhà
   cung cấp) bằng `src/server/import/`, chạy được cả khi Brain tắt. Hai bước: xem trước kế
-  hoạch, rồi xác nhận mới ghi.
+  hoạch, rồi xác nhận mới ghi. Phản hồi xem trước có `dauXemTruoc`; gửi lại khi xác nhận.
+  Nếu kế hoạch thay đổi, API trả 409 và yêu cầu xem trước lại. Lập kế hoạch, tạo danh mục
+  và ghi sổ trong transaction SERIALIZABLE. Ô số sai được báo lỗi theo dòng và bỏ qua khi ghi.
 
 > **Lịch sử**: project này *từng* tách thành 2 (`frontend` Next.js + `backend` Express),
 > giao tiếp qua REST API chéo-origin. Đã gộp lại thành 1 Next.js fullstack để đơn giản hóa
@@ -145,7 +147,7 @@ JSON vì workflow gốc gọi API nội bộ đặc thù Flask và phụ thuộc
 | Workflow | Trigger | Gọi vào Next.js |
 |---|---|---|
 | Cảnh báo tồn kho thấp | Lịch, mỗi 6 giờ | `GET /api/n8n/internal/warehouses` → lặp từng kho → `GET /api/n8n/internal/low-stock?warehouseId=` (tái dùng `evaluateAlerts()` có sẵn) |
-| Báo cáo doanh số ngày/tuần/tháng | Lịch (20h mỗi ngày/7 ngày/30 ngày) | `GET /api/n8n/internal/daily-sales?period=day\|week\|month` (dùng `getSalesReportForPeriod()`) + `GET /api/n8n/internal/warehouses` (lấy email nhận) |
+| Báo cáo doanh số ngày/tuần/tháng | Lịch (20h mỗi ngày, mỗi tuần hoặc ngày 1 hằng tháng. Báo cáo tháng lấy từ 0h ngày 1 tháng trước đến trước 0h ngày 1 tháng này theo giờ Việt Nam) | `GET /api/n8n/internal/daily-sales?period=day\|week\|month` (dùng `getSalesReportForPeriod()`) + `GET /api/n8n/internal/warehouses` (lấy email nhận) |
 | Chào mừng khách hàng mới | Webhook n8n (`POST /webhook/new-customer`) | Next.js **tự gọi** webhook này sau khi `POST /api/customers` tạo khách hàng thành công |
 
 - n8n chạy trong Docker (`frontend/docker-compose.yml`, port `5679`) cùng MailHog (SMTP giả lập
@@ -271,7 +273,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/server/store/inventory.ts` | `listTransactions`, `createTransaction` — dùng `db.transaction()` để vừa insert dòng giao dịch vừa cộng/trừ `products.stock` trong 1 transaction; chặn xuất kho vượt tồn (`InsufficientStockError`). |
 | `src/server/store/automation.ts` | CRUD `automationRules` (có `n8nWorkflowId` nullable) + `getRule()` + `evaluateAlerts()` (đối chiếu rule đang bật với tồn kho hiện tại, trả cảnh báo — chỉ dựa vào `enabled` trong DB app, không hỏi n8n). |
 | `src/server/store/customers.ts` | `listCustomers(search?)` (JOIN `salesInvoices`, trả kèm `invoiceCount`/`totalSpent`/`lastOrderAt` tính từ dữ liệu thật), `getCustomerById`, `createCustomer`, `updateCustomer`, `deleteCustomer` (xoá khách không xoá hoá đơn cũ — `salesInvoices.customerId` dùng `onDelete: "set null"`), hàm `customerType(invoiceCount)` → `"Khách hàng mới"` nếu `invoiceCount === 0`, ngược lại `"Khách hàng cũ"` (tự động, không gán tay). PATCH không có trường thay đổi trả khách hàng hiện tại. Khách hàng dùng chung toàn doanh nghiệp — không gắn `warehouseId`. |
-| `src/server/store/sales.ts` | `listInvoices`, `getInvoiceById`, `createInvoice` (nhận `customerId?` tuỳ chọn — liên kết khách hàng đã lưu, hoặc để trống cho khách vãng lai chỉ có `customerName` tự do) — 1 `db.transaction()` gộp cả 3 việc: insert hoá đơn + dòng hàng (snapshot `productName`/`unitPrice` tại thời điểm bán — không dùng giá hiện tại để không làm sai lịch sử doanh thu khi giá đổi), trừ `products.stock`, và ghi 1 dòng `inventoryTransactions` (`type: "export"`) để lịch sử kho vẫn đầy đủ. Gộp số lượng nếu cùng sản phẩm xuất hiện nhiều dòng trong 1 hoá đơn trước khi kiểm tra tồn kho. |
+| `src/server/store/sales.ts` | `listInvoices`, `getInvoiceById`, `createInvoice` (nhận `customerId?` tuỳ chọn — liên kết khách hàng đã lưu, hoặc để trống cho khách vãng lai chỉ có `customerName` tự do) — 1 `db.transaction()` gộp cả 3 việc: insert hoá đơn + dòng hàng (snapshot `productName`/`unitPrice` tại thời điểm bán — không dùng giá hiện tại để không làm sai lịch sử doanh thu khi giá đổi), trừ `products.stock`, và ghi 1 dòng `inventoryTransactions` (`type: "export"`) để lịch sử kho vẫn đầy đủ. Gộp số lượng nếu cùng sản phẩm xuất hiện nhiều dòng trong 1 hoá đơn trước khi kiểm tra tồn kho. **Làm tròn tiền (#68):** số lượng dương, tối đa 3 chữ số thập phân (`validSalesQuantity()`); thành tiền **từng dòng** = `salesLineTotal(đơn giá, số lượng)`, tính bằng số nguyên theo phần nghìn rồi làm tròn **nửa đồng lên** (`2,75 × 33.333₫ = 91.665,75 → 91.666₫`); tổng hoá đơn = tổng các dòng đã làm tròn. Báo giá (`server/bieuMau.ts`) và ô "Tổng cộng" ở trang Bán hàng dùng đúng hai hàm này trong `src/lib/salesQuantity.ts`, nên ba nơi ra cùng số. Không dùng `Math.round(giá × số lượng)`: `33.500 × 1,001` ra `33533,49999…` và bị làm tròn xuống. Từ chối cả hoá đơn bằng `InvoiceAmountError` (route trả `400`) khi có dòng làm tròn ra ≤ 0₫, hoặc tổng vượt `2.147.483.647₫` (giới hạn cột `integer` cho tới khi #67 chuyển tiền sang `bigint`). |
 | `src/server/reports.ts` | `getReportSummary()` — tổng hợp tồn kho/nhập-xuất/cảnh báo/**doanh thu** (từ `salesInvoices`/`salesInvoiceItems`) dùng chung bởi trang Dashboard và trang Báo cáo. `getSalesReportForPeriod("day"\|"week"\|"month")` — tổng đơn/doanh thu/top 5 sản phẩm trong khung thời gian, dùng bởi endpoint n8n. |
 | `src/app/api/health/route.ts` | `GET` → `{ status: "ok" }`. |
 | `src/app/api/auth/{register,login,logout}/route.ts` | Như cũ, nay `await` các hàm store bất đồng bộ. |
@@ -285,10 +287,10 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/app/api/automation/rules/[id]/executions/route.ts` | `GET` → lịch sử chạy thật từ n8n (`listN8nExecutions()`) cho rule đã liên kết `n8nWorkflowId`. |
 | `src/app/api/automation/rules/deploy/route.ts` | `POST {type}` → tự tìm/tạo workflow trong n8n từ file template + tự liên kết + tự activate, không cần nhập tay ID (xem mục 4.2). |
 | `src/app/api/customers/route.ts`, `.../[id]/route.ts` | CRUD khách hàng (`GET` hỗ trợ `?search=`). `POST` sau khi tạo xong gọi `triggerN8nWebhook("new-customer", ...)` (fire-and-forget). |
-| `src/app/api/sales/invoices/route.ts` | `GET` danh sách hoá đơn, `POST` tạo hoá đơn bán hàng (`customerId` tuỳ chọn; `409` nếu tồn kho không đủ hoặc sản phẩm khác kho). Cả hai cần đăng nhập; người lập lấy từ phiên, không nhận từ trình duyệt. |
+| `src/app/api/sales/invoices/route.ts` | `GET` danh sách hoá đơn, `POST` tạo hoá đơn bán hàng (`customerId` tuỳ chọn; `400` nếu số lượng sai định dạng, có dòng 0₫ hoặc tổng vượt giới hạn; `409` nếu tồn kho không đủ hoặc sản phẩm khác kho). Cả hai cần đăng nhập; người lập lấy từ phiên, không nhận từ trình duyệt. |
 | `src/app/api/reports/summary/route.ts` | `GET` bản JSON của `getReportSummary()` (trang Báo cáo/Dashboard tự import thẳng hàm này vì là Server Component, route này dành cho việc gọi lại từ client nếu cần). |
 | `src/app/api/settings/company/route.ts` | `GET`/`PATCH` thông tin doanh nghiệp (singleton, xem `server/store/settings.ts`). |
-| `src/app/api/ai/*/route.ts` | 9 route cầu nối sang Brain, đều kiểm đăng nhập: `chat`, `documents` (kho tri thức), `freight-invoice`, `inventory-audit`, `partner-audit`, `period-diff`, `inventory-cost` (nạp giá vốn; `dryRun` mặc định `true`), `vat-catalog`, `report` (GET, lãi lỗ theo kỳ), cộng `health` (luôn trả 200 kèm trạng thái Brain). |
+| `src/app/api/ai/*/route.ts` | 9 route cầu nối sang Brain, đều kiểm đăng nhập: `chat`, `documents` (kho tri thức), `freight-invoice`, `inventory-audit`, `partner-audit`, `period-diff`, `inventory-cost` (nạp giá vốn, `dryRun` mặc định `true`. Khi ghi phải gửi lại `previewId`. Dữ liệu khác bản xem trước trả 409), `vat-catalog`, `report` (GET, lãi lỗ theo kỳ), cộng `health` (luôn trả 200 kèm trạng thái Brain). |
 | `src/app/api/import/route.ts` | `POST` nhập danh mục MISA, một endpoint hai chế độ: `xacNhan != "1"` chỉ trả kế hoạch, `xacNhan == "1"` đọc lại file rồi ghi. Giới hạn 5MB. |
 | `src/app/api/inventory/reconcile/route.ts` | `GET` đối chiếu `products.stock` với `SUM(inventory_transactions.quantity)` từng sản phẩm. |
 | `src/app/api/categories/route.ts`, `src/app/api/n8n/status/route.ts` | `GET` danh mục; `GET` trạng thái kết nối n8n (`/healthz`) cho pill trên trang Tự động hoá. |
@@ -329,7 +331,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/customers/page.tsx` | `/dashboard/customers` | Client Component — danh sách khách hàng (số đơn hàng, tổng chi tiêu, badge Mới/Cũ tự động), tìm kiếm, modal thêm/sửa, xoá. Gọi `/api/customers*`. Thay cho mục "Sản xuất" cũ trên Sidebar (nằm ngoài phạm vi — xem `d:\ASDEMO\KIEN_TRUC_3_APP.md`). |
 | `dashboard/reports/page.tsx` | `/dashboard/reports` | Server Component — **báo cáo doanh thu**: gọi thẳng `getReportSummary()`, hiển thị tổng doanh thu, doanh thu 7 ngày qua theo biểu đồ, doanh thu theo danh mục, hoá đơn gần đây. |
 | `dashboard/automation/page.tsx` | `/dashboard/automation` | Client Component — quy tắc tự động hoá tạo từ Templates, nút Chạy/Dừng/Lịch sử/đổi giờ gọi n8n thật, danh sách cảnh báo đang kích hoạt, trạng thái kết nối n8n. |
-| `dashboard/cashflow/page.tsx` | `/dashboard/cashflow` | Server Component bọc `CashHealthPanel` — quy tiền nằm trong công nợ phải thu, hàng tồn và công nợ phải trả về cùng đơn vị số ngày. |
+| `dashboard/cashflow/page.tsx` | `/dashboard/cashflow` | Chỉ tính vốn khi đủ phải thu, phải trả và giá trị tồn kho. Bảng thiếu vai trò bị từ chối. Server Component bọc `CashHealthPanel` — quy tiền nằm trong công nợ phải thu, hàng tồn và công nợ phải trả về cùng đơn vị số ngày. |
 | `dashboard/audit/page.tsx` | `/dashboard/audit` | Server Component bọc `BookAuditPanel` — so hai bản xuất cùng kỳ để tìm chứng từ bị sửa hồi tố, và đối chiếu thuế suất GTGT từng mã hàng. |
 | `dashboard/documents/page.tsx` | `/dashboard/documents` | Client Component — nạp tài liệu nội bộ vào kho tri thức của Brain và đọc ảnh hoá đơn cước; hiện cảnh báo lúc nạp và cờ "không kiểm được" của hoá đơn. |
 | `dashboard/staff/page.tsx` | `/dashboard/staff` | Client Component — quản lý nhân sự và tài khoản, chỉ admin (mục 4.3). |
@@ -345,7 +347,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/Sidebar.tsx` | Menu trái: logo + 12 mục, đều có link thật. |
 | `dashboard/Topbar.tsx` | Tìm kiếm, chuông thông báo, avatar và đăng xuất; lấy tài khoản từ `/api/auth/me`, sửa hồ sơ qua `ProfileModal`. |
 | `dashboard/BrainChat.tsx` | Nút nổi hỏi đáp với Brain, có trong mọi trang `/dashboard` (gắn ở `dashboard/layout.tsx`). |
-| `dashboard/CashHealthPanel.tsx`, `BookAuditPanel.tsx`, `InventoryAuditPanel.tsx`, `BrainProfitPanel.tsx`, `FindingList.tsx` | Panel hiển thị kết quả từ các route `/api/ai/*`. |
+| `dashboard/CashHealthPanel.tsx`, `BookAuditPanel.tsx`, `InventoryAuditPanel.tsx`, `BrainProfitPanel.tsx`, `FindingList.tsx` | Panel hiển thị kết quả từ các route `/api/ai/*`. Khi xuất CSV kiểm sổ, `auditCsv.ts` thêm dấu nháy đơn cho văn bản có thể bị đọc thành công thức. |
 | `dashboard/NhapExcelModal.tsx` | Modal nhập danh mục MISA: xem trước kế hoạch rồi xác nhận. |
 | `dashboard/WarehouseSwitcher.tsx` | Bộ chọn kho multi-select của trang Quản lý kho (mục 4.1). |
 | `dashboard/StatCard.tsx` | Thẻ KPI. |
@@ -417,7 +419,7 @@ kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`r
 
 **Điều chỉnh sau rà soát lần 4**
 
-- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Người đang đổi mật khẩu nhận cookie mới.
+- Phiên dashboard được kiểm tại layout và tại server component đọc dữ liệu. JWT có dấu HMAC từ passwordHash; đổi mật khẩu hoặc hash làm token cũ hết hiệu lực. Token đời cũ cần đăng nhập lại. Khi đổi mật khẩu, `PATCH /api/auth/me` chỉ ghi nếu hash trong DB vẫn khớp với hash vừa xác thực. Yêu cầu thành công nhận cookie mới. Nếu phiên khác đã đổi mật khẩu, API trả 409 và bỏ qua cả thay đổi hồ sơ đi kèm.
 - Trước khi hạ quyền hoặc xoá tài khoản, store khoá bảng users để giữ ít nhất một admin. Tạo và đổi mật khẩu chặn trên 72 byte UTF-8 (bcrypt).
 - Thu hồi token khi đăng xuất cần lưu phiên phía server. Issue #108 còn mục này, chờ điều phối migration #67/#91.
 

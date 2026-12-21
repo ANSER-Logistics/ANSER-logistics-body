@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDownIcon, PlusIcon, WarehouseIcon } from "@/components/dashboard/icons";
 import type { Warehouse } from "@/server/store/warehouses";
 
@@ -25,54 +25,87 @@ export default function WarehouseSwitcher({
   const [error, setError] = useState<string | null>(null);
   const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
 
+  const selectionAtCreate = useRef<string[] | null>(null);
+
   function toggle(id: string) {
     const next = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
     if (next.length === 0) return; // luôn phải chọn ít nhất 1 kho
+    if (selectionAtCreate.current) selectionAtCreate.current = next;
     onChange(next);
   }
+
+  // Mỗi kho ghi tuần tự. Đổi về địa chỉ ban đầu vẫn phải chờ lần ghi trước.
+  const pending = useRef(new Map<string, Promise<void>>());
+  const [emailStatus, setEmailStatus] = useState<Record<string, "saving" | "failed" | "saved">>({});
 
   function emailValue(w: Warehouse) {
     return emailDrafts[w.id] ?? w.notificationEmail ?? "";
   }
 
-  async function saveNotificationEmail(w: Warehouse) {
+  function saveNotificationEmail(w: Warehouse) {
+    const { id } = w;
     const value = emailValue(w);
-    if (value === (w.notificationEmail ?? "")) return; // không đổi, khỏi gọi API
-
-    const res = await fetch(`/api/warehouses/${w.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notificationEmail: value }),
+    const previous = pending.current.get(id);
+    if (!previous && emailStatus[id] !== "failed" && value === (w.notificationEmail ?? "")) return;
+    setEmailStatus((current) => ({ ...current, [id]: "saving" }));
+    const write = async () => {
+      try {
+        const res = await fetch(`/api/warehouses/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notificationEmail: value }),
+        });
+        if (!res.ok) throw new Error();
+        const { warehouse } = await res.json();
+        if (warehouse?.id !== id) throw new Error();
+        onWarehouseUpdated(warehouse);
+        setEmailDrafts((current) => {
+          if (current[id] !== value) return current;
+          const next = { ...current };
+          delete next[id];
+          return next;
+        });
+        return "saved" as const;
+      } catch {
+        return "failed" as const;
+      }
+    };
+    const task: Promise<void> = (previous ? previous.then(write) : write()).then((status) => {
+      if (pending.current.get(id) !== task) return;
+      pending.current.delete(id);
+      setEmailStatus((current) => ({ ...current, [id]: status }));
     });
-    if (!res.ok) {
-      setError("Không lưu được email nhận cảnh báo.");
-      return;
-    }
-    const { warehouse } = await res.json();
-    onWarehouseUpdated(warehouse);
+    pending.current.set(id, task);
+    return task;
   }
 
   async function handleCreateWarehouse() {
-    if (!newName.trim()) return;
+    if (!newName.trim() || selectionAtCreate.current) return;
+    selectionAtCreate.current = selectedIds;
     setCreating(true);
     setError(null);
-    const res = await fetch("/api/warehouses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newName.trim() }),
-    });
-    setCreating(false);
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.message ?? "Có lỗi xảy ra.");
-      return;
+    try {
+      const res = await fetch("/api/warehouses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName.trim() }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? "Không tạo được kho.");
+        return;
+      }
+      const { warehouse } = await res.json();
+      if (!warehouse?.id) throw new Error();
+      setNewName((current) => (current === newName ? "" : current));
+      onWarehouseCreated(warehouse);
+      onChange([...selectionAtCreate.current, warehouse.id]);
+    } catch {
+      setError("Chưa xác nhận được việc tạo kho. Kiểm tra danh sách kho trước khi thử lại.");
+    } finally {
+      selectionAtCreate.current = null;
+      setCreating(false);
     }
-
-    const { warehouse } = await res.json();
-    setNewName("");
-    onWarehouseCreated(warehouse);
-    onChange([...selectedIds, warehouse.id]);
   }
 
   const label =
@@ -95,6 +128,9 @@ export default function WarehouseSwitcher({
         <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
       </button>
 
+      {!open && Object.values(emailStatus).includes("failed") && (
+        <p role="alert">Có email kho chưa lưu. Mở bộ chọn kho để thử lại.</p>
+      )}
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
@@ -119,6 +155,15 @@ export default function WarehouseSwitcher({
                     placeholder="Email nhận cảnh báo (tuỳ chọn)"
                     className="mt-1 w-full rounded-md border border-white/[0.08] bg-black/30 px-2 py-1 text-xs outline-none focus:border-sky-500"
                   />
+                  {emailStatus[w.id] === "saving" && <p role="status">Đang lưu email…</p>}
+                  {emailStatus[w.id] === "failed" && (
+                    <p role="alert">
+                      Chưa lưu email kho {w.name}.{" "}
+                      <button type="button" className="underline" onClick={() => saveNotificationEmail(w)}>
+                        Thử lại
+                      </button>
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

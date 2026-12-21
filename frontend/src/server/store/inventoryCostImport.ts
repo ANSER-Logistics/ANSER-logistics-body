@@ -1,4 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { products } from "@/server/db/schema";
 import {
@@ -30,9 +31,17 @@ export type { CostImportPreview, CostMatch, MatchableProduct, UnitCostRow } from
  * Không ghi gì cả — chỉ nói sẽ xảy ra chuyện gì.
  */
 export async function previewCostImport(rows: UnitCostRow[]): Promise<CostImportPreview> {
-  const all = await db.select().from(products);
+  const all = await db.select().from(products).orderBy(products.id);
   return matchCosts(rows, all);
 }
+
+export function costPreviewId(rows: UnitCostRow[], preview: CostImportPreview) {
+  return createHash("sha256")
+    .update(JSON.stringify([rows, preview.matches]))
+    .digest("hex");
+}
+
+export class StaleCostPreviewError extends Error {}
 
 /**
  * Ghi giá vốn thật.
@@ -43,33 +52,33 @@ export async function previewCostImport(rows: UnitCostRow[]): Promise<CostImport
  */
 export async function applyCostImport(
   rows: UnitCostRow[],
-  opts: { overwrite?: boolean; productIds?: string[] } = {},
+  opts: { overwrite?: boolean; productIds?: string[]; previewId?: string } = {},
 ): Promise<{ updated: number; skipped: number; applied: CostMatch[] }> {
-  const preview = await previewCostImport(rows);
-  const allow = opts.productIds ? new Set(opts.productIds) : null;
-
-  const target = preview.matches.filter((m) => {
-    if (allow && !allow.has(m.productId)) return false;
-    return opts.overwrite ? true : !m.wouldOverwrite;
-  });
-
-  if (target.length === 0) {
-    return { updated: 0, skipped: preview.matches.length, applied: [] };
-  }
-
-  // Một transaction cho cả lô: nửa chừng hỏng mà nửa số hàng đã đổi giá vốn thì
-  // không ai biết bảng giá đang ở trạng thái nào.
-  await db.transaction(async (tx) => {
-    for (const m of target) {
-      await tx.update(products).set({ cost: m.newCost, updatedAt: new Date() }).where(eq(products.id, m.productId));
+  return db.transaction(async (tx) => {
+    const all = await tx.select().from(products).orderBy(products.id);
+    const preview = matchCosts(rows, all);
+    if (opts.previewId !== undefined && opts.previewId !== costPreviewId(rows, preview)) {
+      throw new StaleCostPreviewError();
     }
+    const allow = opts.productIds ? new Set(opts.productIds) : null;
+    const target = preview.matches.filter(
+      (m) => (!allow || allow.has(m.productId)) && (opts.overwrite || !m.wouldOverwrite),
+    );
+    for (const m of target) {
+      const [saved] = await tx
+        .update(products)
+        .set({ cost: m.newCost, updatedAt: new Date() })
+        .where(
+          and(
+            eq(products.id, m.productId),
+            m.currentCost === null ? isNull(products.cost) : eq(products.cost, m.currentCost),
+          ),
+        )
+        .returning({ id: products.id });
+      if (!saved) throw new StaleCostPreviewError();
+    }
+    return { updated: target.length, skipped: preview.matches.length - target.length, applied: target };
   });
-
-  return {
-    updated: target.length,
-    skipped: preview.matches.length - target.length,
-    applied: target,
-  };
 }
 
 /** Đếm nhanh cho thanh trạng thái: bao nhiêu mặt hàng đã có giá vốn. */
