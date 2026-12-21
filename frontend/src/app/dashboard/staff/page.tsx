@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { profileChanges } from "@/lib/profileChanges";
+import { FormEvent, useRef, useCallback, useEffect, useState } from "react";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
 
 type Employee = {
@@ -89,31 +90,50 @@ export default function StaffPage() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [savingAccount, setSavingAccount] = useState(false);
 
+  const [loadError, setLoadError] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [original, setOriginal] = useState<Employee | null>(null);
+  const revision = useRef(0);
+  const latestSave = useRef(new Map<string, number>());
   const load = useCallback(async () => {
     setLoading(true);
-    const [empRes, userRes, whRes, meRes] = await Promise.all([
-      fetch("/api/employees"),
-      fetch("/api/users"),
-      fetch("/api/warehouses"),
-      fetch("/api/auth/me"),
-    ]);
+    setLoadError(false);
+    try {
+      const [empRes, userRes, whRes, meRes] = await Promise.all([
+        fetch("/api/employees"),
+        fetch("/api/users"),
+        fetch("/api/warehouses"),
+        fetch("/api/auth/me"),
+      ]);
 
-    if (empRes.status === 403 || userRes.status === 403) {
-      setForbidden(true);
+      if (empRes.status === 403 || userRes.status === 403) {
+        setForbidden(true);
+
+        return;
+      }
+
+      if ([empRes, userRes, whRes, meRes].some((res) => !res.ok)) throw new Error();
+      const empData = await empRes.json();
+      const userData = await userRes.json();
+      const whData = await whRes.json();
+      const meData = await meRes.json();
+      if (
+        !Array.isArray(empData.employees) ||
+        !Array.isArray(userData.users) ||
+        !Array.isArray(whData.warehouses) ||
+        !meData.user?.id
+      )
+        throw new Error();
+
+      setEmployees(empData.employees ?? []);
+      setAccounts(userData.users ?? []);
+      setWarehouses(whData.warehouses ?? []);
+      setCurrentUserId(meData.user?.id ?? null);
+    } catch {
+      setLoadError(true);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const empData = await empRes.json();
-    const userData = await userRes.json();
-    const whData = await whRes.json();
-    const meData = await meRes.json().catch(() => ({}));
-
-    setEmployees(empData.employees ?? []);
-    setAccounts(userData.users ?? []);
-    setWarehouses(whData.warehouses ?? []);
-    setCurrentUserId(meData.user?.id ?? null);
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -130,6 +150,9 @@ export default function StaffPage() {
   }
 
   function openCreateEmployee() {
+    revision.current++;
+    setSavingEmployee(false);
+    setOriginal(null);
     setEditingEmployeeId(null);
     setEmployeeForm(emptyEmployeeForm);
     setEmployeeError(null);
@@ -137,6 +160,9 @@ export default function StaffPage() {
   }
 
   function openEditEmployee(employee: Employee) {
+    revision.current++;
+    setSavingEmployee(false);
+    setOriginal(employee);
     setEditingEmployeeId(employee.id);
     setEmployeeForm({
       name: employee.name,
@@ -156,38 +182,56 @@ export default function StaffPage() {
     setSavingEmployee(true);
     setEmployeeError(null);
 
-    const payload = {
-      name: employeeForm.name,
-      position: employeeForm.position || undefined,
-      phone: employeeForm.phone || undefined,
-      email: employeeForm.email || undefined,
-      hireDate: employeeForm.hireDate || undefined,
-      warehouseId: employeeForm.warehouseId || undefined,
-      note: employeeForm.note || undefined,
-    };
-
-    const res = await fetch(editingEmployeeId ? `/api/employees/${editingEmployeeId}` : "/api/employees", {
-      method: editingEmployeeId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    setSavingEmployee(false);
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setEmployeeError(data.message ?? "Có lỗi xảy ra.");
-      return;
+    const session = revision.current;
+    if (editingEmployeeId) latestSave.current.set(editingEmployeeId, session);
+    const payload = original
+      ? profileChanges(employeeForm, original)
+      : Object.fromEntries(Object.entries(employeeForm).filter(([, value]) => value !== ""));
+    try {
+      const res = await fetch(editingEmployeeId ? `/api/employees/${editingEmployeeId}` : "/api/employees", {
+        method: editingEmployeeId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (session === revision.current) setEmployeeError(data.message ?? "Không lưu được nhân viên.");
+        return;
+      }
+      const { employee } = await res.json();
+      if (!employee?.id) throw new Error();
+      if (editingEmployeeId && latestSave.current.get(editingEmployeeId) !== session) return;
+      setEmployees((current) =>
+        [...current.filter((row) => row.id !== employee.id), employee].sort((a, b) =>
+          a.name.localeCompare(b.name, "vi"),
+        ),
+      );
+      if (session === revision.current) setEmployeeModalOpen(false);
+    } catch {
+      if (session === revision.current)
+        setEmployeeError("Chưa xác nhận được kết quả lưu. Kiểm tra danh sách trước khi gửi lại.");
+    } finally {
+      if (editingEmployeeId && latestSave.current.get(editingEmployeeId) === session)
+        latestSave.current.delete(editingEmployeeId);
+      if (session === revision.current) setSavingEmployee(false);
     }
-
-    setEmployeeModalOpen(false);
-    await load();
   }
 
   async function handleDeleteEmployee(id: string) {
     if (!confirm("Xoá nhân viên này?")) return;
-    await fetch(`/api/employees/${id}`, { method: "DELETE" });
-    await load();
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/employees/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setDeleteError(data.message ?? "Không xoá được nhân viên.");
+        return;
+      }
+      latestSave.current.delete(id);
+      await load();
+    } catch {
+      setDeleteError("Không xác nhận được việc xoá nhân viên. Kiểm tra lại danh sách.");
+    }
   }
 
   function openCreateAccount() {
@@ -241,6 +285,15 @@ export default function StaffPage() {
     return <p className="text-sm text-zinc-500">Đang tải...</p>;
   }
 
+  if (loadError)
+    return (
+      <p role="alert">
+        Không tải được dữ liệu nhân sự.{" "}
+        <button type="button" className="underline" onClick={load}>
+          Thử lại
+        </button>
+      </p>
+    );
   if (forbidden) {
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.12] bg-white/[0.02] px-6 py-16 text-center">
@@ -252,6 +305,7 @@ export default function StaffPage() {
 
   return (
     <div className="flex flex-col gap-8">
+      {deleteError && <p role="alert">{deleteError}</p>}
       <div>
         <h1 className="text-2xl font-bold">Nhân sự</h1>
         <p className="mt-1 text-sm text-zinc-400">Hồ sơ nhân viên và tài khoản đăng nhập vào hệ thống.</p>
@@ -401,7 +455,10 @@ export default function StaffPage() {
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-bold">{editingEmployeeId ? "Sửa nhân viên" : "Thêm nhân viên"}</h2>
               <button
-                onClick={() => setEmployeeModalOpen(false)}
+                onClick={() => {
+                  revision.current++;
+                  setEmployeeModalOpen(false);
+                }}
                 className="rounded-lg p-1 text-zinc-400 hover:text-white"
               >
                 <XIcon className="h-5 w-5" />
@@ -417,6 +474,7 @@ export default function StaffPage() {
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên nhân viên</label>
                 <input
                   required
+                  disabled={savingEmployee}
                   value={employeeForm.name}
                   onChange={(e) => setEmployeeForm((f) => ({ ...f, name: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -427,6 +485,7 @@ export default function StaffPage() {
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Chức vụ</label>
                   <input
+                    disabled={savingEmployee}
                     value={employeeForm.position}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, position: e.target.value }))}
                     placeholder="VD: Lái xe, Thủ kho..."
@@ -437,6 +496,7 @@ export default function StaffPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ngày vào làm</label>
                   <input
                     type="date"
+                    disabled={savingEmployee}
                     value={employeeForm.hireDate}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, hireDate: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -448,6 +508,7 @@ export default function StaffPage() {
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
                   <input
+                    disabled={savingEmployee}
                     value={employeeForm.phone}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, phone: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -457,6 +518,7 @@ export default function StaffPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
                   <input
                     type="email"
+                    disabled={savingEmployee}
                     value={employeeForm.email}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, email: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -467,6 +529,7 @@ export default function StaffPage() {
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Kho phụ trách (tuỳ chọn)</label>
                 <select
+                  disabled={savingEmployee}
                   value={employeeForm.warehouseId}
                   onChange={(e) => setEmployeeForm((f) => ({ ...f, warehouseId: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -483,6 +546,7 @@ export default function StaffPage() {
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú</label>
                 <input
+                  disabled={savingEmployee}
                   value={employeeForm.note}
                   onChange={(e) => setEmployeeForm((f) => ({ ...f, note: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
