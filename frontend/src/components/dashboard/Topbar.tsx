@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RECEIVABLES_CHANGED } from "@/lib/receivablesEvents";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
@@ -19,19 +20,27 @@ export default function Topbar() {
   const trang = usePathname();
 
   useEffect(() => {
-    let conSong = true;
-    (async () => {
+    let request: AbortController | undefined;
+    async function refresh() {
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      setQuaHan(null);
       try {
-        const r = await fetch("/api/receivables?chiDem=1", { cache: "no-store" });
+        const r = await fetch("/api/receivables?chiDem=1", { cache: "no-store", signal: current.signal });
         if (!r.ok) return;
         const d = await r.json();
-        if (conSong) setQuaHan(d.summary?.overdue?.count ?? null);
+        if (!current.signal.aborted) setQuaHan(d.summary?.overdue?.count ?? null);
       } catch {
-        /* chuông là phụ: lỗi thì không hiện số */
+        // Chưa đọc được số mới, tiếp tục ẩn huy hiệu.
       }
-    })();
+    }
+    const timer = setTimeout(refresh, 0);
+    window.addEventListener(RECEIVABLES_CHANGED, refresh);
     return () => {
-      conSong = false;
+      clearTimeout(timer);
+      request?.abort();
+      window.removeEventListener(RECEIVABLES_CHANGED, refresh);
     };
   }, [trang]);
 
