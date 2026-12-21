@@ -88,11 +88,16 @@ it("escape nội dung email khách và báo cáo ngày/tuần/tháng", () => {
     const fn = code(file, node.id);
     const result = fn({ first: () => ({ json: { warehouses: [] } }) }, () => ({
       first: () => ({
-        json: { period: "<x>", summary: {}, top_products: [{ product_name: "<b>Oil</b>", qty_sold: 1, revenue: 100 }] },
+        json: {
+          period: "<x>",
+          summary: {},
+          top_products: [{ product_name: "<b>Oil</b>", qty_sold: 1, unit: "<kg>", revenue: 100 }],
+        },
       }),
     }));
     expect(result[0].json.email_html).toContain("&lt;b&gt;Oil&lt;/b&gt;");
     expect(result[0].json.email_html).not.toContain("<b>Oil</b>");
+    expect(result[0].json.email_html).toContain("1 &lt;kg&gt;");
     expect(result[0].json.email_html).toContain("&lt;x&gt;");
   }
 });
