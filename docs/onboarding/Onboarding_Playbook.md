@@ -122,7 +122,8 @@ phủ trong `vitest.config.mts`). Cả bốn phải xanh.
 
 ```bash
 cd frontend
-docker compose up -d
+# Đặt N8N_INTERNAL_TOKEN trong .env.local trước khi chạy.
+docker compose --env-file .env.local up -d
 ```
 
 n8n ở <http://localhost:5679>, hộp thư giả MailHog (xem email n8n "gửi") ở

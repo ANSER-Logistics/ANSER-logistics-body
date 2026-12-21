@@ -6,10 +6,10 @@ làm thủ công qua UI (như hướng dẫn dưới), đúng cách app Flask c�
 
 ## 1. Khởi động n8n + MailHog
 
-Yêu cầu Docker Desktop đang chạy. Từ thư mục `frontend/`:
+Bật Docker Desktop và đặt N8N_INTERNAL_TOKEN trong frontend/.env.local trước khi chạy. Từ thư mục `frontend/`:
 
 ```powershell
-docker compose up -d
+docker compose --env-file .env.local up -d
 ```
 
 | Service | URL local | Ghi chú |
@@ -23,10 +23,12 @@ gọi qua `host.docker.internal:3000`).
 ## 2. Tạo credential SMTP (MailHog) trong n8n
 
 Vào n8n UI → **Credentials** → **New** → chọn loại **SMTP**:
-- Host: `host.docker.internal`
-- Port: `1026`
+- Host: `mailhog`
+- Port: `1025`
 - User/Password: để trống
 - SSL/TLS: tắt
+
+Nếu đã dùng host.docker.internal:1026, đổi credential cũ sang mailhog:1025. Các cổng dev chỉ nghe trên 127.0.0.1.
 
 Đặt tên credential (vd "MailHog") — dùng chung cho node "Gửi Email" ở cả 5 workflow.
 
@@ -49,8 +51,7 @@ bước 2.
 
 5 workflow này gọi vào `/api/n8n/internal/*` của app — các route đó giờ đòi header
 `x-internal-token` khớp với biến `N8N_INTERNAL_TOKEN` (xem `BLOCKERS.md` Q3). Đặt biến này
-trong `frontend/.env.local` (dùng chung với app, `docker-compose.yml` đã nạp lại file này vào
-container n8n qua `env_file`), rồi `docker compose up -d` lại để n8n nhận biến mới — các node
+trong `frontend/.env.local` (Compose chỉ chuyển token này từ Body vào n8n), rồi `docker compose --env-file .env.local up -d` lại để n8n nhận biến mới — các node
 "Lấy..." trong 5 workflow đã tự gắn `{{ $env.N8N_INTERNAL_TOKEN }}` vào header, không cần sửa
 tay nếu import từ các file `.json` trong thư mục này sau khi đã đặt biến.
 
