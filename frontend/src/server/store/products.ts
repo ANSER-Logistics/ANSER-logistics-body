@@ -173,6 +173,7 @@ export async function updateProduct(
     cost: number | null;
     warehouseId: string;
   }>,
+  expectedCost?: number | null,
 ) {
   const updateData: Record<string, unknown> = { ...patch, updatedAt: new Date() };
 
@@ -186,7 +187,14 @@ export async function updateProduct(
   }
   delete updateData.category;
 
-  const rows = await db.update(products).set(updateData).where(eq(products.id, id)).returning();
+  // So sánh ngay trong UPDATE để phiếu nhập đồng thời không bị ghi đè.
+  const guard =
+    expectedCost === undefined ? undefined : sql`${products.cost} is not distinct from ${expectedCost}::integer`;
+  const rows = await db
+    .update(products)
+    .set(updateData)
+    .where(and(eq(products.id, id), guard))
+    .returning();
   return rows[0];
 }
 

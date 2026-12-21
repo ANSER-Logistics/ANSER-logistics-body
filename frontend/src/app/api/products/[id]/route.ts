@@ -74,7 +74,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ message: "Không tìm thấy sản phẩm." }, { status: 404 });
   }
 
-  const product = await updateProduct(id, patch);
+  const expectedCost = patch.cost === undefined ? undefined : body.expectedCost;
+  if (expectedCost != null && (!Number.isInteger(expectedCost) || expectedCost < 0 || expectedCost > 2147483647)) {
+    return NextResponse.json({ message: "Giá vốn ban đầu không hợp lệ." }, { status: 400 });
+  }
+  const product = await updateProduct(id, patch, expectedCost);
+  if (!product) {
+    return NextResponse.json(
+      { message: "Sản phẩm đã thay đổi. Đóng rồi mở lại để kiểm tra giá vốn." },
+      { status: 409 },
+    );
+  }
   return NextResponse.json({ product });
 }
 
