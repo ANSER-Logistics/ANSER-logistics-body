@@ -29,5 +29,12 @@ export function weightedAverageCost(args: {
   if (inCost === null || inQty <= 0) return oldCost;
   if (oldStock <= 0) return inCost;
   if (oldCost === null) return null;
-  return Math.round((oldStock * oldCost + inQty * inCost) / (oldStock + inQty));
+  // numeric(14,3): quy về phần nghìn trước khi nhân đơn giá nguyên đồng.
+  // Tích có thể lớn hơn MAX_SAFE_INTEGER dù từng thừa số vẫn an toàn.
+  const existing = BigInt(Math.round(oldStock * 1000));
+  const incoming = BigInt(Math.round(inQty * 1000));
+  const total = existing + incoming;
+  const value = existing * BigInt(oldCost) + incoming * BigInt(inCost);
+  // Phép chia BigInt bỏ phần dư. Cộng nửa mẫu để làm tròn 0,5 đồng lên.
+  return Number((value + total / BigInt(2)) / total);
 }

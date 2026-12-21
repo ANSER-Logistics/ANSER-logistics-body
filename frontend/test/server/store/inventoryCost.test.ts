@@ -48,3 +48,13 @@ describe("weightedAverageCost", () => {
     expect(weightedAverageCost({ oldStock: 10, oldCost: 0, inQty: 10, inCost: 100 })).toBe(50);
   });
 });
+
+it.each([
+  [0.1, 0.1, 10001],
+  [0.101, 0.1, 10000],
+  [0.1, 0.101, 10001],
+  [49999999999.999, 49999999999.998, 10000],
+  [49999999999.999, 49999999999.999, 10001],
+])("làm tròn khi tồn %s và nhập %s", (oldStock, inQty, expected) => {
+  expect(weightedAverageCost({ oldStock, inQty, oldCost: 10000, inCost: 10001 })).toBe(expected);
+});
