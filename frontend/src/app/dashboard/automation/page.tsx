@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BoltIcon, ChartIcon, TrashIcon, UsersIcon, XIcon } from "@/components/dashboard/icons";
 import type { AutomationRule } from "@/server/store/automation";
 import type { Warehouse } from "@/server/store/warehouses";
@@ -80,6 +80,9 @@ export default function AutomationPage() {
   const [n8nStatus, setN8nStatus] = useState<"checking" | "connected" | "offline" | "unconfigured">("checking");
   const [showTemplates, setShowTemplates] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const historyRequest = useRef<AbortController | null>(null);
+  const scheduleRequest = useRef<AbortController | null>(null);
+  const [loadingScheduleId, setLoadingScheduleId] = useState<string | null>(null);
   const [historyRule, setHistoryRule] = useState<AutomationRule | null>(null);
   const [historyExecutions, setHistoryExecutions] = useState<N8nExecutionSummary[] | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -154,39 +157,81 @@ export default function AutomationPage() {
     await load();
   }
 
+  async function openSchedule(rule: AutomationRule) {
+    scheduleRequest.current?.abort();
+    const controller = new AbortController();
+    scheduleRequest.current = controller;
+    setEditingScheduleId(null);
+    setLoadingScheduleId(rule.id);
+    try {
+      const res = await fetch(`/api/automation/rules/${rule.id}/schedule`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      if (
+        !res.ok ||
+        !Number.isInteger(data.hour) ||
+        (rule.type !== "sales_report_daily" && !Number.isInteger(data.day))
+      ) {
+        showToast(data.message ?? "Không đọc được lịch chạy.");
+        return;
+      }
+      setScheduleHour(data.hour);
+      if (rule.type !== "sales_report_daily") setScheduleDay(data.day);
+      setEditingScheduleId(rule.id);
+    } catch {
+      if (!controller.signal.aborted) showToast("Không đọc được lịch chạy.");
+    } finally {
+      if (!controller.signal.aborted) setLoadingScheduleId(null);
+    }
+  }
+
   async function saveSchedule(rule: AutomationRule) {
     setSavingSchedule(true);
-    const res = await fetch(`/api/automation/rules/${rule.id}/schedule`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        hour: scheduleHour,
-        day: rule.type === "sales_report_daily" ? undefined : scheduleDay,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setSavingSchedule(false);
-    showToast(data.message ?? (res.ok ? "Đã lưu." : "Không lưu được lịch chạy."));
-    if (res.ok) setEditingScheduleId(null);
+    try {
+      const res = await fetch(`/api/automation/rules/${rule.id}/schedule`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ hour: scheduleHour, day: rule.type === "sales_report_daily" ? undefined : scheduleDay }),
+      });
+      const data = await res.json().catch(() => ({}));
+      showToast(data.message ?? (res.ok ? "Đã lưu." : "Không lưu được lịch chạy."));
+      if (res.ok) setEditingScheduleId(null);
+    } catch {
+      showToast("Không lưu được lịch chạy.");
+    } finally {
+      setSavingSchedule(false);
+    }
   }
 
   async function showHistory(rule: AutomationRule) {
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
     setHistoryRule(rule);
     setHistoryExecutions(null);
     setHistoryError(null);
+    setHistoryLoading(Boolean(rule.n8nWorkflowId));
     if (!rule.n8nWorkflowId) {
       setHistoryError("Quy tắc này chưa có lịch sử — chỉ áp dụng cho quy tắc thêm từ Templates.");
       return;
     }
-    setHistoryLoading(true);
-    const res = await fetch(`/api/automation/rules/${rule.id}/executions`);
-    const data = await res.json().catch(() => ({}));
-    setHistoryLoading(false);
-    if (!res.ok) {
-      setHistoryError(data.message ?? "Không lấy được lịch sử.");
-      return;
+    try {
+      const res = await fetch(`/api/automation/rules/${rule.id}/executions`, { signal: controller.signal });
+      const data = await res.json();
+      if (controller.signal.aborted) return;
+      if (!res.ok) {
+        setHistoryError(data.message ?? "Không lấy được lịch sử.");
+        return;
+      }
+      setHistoryExecutions(data.executions ?? []);
+    } catch {
+      if (!controller.signal.aborted) setHistoryError("Không lấy được lịch sử.");
+    } finally {
+      if (!controller.signal.aborted) setHistoryLoading(false);
     }
-    setHistoryExecutions(data.executions ?? []);
   }
 
   async function deleteRule(id: string) {
@@ -388,6 +433,7 @@ export default function AutomationPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {rule.type !== "sales_report_daily" && (
                             <select
+                              disabled={savingSchedule}
                               value={scheduleDay}
                               onChange={(e) => setScheduleDay(Number(e.target.value))}
                               className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[11px] outline-none focus:border-sky-500"
@@ -403,6 +449,7 @@ export default function AutomationPage() {
                             </select>
                           )}
                           <select
+                            disabled={savingSchedule}
                             value={scheduleHour}
                             onChange={(e) => setScheduleHour(Number(e.target.value))}
                             className="rounded border border-white/10 bg-black/30 px-1.5 py-0.5 text-[11px] outline-none focus:border-sky-500"
@@ -420,20 +467,21 @@ export default function AutomationPage() {
                           >
                             Lưu
                           </button>
-                          <button onClick={() => setEditingScheduleId(null)} className="text-zinc-500 hover:underline">
+                          <button
+                            disabled={savingSchedule}
+                            onClick={() => setEditingScheduleId(null)}
+                            className="text-zinc-500 hover:underline"
+                          >
                             Huỷ
                           </button>
                         </div>
                       ) : (
                         <button
-                          onClick={() => {
-                            setEditingScheduleId(rule.id);
-                            setScheduleHour(20);
-                            setScheduleDay(rule.type === "sales_report_weekly" ? 1 : 1);
-                          }}
+                          onClick={() => openSchedule(rule)}
+                          disabled={savingSchedule || loadingScheduleId === rule.id}
                           className="font-semibold text-sky-400 hover:underline"
                         >
-                          Đặt giờ chạy
+                          {loadingScheduleId === rule.id ? "Đang đọc lịch…" : "Đặt giờ chạy"}
                         </button>
                       )}
                     </div>
@@ -472,7 +520,13 @@ export default function AutomationPage() {
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold">Lịch sử chạy — {historyRule.name}</h2>
-              <button onClick={() => setHistoryRule(null)} className="rounded-lg p-1 text-zinc-400 hover:text-white">
+              <button
+                onClick={() => {
+                  historyRequest.current?.abort();
+                  setHistoryRule(null);
+                }}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+              >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
