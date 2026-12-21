@@ -75,6 +75,11 @@ export default function SalesPage() {
     0,
   );
 
+  // Nút tải Word nằm ngoài luồng submit nên trình duyệt không tự kiểm tra từng ô.
+  const invalidQuoteRow = items.findIndex(
+    (row) => !row.productId || !/^\d{1,11}(?:\.\d{1,3})?$/.test(row.quantity.trim()) || Number(row.quantity) <= 0,
+  );
+
   function updateItem(index: number, patch: Partial<ItemRow>) {
     setItems((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
@@ -267,16 +272,22 @@ export default function SalesPage() {
             </div>
 
             {/* Báo giá lấy đúng các dòng đang chọn, không lập hoá đơn, không trừ kho. */}
+            {invalidQuoteRow >= 0 && (
+              <p role="alert" className="text-sm text-red-400">
+                Dòng {invalidQuoteRow + 1}: chọn sản phẩm và nhập số lượng dương, tối đa 11 chữ số nguyên và 3 chữ số lẻ
+                trước khi tải báo giá.
+              </p>
+            )}
             <NutBieuMau
               nhan="Tải báo giá (.docx) từ các dòng trên"
-              khoa={(!customerId && !customerName) || products.length === 0}
+              khoa={
+                invalidQuoteRow >= 0 || !items.length || (!customerId && !customerName.trim()) || products.length === 0
+              }
               yeuCau={() => ({
                 mau: "bao_gia",
                 customerId: customerId || undefined,
                 customerName: customerId ? undefined : customerName,
-                items: items
-                  .filter((row) => row.productId && Number(row.quantity) > 0)
-                  .map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+                items: items.map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
               })}
             />
 
