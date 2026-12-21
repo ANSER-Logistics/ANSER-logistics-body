@@ -85,6 +85,64 @@ const resp = (id: string) => Response.json({ products: [item(id)] });
 const open = () =>
   find(page(), (e) => e.type === "button" && JSON.stringify(e.props.children).includes("Tạo phiếu")).props.onClick();
 const submit = () => find(page(), (e) => e.type === "form").props.onSubmit({ preventDefault() {} });
+import type { Warehouse } from "@/server/store/warehouses";
+import CreateSwitcher from "@/components/dashboard/WarehouseSwitcher";
+function createMenu() {
+  const warehouses: Warehouse[] = ["A", "B"].map((id) => ({
+    id,
+    name: id,
+    notificationEmail: null,
+    allowsZeroValue: false,
+    createdAt: new Date(),
+  }));
+  let selectedIds = ["A", "B"];
+  const menu = () =>
+    render(() =>
+      CreateSwitcher({
+        warehouses,
+        selectedIds,
+        onChange: (ids) => (selectedIds = ids),
+        onWarehouseCreated: (w) => warehouses.push(w),
+        onWarehouseUpdated: vi.fn(),
+      }),
+    );
+  const toggle = () => find(menu(), (e) => e.type === "button").props.onClick();
+  toggle();
+  const input = () => find(menu(), (e) => e.props.placeholder?.startsWith("Tên")).props;
+  const add = () => find(menu(), (e) => e.type === "button" && "disabled" in e.props).props;
+  input().onChange({ target: { value: "C" } });
+  return { menu, input, add, toggle, selected: () => selectedIds };
+}
+it("tạo C giữ lựa chọn B và tên D vừa nhập", async () => {
+  const s = createMenu();
+  const pending = deferred();
+  vi.stubGlobal("fetch", () => pending.promise);
+  const save = s.add().onClick();
+  find(s.menu(), (e) => e.props.type === "checkbox").props.onChange();
+  s.input().onChange({ target: { value: "D" } });
+  pending.resolve(Response.json({ warehouse: { id: "C", name: "C" } }));
+  await save;
+  expect(s.selected()).toEqual(["B", "C"]);
+  expect(s.input().value).toBe("D");
+});
+it.each([409, 0])("cho thử lại sau lỗi tạo kho %s", async (status) => {
+  const s = createMenu();
+  const request = vi.fn();
+  if (status) request.mockResolvedValueOnce(Response.json({ message: "Tên đã tồn tại" }, { status }));
+  else request.mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", request.mockResolvedValueOnce(Response.json({ warehouse: { id: "D", name: "D" } })));
+  await s.add().onClick();
+  s.toggle();
+  s.toggle();
+  expect(s.input().value).toBe("C");
+  expect(find(s.menu(), (e) => e.type === "p").props.children).toBeTruthy();
+  s.input().onChange({ target: { value: "D" } });
+  expect(s.add().disabled).toBe(false);
+  await s.add().onClick();
+  expect(s.selected()).toEqual(["A", "B", "D"]);
+  expect(s.input().value).toBe("");
+});
+
 async function start() {
   vi.useFakeTimers();
   vi.stubGlobal(
