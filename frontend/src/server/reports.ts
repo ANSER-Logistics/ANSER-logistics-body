@@ -214,34 +214,35 @@ export async function getSalesReportForPeriod(period: SalesReportPeriod) {
     periodLabel = `30 ngày qua (từ ${vnDisplayDate(since)})`;
   }
 
-  const invoices = await db
+  const periodInvoices = db
     .select({ id: salesInvoices.id, total: salesInvoices.total })
     .from(salesInvoices)
     .where(gte(salesInvoices.createdAt, since));
 
-  const totalOrders = invoices.length;
-  const totalRevenue = invoices.reduce((s, inv) => s + inv.total, 0);
+  const scoped = periodInvoices.as("period_invoices");
+  const [{ totalOrders, totalRevenue }] = await db
+    .select({
+      totalOrders: sql`count(*)`.mapWith(Number),
+      totalRevenue: sql`coalesce(sum(${scoped.total}),0)`.mapWith(Number),
+    })
+    .from(scoped);
 
-  const invoiceIds = invoices.map((inv) => inv.id);
-  const topProductsRaw =
-    invoiceIds.length === 0
-      ? []
-      : await db
-          .select({
-            productName: salesInvoiceItems.productName,
-            // quantity là numeric(14,3) — KHÔNG cast ::integer, sẽ cắt mất phần lẻ (vd bán
-            // theo kg/lít). Driver pg trả numeric dạng string, chuyển bằng Number() bên dưới.
-            qtySold: sql<string>`sum(${salesInvoiceItems.quantity})`,
-            revenue: sql<number>`sum(${salesInvoiceItems.lineTotal})::integer`,
-          })
-          .from(salesInvoiceItems)
-          .where(inArray(salesInvoiceItems.invoiceId, invoiceIds))
-          .groupBy(salesInvoiceItems.productName)
-          .orderBy(desc(sql`sum(${salesInvoiceItems.lineTotal})`))
-          .limit(5);
-
-  const topProducts = topProductsRaw.map((p) => ({ ...p, qtySold: Number(p.qtySold) }));
-
+  // Dùng thông tin lúc bán, kể cả khi sản phẩm đã bị xoá.
+  const items = salesInvoiceItems;
+  const revenue = sql`sum(${items.lineTotal})`.mapWith(Number);
+  const topProducts = await db
+    .select({
+      productId: items.productId,
+      productName: items.productName,
+      unit: items.unit,
+      qtySold: sql`sum(${items.quantity})`.mapWith(Number),
+      revenue,
+    })
+    .from(items)
+    .innerJoin(scoped, eq(scoped.id, items.invoiceId))
+    .groupBy(items.productId, items.productName, items.unit)
+    .orderBy(desc(revenue), items.productName, items.unit, items.productId)
+    .limit(5);
   return {
     periodLabel,
     totalOrders,
