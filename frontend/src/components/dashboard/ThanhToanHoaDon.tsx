@@ -70,6 +70,7 @@ export default function ThanhToanHoaDon({ data, taiLai }: { data: InvoiceDetail;
         <input
           type="date"
           aria-label="Đặt hạn thanh toán"
+          min={ngayCuaVN(invoice.createdAt)}
           value={hanMoi}
           onChange={(e) => setHanMoi(e.target.value)}
           className={O_NHAP}
@@ -89,7 +90,7 @@ export default function ThanhToanHoaDon({ data, taiLai }: { data: InvoiceDetail;
           {payments.map((p) => (
             <li key={p.id} className="flex justify-between text-zinc-400">
               <span>
-                {new Date(p.paidAt).toLocaleDateString("vi-VN")} · {CACH[p.method ?? "other"] ?? p.method}
+                {ngayVN(ngayCuaVN(p.paidAt))} · {CACH[p.method ?? "other"] ?? p.method}
                 {p.note ? ` · ${p.note}` : ""}
               </span>
               <span>{vnd(p.amount)}</span>

@@ -176,8 +176,20 @@ export async function addPayment(input: {
   });
 }
 
+export class InvalidDueDateError extends Error {}
+
 export async function setDueDate(invoiceId: string, han: Date | null) {
-  const [h] = await db.update(salesInvoices).set({ dueDate: han }).where(eq(salesInvoices.id, invoiceId)).returning();
-  if (!h) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
-  return h;
+  return db.transaction(async (tx) => {
+    const [invoice] = await tx
+      .select({ createdAt: salesInvoices.createdAt })
+      .from(salesInvoices)
+      .where(eq(salesInvoices.id, invoiceId))
+      .for("update");
+    if (!invoice) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
+    if (han && ngayCuaVN(han) < ngayCuaVN(invoice.createdAt)) {
+      throw new InvalidDueDateError("Hạn thanh toán không được trước ngày lập hoá đơn.");
+    }
+    const [h] = await tx.update(salesInvoices).set({ dueDate: han }).where(eq(salesInvoices.id, invoiceId)).returning();
+    return h;
+  });
 }

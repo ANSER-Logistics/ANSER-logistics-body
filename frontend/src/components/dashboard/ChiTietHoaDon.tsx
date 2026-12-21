@@ -65,7 +65,7 @@ export default function ChiTietHoaDon({
             <div className="text-sm">
               <p className="font-semibold text-white">{data.invoice.customerName}</p>
               <p className="text-zinc-500">
-                {new Date(data.invoice.createdAt).toLocaleString("vi-VN")}
+                {new Date(data.invoice.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                 {data.invoice.note ? ` · ${data.invoice.note}` : ""}
               </p>
             </div>
