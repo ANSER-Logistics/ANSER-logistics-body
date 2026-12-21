@@ -112,7 +112,7 @@ export default function InventoryPage() {
       body: JSON.stringify({
         type: form.type,
         productId: form.productId,
-        quantity: Number(form.quantity),
+        quantity: form.quantity,
         // Chỉ phiếu nhập mới mang giá vốn. Bỏ trống -> null (chưa biết), KHÔNG
         // phải 0 — 0 nghĩa là hàng không tốn đồng nào, đẩy lãi gộp lên 100%.
         unitCost: form.type === "import" && form.unitCost.trim() !== "" ? Number(form.unitCost) : null,
@@ -317,7 +317,9 @@ export default function InventoryPage() {
                 <input
                   required
                   type="number"
-                  min={1}
+                  min={0.001}
+                  step={0.001}
+                  max={99999999999.999}
                   value={form.quantity}
                   onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"

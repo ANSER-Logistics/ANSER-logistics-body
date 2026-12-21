@@ -42,3 +42,12 @@ it("không lưu sản phẩm nếu ghi sổ thất bại do nhân viên không t
   await expect(createProduct(data)).rejects.toThrow();
   expect(await db.select().from(products)).toHaveLength(0);
 });
+
+it("từ chối tồn đầu sai trước khi ghi sản phẩm và sổ kho", async () => {
+  const data = await input(0);
+  for (const stock of [0.0004, 1.0005, 1e11, -1, 0.1 + 0.2]) {
+    await expect(createProduct({ ...data, stock })).rejects.toThrow("Tồn đầu");
+  }
+  expect(await db.select().from(products)).toHaveLength(0);
+  expect(await db.select().from(inventoryTransactions)).toHaveLength(0);
+});

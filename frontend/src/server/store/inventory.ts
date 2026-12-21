@@ -1,3 +1,4 @@
+import { validStockQuantity, quantityError } from "@/lib/stockQuantity";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { inventoryTransactions, products, suppliers, warehouses } from "@/server/db/schema";
@@ -65,13 +66,7 @@ export async function createTransaction(input: {
   /** Người đang đăng nhập thực hiện phiếu (lấy từ session, không nhận từ client). */
   employeeId?: string;
 }) {
-  if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
-    throw new InvalidTransactionError("Số lượng phải lớn hơn 0.");
-  }
-  // Chặn trước khi ghi: -0,0005 và 10 - 0,0005 làm tròn theo hai hướng khác nhau.
-  if (!/^\d{1,11}(?:\.\d{1,3})?$/.test(String(input.quantity))) {
-    throw new InvalidTransactionError("Số lượng chỉ được có tối đa 11 chữ số phần nguyên và 3 chữ số thập phân.");
-  }
+  if (!validStockQuantity(input.quantity)) throw new InvalidTransactionError(quantityError);
   const unitCost = input.unitCost ?? null;
   if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0)) {
     throw new InvalidTransactionError("Đơn giá phải là số không âm.");

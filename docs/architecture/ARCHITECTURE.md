@@ -441,3 +441,9 @@ Xem `BLOCKERS.md` Q3.
 `createTransaction` chỉ nhận số lượng dương vừa cột `numeric(14,3)`.
 Ví dụ, xuất 0,001 lít từ 10 lít thì cả tồn và sổ còn 9,999 lít.
 Nếu gửi 0,0005 lít, API trả 400 trước khi ghi để tránh làm tròn lệch giữa hai bảng.
+
+Tồn đầu cho phép 0, còn phiếu kho yêu cầu số lượng dương. Hai form dùng bước 0,001.
+API và store dùng chung `validStockQuantity` trong `src/lib/stockQuantity.ts`.
+Giữ nguyên chuỗi người nhập cho tới khi kiểm tra để tránh làm tròn ngầm.
+Nếu quy đổi đơn vị, xử lý sai số ở bước tính trước khi gọi store.
+Ví dụ, `0.1 + 0.2` cho `0.30000000000000004`. Có thể cộng theo phần nghìn rồi chia lại cho 1.000.
