@@ -94,3 +94,38 @@ describe("công nợ phải thu", () => {
     await expect(setDueDate(KHONG_CO, null)).rejects.toThrow(InvoiceNotFoundError);
   });
 });
+
+describe("ghi thu lùi ngày", () => {
+  async function tao() {
+    const h = await hoaDon(100000, "2026-12-05T03:00:00Z");
+    return (amount: number, day: string, time = "00:00") =>
+      addPayment({
+        invoiceId: h.id,
+        amount,
+        method: "cash",
+        laAdmin: true,
+        note: "Sửa số thu",
+        paidAt: new Date(`2026-11-${day}T${time}:00+07:00`),
+      });
+  }
+  it("hoàn tác nếu ngày 06 đã thu 180.000đ dù tổng cuối là 100.000đ", async () => {
+    const thu = await tao();
+    await thu(100000, "06");
+    await thu(-80000, "07");
+    await expect(thu(80000, "05")).rejects.toThrow("06/11/2026");
+    expect((await listReceivables(BAY_GIO)).items[0]).toMatchObject({ paid: 20000, remaining: 80000 });
+  });
+  it("không dùng tiền hôm sau để bù số âm hôm trước", async () => {
+    const thu = await tao();
+    await thu(60000, "06");
+    await expect(thu(-60000, "05", "23:59")).rejects.toThrow("05/11/2026");
+    expect((await listReceivables(BAY_GIO)).items[0].paid).toBe(60000);
+  });
+  it("gộp cùng ngày Việt Nam và chấp nhận hai biên 0 và 100.000đ", async () => {
+    const thu = await tao();
+    await thu(60000, "05", "23:59");
+    await thu(-60000, "05");
+    await thu(40000, "07");
+    expect((await thu(60000, "06")).remaining).toBe(0);
+  });
+});
