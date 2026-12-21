@@ -64,7 +64,7 @@ it.each([
 
 it("prices a quote line exactly like the invoice line", async () => {
   const [product] = await seed({ price: 33500, stock: 10 });
-  const items = [{ productId: product.id, quantity: 1.001 }];
+  const items = [{ productId: product.id, quantity: 1.001, expectedUnitPrice: 33500 }];
   const quote = await duLieuBieuMau({ mau: "bao_gia", customerName: "Khách mẫu", items });
   const invoice = await createInvoice({ customerName: "Khách mẫu", items });
   expect(quote.dong?.[0].thanh_tien).toBe(33534);

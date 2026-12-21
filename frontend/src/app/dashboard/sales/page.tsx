@@ -287,7 +287,11 @@ export default function SalesPage() {
                 mau: "bao_gia",
                 customerId: customerId || undefined,
                 customerName: customerId ? undefined : customerName,
-                items: items.map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+                items: items.map((row) => ({
+                  productId: row.productId,
+                  quantity: Number(row.quantity),
+                  expectedUnitPrice: priceOf(row.productId),
+                })),
               })}
             />
 
