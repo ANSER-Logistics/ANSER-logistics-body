@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "rule": { "interval": [{ "field": "hours", "hoursInterval": 24, "triggerAtHour": 20 }] }
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 20, "triggerAtMinute": 0 }] }
       },
       "id": "ds-trigger",
       "name": "Mỗi ngày 20h",

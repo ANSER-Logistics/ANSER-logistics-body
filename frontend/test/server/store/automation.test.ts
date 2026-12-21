@@ -120,7 +120,7 @@ describe("updateRule / getRule / deleteRule", () => {
     const keep = await createRule({ name: "Giữ lại" });
     const drop = await createRule({ name: "Xoá đi" });
 
-    await deleteRule(drop.id);
+    await deleteRule(drop.id, vi.fn());
 
     expect(await getRule(drop.id)).toBeUndefined();
     expect((await listRules()).map((r) => r.id)).toEqual([keep.id]);
