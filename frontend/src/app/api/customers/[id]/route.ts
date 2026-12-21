@@ -50,7 +50,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     warning = mst.canhBao;
   }
 
-  const customer = await updateCustomer(id, patch);
+  const expected: Partial<typeof patch> = {};
+  if (body.expected !== undefined) {
+    if (!body.expected || typeof body.expected !== "object" || Array.isArray(body.expected)) {
+      return NextResponse.json({ message: "Dữ liệu đối chiếu không hợp lệ." }, { status: 400 });
+    }
+    for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+      const value = body.expected[key];
+      if (typeof value !== "string" && !(value === null && key !== "name")) {
+        return NextResponse.json({ message: "Thiếu giá trị ban đầu của trường đã sửa." }, { status: 400 });
+      }
+      expected[key] = value;
+    }
+  }
+  const customer = await updateCustomer(id, patch, expected);
+  if (!customer)
+    return NextResponse.json({ message: "Thông tin khách đã thay đổi. Hãy tải lại trước khi sửa." }, { status: 409 });
   return NextResponse.json({ customer, warning });
 }
 
