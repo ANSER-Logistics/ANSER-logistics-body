@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { csvCell } from "@/lib/auditCsv";
 import type { BrainInventoryImport } from "@/server/brain";
 // Trỏ thẳng vào module THUẦN, không qua `inventoryCostImport` — file đó kéo
 // theo DB client, và một lỡ tay bỏ chữ `type` là lôi cả driver Postgres vào
@@ -26,16 +27,6 @@ const SEVERITY_STYLES: Record<string, string> = {
 };
 
 const vnd = (n: number) => n.toLocaleString("vi-VN");
-
-/**
- * Một ô CSV. Excel bản tiếng Việt dùng dấu phẩy làm ngăn cách thập phân nên
- * ta xuất bằng dấu CHẤM PHẨY — dùng dấu phẩy thì "1,5" bị tách làm hai cột và
- * cả bảng lệch từ đó trở đi.
- */
-function csvCell(value: unknown): string {
-  const s = value === null || value === undefined ? "" : String(value);
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 function downloadCsv(filename: string, rows: unknown[][]) {
   const body = rows.map((r) => r.map(csvCell).join(";")).join("\r\n");

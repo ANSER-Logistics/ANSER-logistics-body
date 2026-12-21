@@ -345,7 +345,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/Sidebar.tsx` | Menu trái: logo + 12 mục, đều có link thật. |
 | `dashboard/Topbar.tsx` | Tìm kiếm, chuông thông báo, avatar và đăng xuất; lấy tài khoản từ `/api/auth/me`, sửa hồ sơ qua `ProfileModal`. |
 | `dashboard/BrainChat.tsx` | Nút nổi hỏi đáp với Brain, có trong mọi trang `/dashboard` (gắn ở `dashboard/layout.tsx`). |
-| `dashboard/CashHealthPanel.tsx`, `BookAuditPanel.tsx`, `InventoryAuditPanel.tsx`, `BrainProfitPanel.tsx`, `FindingList.tsx` | Panel hiển thị kết quả từ các route `/api/ai/*`. |
+| `dashboard/CashHealthPanel.tsx`, `BookAuditPanel.tsx`, `InventoryAuditPanel.tsx`, `BrainProfitPanel.tsx`, `FindingList.tsx` | Panel hiển thị kết quả từ các route `/api/ai/*`. Khi xuất CSV kiểm sổ, `auditCsv.ts` thêm dấu nháy đơn cho văn bản có thể bị đọc thành công thức. |
 | `dashboard/NhapExcelModal.tsx` | Modal nhập danh mục MISA: xem trước kế hoạch rồi xác nhận. |
 | `dashboard/WarehouseSwitcher.tsx` | Bộ chọn kho multi-select của trang Quản lý kho (mục 4.1). |
 | `dashboard/StatCard.tsx` | Thẻ KPI. |
