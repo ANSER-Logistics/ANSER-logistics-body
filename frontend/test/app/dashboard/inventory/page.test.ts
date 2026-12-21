@@ -63,6 +63,79 @@ function render(Component: () => unknown) {
   harness.effects = [];
   return Component();
 }
+vi.mock("@/server/db/client", () => import("@test/db"));
+vi.mock("@/server/session", () => ({ requireAdminUser: async () => ({ user: { role: "admin" } }) }));
+vi.mock("@/server/internalAuth", () => ({ requireInternalToken: () => null }));
+import { resetDb } from "@test/db";
+import { createWarehouse, updateWarehouse } from "@/server/store/warehouses";
+import { PATCH } from "@/app/api/warehouses/[id]/route";
+import { GET } from "@/app/api/n8n/internal/warehouses/route";
+import Switcher from "@/components/dashboard/WarehouseSwitcher";
+
+async function emailMenu() {
+  await resetDb();
+  const a = (await updateWarehouse((await createWarehouse("A")).id, { notificationEmail: "old@example.invalid" }))!;
+  let warehouses = [a];
+  const menu = () =>
+    render(() =>
+      Switcher({
+        warehouses,
+        selectedIds: [a.id],
+        onChange: vi.fn(),
+        onWarehouseCreated: vi.fn(),
+        onWarehouseUpdated: (w) => (warehouses = [w]),
+      }),
+    );
+  const toggle = () => find(menu(), (e) => e.type === "button").props.onClick();
+  toggle();
+  const email = () => find(menu(), (e) => e.props.placeholder?.startsWith("Email")).props;
+  const edit = (value: string) => {
+    email().onChange({ target: { value } });
+    return email().onBlur();
+  };
+  const saved = async () =>
+    (await (await GET(new Request("http://localhost"))).json()).warehouses[0].notification_email;
+  const patch = (url: string, init: RequestInit): Promise<Response> =>
+    PATCH(new Request("http://localhost" + url, init), { params: Promise.resolve({ id: a.id }) });
+  return { edit, email, saved, patch, toggle, menu };
+}
+it.each(["old@example.invalid", "last@example.invalid", ""])("n8n đọc đúng email cuối cùng %s", async (last) => {
+  const s = await emailMenu();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const request = vi.fn(s.patch).mockImplementationOnce(async (url, init) => {
+    await gate;
+    return s.patch(url, init);
+  });
+  vi.stubGlobal("fetch", request);
+  const first = s.edit("new@example.invalid");
+  const second = s.edit(last);
+  expect(request).toHaveBeenCalledTimes(1);
+  release();
+  await Promise.all([first, second]);
+  expect(request).toHaveBeenCalledTimes(2);
+  s.toggle();
+  s.toggle();
+  expect(s.email().value).toBe(last);
+  expect(await s.saved()).toBe(last || null);
+});
+it.each([500, 0])("giữ bản nháp và thử lại khi lưu email lỗi %s", async (status) => {
+  const s = await emailMenu();
+  const request = vi.fn(s.patch);
+  if (status) request.mockResolvedValueOnce(Response.json({}, { status }));
+  else request.mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", request);
+  await s.edit("new@example.invalid");
+  s.toggle();
+  expect(find(s.menu(), (e) => e.props.role === "alert")).toBeTruthy();
+  s.toggle();
+  expect(s.email().value).toBe("new@example.invalid");
+  expect(await s.saved()).toBe("old@example.invalid");
+  await byText(s.menu(), "Thử lại").props.onClick();
+  expect(await s.saved()).toBe("new@example.invalid");
+  expect(() => find(s.menu(), (e) => e.props.role === "alert")).toThrow();
+});
+
 function byText(root: unknown, text: string) {
   return find(
     root,
