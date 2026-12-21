@@ -157,3 +157,35 @@ it("từ chối tên trắng trước khi trừ tồn và chuẩn hoá tên đú
   expect((await send("  Lan  ")).status).toBe(201);
   expect(await db.select().from(salesInvoices)).toMatchObject([{ customerName: "Lan" }]);
 });
+
+it.each(["503", "offline", "invalid"])("đã lưu, thử lại riêng danh sách khi GET lỗi %s", async (mode) => {
+  await init();
+  let writes = 0,
+    reads = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, opts?: RequestInit) => {
+      if (opts?.method === "POST") {
+        writes++;
+        return Response.json({}, { status: 201 });
+      }
+      if (url.includes("invoices")) {
+        reads++;
+        if (reads === 1) {
+          if (mode === "offline") throw new Error("offline");
+          return Response.json({}, { status: mode === "503" ? 503 : 200 });
+        }
+        return Response.json({ invoices: [{ id: "1", customerName: "Lan", total: 30000, createdAt: "2026-01-01" }] });
+      }
+      return Response.json({ products: [{ id: "A", price: 30000 }], customers: [], warehouses: [] });
+    }),
+  );
+  await submit();
+  expect(find(sales(), (e) => e.props.role === "status").props.children).toBe("Đã lưu hoá đơn.");
+  expect(JSON.stringify(sales())).not.toContain("Chưa có hoá đơn nào.");
+  expect(JSON.stringify(sales())).not.toContain("Mất kết nối.");
+  await find(sales(), (e) => e.props.children === "Thử lại").props.onClick();
+  expect(find(sales(), (e) => e.props.children === "Lan")).toBeTruthy();
+  expect(writes).toBe(1);
+  expect(reads).toBe(2);
+});
