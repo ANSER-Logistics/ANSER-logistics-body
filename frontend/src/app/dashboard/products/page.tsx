@@ -1,7 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import { useDirectory } from "@/app/dashboard/useDirectory";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
 import NhapExcelModal from "@/components/dashboard/NhapExcelModal";
 import type { Product } from "@/server/store/products";
@@ -50,8 +51,6 @@ function ProductsView() {
   const q = useSearchParams().get("q") ?? "";
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(q);
   const [qTruoc, setQTruoc] = useState(q);
   if (q !== qTruoc) {
@@ -85,21 +84,7 @@ function ProductsView() {
     })();
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (categoryId) params.set("categoryId", categoryId);
-    const res = await fetch(`/api/products?${params.toString()}`);
-    const data = await res.json();
-    setProducts(data.products ?? []);
-    setLoading(false);
-  }, [search, categoryId]);
-
-  useEffect(() => {
-    const timeout = setTimeout(load, 250);
-    return () => clearTimeout(timeout);
-  }, [load]);
+  const { rows: products, loading, error: listError, load } = useDirectory<Product>("products", search, categoryId);
 
   function warehouseName(id: string) {
     return warehouses.find((w) => w.id === id)?.name ?? "—";
@@ -139,6 +124,7 @@ function ProductsView() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
 
@@ -163,23 +149,27 @@ function ProductsView() {
           ...(payload.cost !== original.cost ? { cost: payload.cost, expectedCost: original.cost } : {}),
         }
       : payload;
-    const res = await fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(changes),
-    });
+    try {
+      const res = await fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+      });
 
-    setSubmitting(false);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? "Có lỗi xảy ra.");
+        if (res.status === 409) load();
+        return;
+      }
 
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.message ?? "Có lỗi xảy ra.");
-      if (res.status === 409) await load();
-      return;
+      setModalOpen(false);
+      load();
+    } catch {
+      setError("Mất kết nối. Kiểm tra danh sách trước khi gửi lại để tránh lưu trùng.");
+    } finally {
+      setSubmitting(false);
     }
-
-    setModalOpen(false);
-    await load();
   }
 
   async function handleDelete(id: string) {
@@ -190,7 +180,7 @@ function ProductsView() {
       const data = await res.json().catch(() => ({}));
       alert(data.message ?? "Không xoá được sản phẩm.");
     }
-    await load();
+    load();
   }
 
   return (
@@ -242,6 +232,15 @@ function ProductsView() {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
+        {listError && (
+          <p role="alert" className="text-red-400">
+            {listError}{" "}
+            <button type="button" onClick={load} className="underline">
+              Thử lại
+            </button>
+          </p>
+        )}
+        {loading && <p role="status">Đang tải danh sách…</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
@@ -257,7 +256,7 @@ function ProductsView() {
               </tr>
             </thead>
             <tbody>
-              {!loading && products.length === 0 && (
+              {!loading && !listError && products.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-5 py-8 text-center text-zinc-500">
                     Chưa có sản phẩm nào.
@@ -312,7 +311,7 @@ function ProductsView() {
           dong={() => setNhapOpen(false)}
           khoList={warehouses.map((w) => ({ id: w.id, name: w.name }))}
           onXong={() => {
-            void load();
+            load();
           }}
         />
       )}
@@ -322,118 +321,124 @@ function ProductsView() {
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-bold">{editingId ? "Sửa sản phẩm" : "Thêm sản phẩm"}</h2>
-              <button onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-zinc-400 hover:text-white">
+              <button
+                disabled={submitting}
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+              >
                 <XIcon className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+            <form onSubmit={handleSubmit}>
+              <fieldset disabled={submitting} className="flex flex-col gap-4">
+                {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên sản phẩm</label>
-                <input
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Danh mục</label>
-                  <select
-                    value={form.categoryId}
-                    onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
-                    className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                  >
-                    <option value="">Chưa phân loại</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Kho</label>
-                  <select
-                    required
-                    value={form.warehouseId}
-                    onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
-                    className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                  >
-                    {warehouses.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Đơn vị đóng gói</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên sản phẩm</label>
                   <input
                     required
-                    placeholder="VD: Chai 1L, Thùng 20L, Phuy 200L..."
-                    value={form.unit}
-                    onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Danh mục</label>
+                    <select
+                      value={form.categoryId}
+                      onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    >
+                      <option value="">Chưa phân loại</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Kho</label>
+                    <select
+                      required
+                      value={form.warehouseId}
+                      onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    >
+                      {warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Đơn vị đóng gói</label>
+                    <input
+                      required
+                      placeholder="VD: Chai 1L, Thùng 20L, Phuy 200L..."
+                      value={form.unit}
+                      onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tồn kho</label>
+                    <input
+                      required
+                      type="number"
+                      min={0}
+                      step={0.001}
+                      max={99999999999.999}
+                      value={form.stock}
+                      onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+                      className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tồn kho</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá bán (₫)</label>
                   <input
                     required
                     type="number"
                     min={0}
-                    step={0.001}
-                    max={99999999999.999}
-                    value={form.stock}
-                    onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+                    value={form.price}
+                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá bán (₫)</label>
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  value={form.price}
-                  onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá vốn (₫) — tuỳ chọn</label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Bỏ trống nếu chưa biết"
+                    value={form.cost}
+                    onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
+                    className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                  />
+                  <p className="mt-1.5 text-xs text-zinc-500">
+                    Bỏ trống nghĩa là <span className="text-zinc-400">chưa biết</span>, khác hẳn số 0. Doanh thu của mặt
+                    hàng chưa có giá vốn bị loại khỏi phép tính lãi, chứ không bị coi là lãi 100%.
+                  </p>
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá vốn (₫) — tuỳ chọn</label>
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="Bỏ trống nếu chưa biết"
-                  value={form.cost}
-                  onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
-                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
-                />
-                <p className="mt-1.5 text-xs text-zinc-500">
-                  Bỏ trống nghĩa là <span className="text-zinc-400">chưa biết</span>, khác hẳn số 0. Doanh thu của mặt
-                  hàng chưa có giá vốn bị loại khỏi phép tính lãi, chứ không bị coi là lãi 100%.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-              >
-                {submitting ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Tạo sản phẩm"}
-              </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+                >
+                  {submitting ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Tạo sản phẩm"}
+                </button>
+              </fieldset>
             </form>
           </div>
         </div>
