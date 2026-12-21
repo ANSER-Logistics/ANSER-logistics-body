@@ -111,7 +111,9 @@ it("đổi tên từ form cũ giữ mã số thuế vừa lưu", async () => {
   });
   edit(await start(Customers));
   vi.useRealTimers();
-  const a = await patch(JSON.stringify({ taxCode: "0990002918", phone: "0911111111" }));
+  const a = await patch(
+    JSON.stringify({ taxCode: "0990002918", phone: "0911111111", expected: { taxCode: null, phone: h.phone } }),
+  );
   const before = await getCustomerById(h.id);
   expect(a.status).toBe(200);
   expect(before.taxCode).toBe("0990002918");

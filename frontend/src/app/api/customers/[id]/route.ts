@@ -51,7 +51,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const expected: Partial<typeof patch> = {};
-  if (body.expected !== undefined) {
+  if (Object.keys(patch).length > 0 || body.expected !== undefined) {
     if (!body.expected || typeof body.expected !== "object" || Array.isArray(body.expected)) {
       return NextResponse.json({ message: "Dữ liệu đối chiếu không hợp lệ." }, { status: 400 });
     }
