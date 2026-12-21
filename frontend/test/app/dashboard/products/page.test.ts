@@ -74,6 +74,7 @@ import { db, resetDb } from "@test/db";
 import { categories, products, warehouses } from "@/server/db/schema";
 import { createTransaction } from "@/server/store/inventory";
 import { listProducts } from "@/server/store/products";
+import { POST } from "@/app/api/products/route";
 import { PATCH } from "@/app/api/products/[id]/route";
 beforeEach(resetDb);
 afterEach(() => vi.useRealTimers());
@@ -144,4 +145,55 @@ it("phân biệt giá vốn chưa biết với giá bằng 0", async () => {
   expect((await save(5000, 0)).status).toBe(409);
   expect((await save(0, null)).status).toBe(200);
   expect(await listProducts()).toMatchObject([{ cost: 0 }]);
+});
+
+it("tạo hàng chưa phân loại và hàng có danh mục", async () => {
+  const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+  const [cat] = await db.insert(categories).values({ name: "Oil" }).returning();
+  const statuses: number[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, opts?: RequestInit) => {
+      if (opts?.method === "POST") {
+        const r = await POST(new Request("http://localhost" + url, opts));
+        statuses.push(r.status);
+        return r;
+      }
+      return Response.json({ warehouses: [w], categories: [cat], products: [] });
+    }),
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  view();
+  for (const f of harness.effects) f();
+  await vi.advanceTimersByTimeAsync(300);
+  vi.useRealTimers();
+  find(view(), (e) => e.type === "button" && String(e.props.children).includes("Thêm sản phẩm")).props.onClick();
+  const form = () => find(view(), (e) => e.type === "form");
+  const set = (e: Element, value: string) => e.props.onChange({ target: { value } });
+  set(
+    find(form(), (e) => e.type === "input" && e.props.value === ""),
+    "Oil",
+  );
+  set(
+    find(form(), (e) => e.type === "input" && e.props.placeholder?.includes("Chai")),
+    "L",
+  );
+  const sel = find(form(), (e) => e.type === "select" && e.props.value === cat.id);
+  expect(find(sel, (e) => e.type === "option" && e.props.children === "Chưa phân loại").props.value).toBe("");
+  set(sel, "");
+  await form().props.onSubmit({ preventDefault() {} });
+  expect((await db.select().from(products))[0].categoryId).toBeNull();
+  find(view(), (e) => e.type === "button" && String(e.props.children).includes("Thêm sản phẩm")).props.onClick();
+  set(
+    find(form(), (e) => e.type === "input" && e.props.value === ""),
+    "Oil 2",
+  );
+  set(
+    find(form(), (e) => e.type === "input" && e.props.placeholder?.includes("Chai")),
+    "L",
+  );
+
+  await form().props.onSubmit({ preventDefault() {} });
+  expect(statuses).toEqual([201, 201]);
+  expect((await db.select().from(products)).find((p) => p.name === "Oil 2")?.categoryId).toBe(cat.id);
 });

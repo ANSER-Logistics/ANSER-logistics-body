@@ -43,8 +43,11 @@ export async function POST(request: Request) {
 
   const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request.json().catch(() => ({}));
 
-  if (!name || (!category && !categoryId) || !unit || !warehouseId) {
-    return NextResponse.json({ message: "Thiếu tên, danh mục, đơn vị hoặc kho của sản phẩm." }, { status: 400 });
+  if (!name || (!category && !categoryId && categoryId !== null) || !unit || !warehouseId) {
+    return NextResponse.json(
+      { message: "Cần tên, đơn vị, kho và lựa chọn danh mục hoặc Chưa phân loại." },
+      { status: 400 },
+    );
   }
 
   const validWarehouses = await listWarehouses();
