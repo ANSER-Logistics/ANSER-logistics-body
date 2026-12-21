@@ -386,6 +386,8 @@ describe("apDung — hàng hoá", () => {
       ]),
       khoB,
       nv.id,
+      undefined,
+      [khoA],
     );
 
     expect(ra).toEqual({ them: 0, sua: 1, boQua: 0, loi: [] });

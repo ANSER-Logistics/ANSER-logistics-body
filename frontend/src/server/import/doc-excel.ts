@@ -200,7 +200,7 @@ const NHAN: Array<[keyof DongDoc | "stt", string[]]> = [
   ["phone", ["dien thoai", "so dien thoai", "dt"]],
 ];
 
-function mapCot(hang: unknown[]): Record<string, number> {
+function mapCot(hang: unknown[], kiemTraTrung = false): Record<string, number> {
   const m: Record<string, number> = {};
   hang.forEach((o, i) => {
     const s = chuan(o);
@@ -209,10 +209,16 @@ function mapCot(hang: unknown[]): Record<string, number> {
       // Khớp CHÍNH XÁC, không phải chuỗi con. "Mã" là chuỗi con của "Mã số
       // thuế"; dò kiểu chuỗi-con thì cột MST bị nhận thành cột mã, và mọi
       // khách hàng mang mã là dãy số thuế.
-      if (bienThe.includes(s) && m[truong] === undefined) {
-        m[truong] = i;
+      if (!bienThe.includes(s)) continue;
+      if (m[truong] !== undefined) {
+        if (kiemTraTrung && truong !== "stt")
+          throw new Error(
+            `Hai cột “${chuoi(hang[m[truong]])}” và “${chuoi(o)}” cùng chỉ một trường. Chỉ giữ một cột rồi nhập lại.`,
+          );
         return;
       }
+      m[truong] = i;
+      return;
     }
   });
   return m;
@@ -272,7 +278,7 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
     );
   }
 
-  const cot = td.cot;
+  const cot = mapCot(rows[td.i], true);
   const canhBao: string[] = [];
   if (cot.code === undefined) canhBao.push("Không thấy cột mã — mọi dòng sẽ bị bỏ.");
   if (cot.name === undefined) canhBao.push("Không thấy cột tên — mọi dòng sẽ bị bỏ.");
@@ -282,7 +288,19 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
 
   for (let i = td.i + 1; i < rows.length; i++) {
     const r = rows[i];
-    const code = chuoi(o(r, "code"));
+    const rawCode = o(r, "code");
+    let code = chuoi(rawCode);
+    // row.values bỏ định dạng. Mã số 1 với mẫu 000 là mã 001, khác hàng có mã 1.
+    const numericCode = typeof rawCode === "object" && rawCode && "result" in rawCode ? rawCode.result : rawCode;
+    let maMoHo = false;
+    if (typeof numericCode === "number") {
+      const fmt = ws.getCell(i + 1, cot.code + 1).numFmt;
+      if (!Number.isSafeInteger(numericCode) || numericCode < 0 || numericCode >= 1e15) maMoHo = true;
+      else if (fmt && fmt !== "General" && fmt !== "@") {
+        if (/^0{1,255}$/.test(fmt)) code = String(numericCode).padStart(fmt.length, "0");
+        else maMoHo = true;
+      }
+    }
     const name = chuoi(o(r, "name"));
     // Dòng trống hoàn toàn: bỏ im lặng. Bản xuất MISA có dòng tổng cộng và
     // dòng đệm ở cuối; báo lỗi cho chúng là bắt người đọc một danh sách lỗi
@@ -305,6 +323,7 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
       dong.push(d);
       continue;
     }
+    if (maMoHo) d.loi.push("Không đọc chắc chắn được mã dạng số. Hãy lưu mã dưới dạng văn bản.");
     if (!code) d.loi.push("thiếu mã");
     if (!name) d.loi.push("thiếu tên");
 
