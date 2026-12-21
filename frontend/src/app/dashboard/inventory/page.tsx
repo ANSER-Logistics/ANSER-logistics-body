@@ -66,16 +66,27 @@ export default function InventoryPage() {
     setSelectedWarehouseIds(ids);
   }
 
-  // Bộ chọn kho là tính năng riêng của trang này — lấy danh sách kho + mặc định chọn tất cả.
+  const [warehouseStatus, setWarehouseStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
-      const res = await fetch("/api/warehouses");
-      const data = await res.json();
-      const list: Warehouse[] = data.warehouses ?? [];
-      setWarehouses(list);
-      changeWarehouses(list.map((w) => w.id));
+      try {
+        const res = await fetch("/api/warehouses", { signal });
+        if (!res.ok) throw new Error();
+        const { warehouses: list } = await res.json();
+        if (!Array.isArray(list)) throw new Error();
+        if (signal.aborted) return;
+        setWarehouses(list);
+        changeWarehouses(list.map((w: Warehouse) => w.id));
+        setWarehouseStatus("ready");
+      } catch {
+        if (!signal.aborted) setWarehouseStatus("error");
+      }
     })();
-  }, []);
+    return () => controller.abort();
+  }, [attempt]);
 
   const load = useCallback(async () => {
     if (selectedWarehouseIds.length === 0) return;
@@ -162,6 +173,24 @@ export default function InventoryPage() {
       setSubmitting(false);
     }
   }
+
+  if (warehouseStatus === "loading") return <p role="status">Đang tải danh sách kho…</p>;
+  if (warehouseStatus === "error")
+    return (
+      <p role="alert">
+        Không tải được danh sách kho.{" "}
+        <button
+          type="button"
+          className="underline"
+          onClick={() => {
+            setWarehouseStatus("loading");
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Thử lại
+        </button>
+      </p>
+    );
 
   return (
     <div className="flex flex-col gap-6">

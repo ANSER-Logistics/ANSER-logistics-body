@@ -183,3 +183,38 @@ it("chặn tạo phiếu khi đang đổi kho hoặc tải lỗi", async () => {
   expect(disabled()).toBe(true);
   expect(byText(page(), "Thử lại")).toBeDefined();
 });
+
+it.each(["500", "offline", "invalid"])("tải lại kho sau lỗi %s trước khi đọc sản phẩm", async (kind) => {
+  vi.useFakeTimers();
+  const request = vi.fn();
+  if (kind === "offline") request.mockRejectedValueOnce(new Error("offline"));
+  else request.mockResolvedValueOnce(Response.json({ message: "failed" }, { status: kind === "500" ? 500 : 200 }));
+  request
+    .mockResolvedValueOnce(Response.json({ warehouses: [{ id: "A", name: "A" }] }))
+    .mockResolvedValueOnce(resp("A"));
+  vi.stubGlobal("fetch", request);
+  expect(find(page(), (e) => e.props.role === "status")).toBeTruthy();
+  harness.effects[0]();
+  await vi.advanceTimersByTimeAsync(0);
+  await load();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(find(page(), (e) => e.props.role === "alert")).toBeTruthy();
+  byText(page(), "Thử lại").props.onClick();
+  page();
+  harness.effects[0]();
+  await vi.advanceTimersByTimeAsync(0);
+  await load();
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    "/api/warehouses",
+    "/api/warehouses",
+    "/api/products?warehouseIds=A",
+  ]);
+});
+it("danh sách kho rỗng vẫn cho mở bộ chọn", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => Response.json({ warehouses: [] }));
+  page();
+  harness.effects[0]();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(find(page(), (e) => Array.isArray(e.props.selectedIds)).props.selectedIds).toEqual([]);
+});
