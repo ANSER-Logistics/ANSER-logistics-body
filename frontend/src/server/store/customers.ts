@@ -1,4 +1,4 @@
-import { asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { kiemMaSoThue } from "@/lib/maSoThue";
 import { khopTuKhoa } from "@/lib/timKiem";
 import { db } from "@/server/db/client";
@@ -73,9 +73,18 @@ export async function updateCustomer(
     note: string | null;
     taxCode: string | null;
   }>,
+  expected: Partial<Pick<Customer, "name" | "phone" | "email" | "address" | "note" | "taxCode">> = {},
 ) {
   if (Object.values(patch).every((v) => v === undefined)) return getCustomerById(id);
-  const [customer] = await db.update(customers).set(patch).where(eq(customers.id, id)).returning();
+  // So sánh ngay trong UPDATE để hai phiên không cùng ghi dựa trên giá trị cũ.
+  const checks = (Object.keys(expected) as (keyof typeof expected)[]).map(
+    (key) => sql`${customers[key]} is not distinct from ${expected[key]}`,
+  );
+  const [customer] = await db
+    .update(customers)
+    .set(patch)
+    .where(and(eq(customers.id, id), ...checks))
+    .returning();
   return customer;
 }
 

@@ -34,7 +34,8 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [original, setOriginal] = useState<CustomerWithStats | null>(null);
+  const editingId = original?.id;
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -57,14 +58,14 @@ export default function CustomersPage() {
   }, [load]);
 
   function openCreate() {
-    setEditingId(null);
+    setOriginal(null);
     setForm(emptyForm);
     setError(null);
     setModalOpen(true);
   }
 
   function openEdit(customer: CustomerWithStats) {
-    setEditingId(customer.id);
+    setOriginal(customer);
     setForm({
       name: customer.name,
       taxCode: customer.taxCode ?? "",
@@ -82,15 +83,18 @@ export default function CustomersPage() {
     setSubmitting(true);
     setError(null);
 
-    const payload = {
-      name: form.name,
-      // Gửi cả chuỗi rỗng để sửa được "xoá mã số thuế".
-      taxCode: form.taxCode.trim(),
-      phone: form.phone || undefined,
-      email: form.email || undefined,
-      address: form.address || undefined,
-      note: form.note || undefined,
-    };
+    const payload: Record<string, unknown> = {};
+    const expected: Record<string, string | null> = {};
+    for (const key of Object.keys(emptyForm) as (keyof FormState)[]) {
+      const value = key === "taxCode" ? form[key].trim() : form[key];
+      if (original) {
+        const before = original[key];
+        if (value === (key === "taxCode" ? before?.trim() : before) || (!value && !before)) continue;
+        expected[key] = before;
+      }
+      payload[key] = value || (key === "name" ? "" : null);
+    }
+    if (original) payload.expected = expected;
 
     const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
       method: editingId ? "PATCH" : "POST",
