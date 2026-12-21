@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { ngayCuaVN } from "@/lib/ngayVN";
+import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import type { BrainDocumentParty, BrainDocumentRequest } from "@/server/brain";
 import { db } from "@/server/db/client";
 import { products, salesInvoices } from "@/server/db/schema";
@@ -55,11 +56,10 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
           typeof i.productId === "string" &&
           UUID.test(i.productId) &&
           typeof i.quantity === "number" &&
-          Number.isFinite(i.quantity) &&
-          i.quantity > 0,
+          validSalesQuantity(i.quantity),
       )
     ) {
-      throw new YeuCauKhongHopLe("Chọn ít nhất một mặt hàng với số lượng lớn hơn 0.");
+      throw new YeuCauKhongHopLe("Chọn ít nhất một mặt hàng với số lượng dương, tối đa 3 chữ số thập phân.");
     }
     if (yc.customerId && !UUID.test(yc.customerId)) throw new YeuCauKhongHopLe("Khách hàng không hợp lệ.");
     const hang = await db
@@ -80,7 +80,8 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
         don_vi: p.unit,
         so_luong: i.quantity,
         don_gia: p.price,
-        thanh_tien: Math.round(p.price * i.quantity),
+        // Cùng hàm với hoá đơn, để báo giá và hoá đơn không lệch 1₫.
+        thanh_tien: salesLineTotal(p.price, i.quantity),
       };
     });
     return {
