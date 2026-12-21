@@ -25,9 +25,12 @@ export default function WarehouseSwitcher({
   const [error, setError] = useState<string | null>(null);
   const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
 
+  const selectionAtCreate = useRef<string[] | null>(null);
+
   function toggle(id: string) {
     const next = selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id];
     if (next.length === 0) return; // luôn phải chọn ít nhất 1 kho
+    if (selectionAtCreate.current) selectionAtCreate.current = next;
     onChange(next);
   }
 
@@ -77,26 +80,32 @@ export default function WarehouseSwitcher({
   }
 
   async function handleCreateWarehouse() {
-    if (!newName.trim()) return;
+    if (!newName.trim() || selectionAtCreate.current) return;
+    selectionAtCreate.current = selectedIds;
     setCreating(true);
     setError(null);
-    const res = await fetch("/api/warehouses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newName.trim() }),
-    });
-    setCreating(false);
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.message ?? "Có lỗi xảy ra.");
-      return;
+    try {
+      const res = await fetch("/api/warehouses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName.trim() }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.message ?? "Không tạo được kho.");
+        return;
+      }
+      const { warehouse } = await res.json();
+      if (!warehouse?.id) throw new Error();
+      setNewName((current) => (current === newName ? "" : current));
+      onWarehouseCreated(warehouse);
+      onChange([...selectionAtCreate.current, warehouse.id]);
+    } catch {
+      setError("Chưa xác nhận được việc tạo kho. Kiểm tra danh sách kho trước khi thử lại.");
+    } finally {
+      selectionAtCreate.current = null;
+      setCreating(false);
     }
-
-    const { warehouse } = await res.json();
-    setNewName("");
-    onWarehouseCreated(warehouse);
-    onChange([...selectedIds, warehouse.id]);
   }
 
   const label =
