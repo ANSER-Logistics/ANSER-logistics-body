@@ -43,6 +43,40 @@ function locKhoa(hoSo: object): BrainObligationProfile {
   return Object.fromEntries(KHOA_HO_SO.filter((k) => k in co).map((k) => [k, co[k]])) as BrainObligationProfile;
 }
 
+// Hồ sơ cũ có thể đúng tên trường nhưng sai kiểu, kể cả từng phần tử trong mảng.
+function docHoSo(raw: object) {
+  const h = locKhoa(raw);
+  let loi = false;
+  for (const key of KHOA_HO_SO) {
+    const value = h[key];
+    if (value === undefined) continue;
+    let ok: boolean;
+    if (key === "phuong_tien") {
+      ok =
+        Array.isArray(h.phuong_tien) &&
+        h.phuong_tien.every(
+          (x) =>
+            x &&
+            typeof x.ten === "string" &&
+            [x.phu_hieu_het_han, x.kiem_dinh_het_han, x.bao_hiem_het_han].every(
+              (d) => d == null || typeof d === "string",
+            ),
+        );
+    } else if (key === "tong_tai_san") {
+      ok =
+        Array.isArray(h.tong_tai_san) &&
+        h.tong_tai_san.every((x) => x && Number.isInteger(x.nam) && Number.isSafeInteger(x.so_tien) && x.so_tien >= 0);
+    } else if (["ky_khai_thue", "loai_hinh", "pccc", "tinh", "ngay_bat_dau_nghi_tet"].includes(key)) {
+      ok = value === null || typeof value === "string";
+    } else ok = value === null || typeof value === "boolean";
+    if (!ok) {
+      delete h[key];
+      loi = true;
+    }
+  }
+  return { h, loi };
+}
+
 /** Bỏ khoá lạ và dòng xe chưa đặt tên (Brain từ chối tên rỗng, người dùng đang gõ dở). */
 function guiDi(hoSo: BrainObligationProfile): BrainObligationProfile {
   const sach = locKhoa(hoSo);
@@ -122,7 +156,10 @@ export default function ObligationsPanel() {
   const [moHoSo, setMoHoSo] = useState(false);
   const [soNgay, setSoNgay] = useState(60);
 
-  const tinh = useCallback(async (h: BrainObligationProfile, n: number) => {
+  const [canhBao, setCanhBao] = useState<string | null>(null);
+  const tinh = useCallback(async (h: BrainObligationProfile, n: number, luu = false) => {
+    setData(null);
+    setLoi(null);
     setBusy(true);
     try {
       const r = await fetch("/api/ai/obligations", {
@@ -132,7 +169,18 @@ export default function ObligationsPanel() {
         cache: "no-store",
       });
       if (r.ok) {
-        setData((await r.json()) as BrainObligations);
+        const result = (await r.json()) as BrainObligations;
+        if (!Array.isArray(result?.muc) || !Array.isArray(result.can_bo_sung) || !Array.isArray(result.luu_y))
+          throw new Error("Kết quả tính hạn không hợp lệ.");
+        setData(result);
+        if (luu) {
+          try {
+            window.localStorage.setItem(KHOA_NHO, JSON.stringify(locKhoa(h)));
+            setCanhBao(null);
+          } catch {
+            setCanhBao("Đã tính hạn nhưng không lưu được hồ sơ trên trình duyệt này.");
+          }
+        }
         setLoi(null);
       } else {
         // Không giữ danh sách cũ: nó tính từ hồ sơ khác, dễ bị đọc nhầm là mới.
@@ -153,7 +201,11 @@ export default function ObligationsPanel() {
       try {
         const chu = window.localStorage.getItem(KHOA_NHO);
         const doc = chu ? JSON.parse(chu) : null;
-        if (doc && typeof doc === "object" && !Array.isArray(doc)) nho = locKhoa(doc);
+        if (doc && typeof doc === "object" && !Array.isArray(doc)) {
+          const checked = docHoSo(doc);
+          nho = checked.h;
+          if (checked.loi) setCanhBao("Một số trường đã lưu sai định dạng. Hãy kiểm tra lại hồ sơ trước khi lưu.");
+        }
       } catch {
         // Cửa sổ ẩn danh hoặc dữ liệu hỏng: coi như chưa có hồ sơ.
       }
@@ -164,22 +216,13 @@ export default function ObligationsPanel() {
     return () => clearTimeout(t);
   }, [tinh]);
 
-  const luuVaTinh = (n: number) => {
-    if (!hoSo) return;
-    try {
-      window.localStorage.setItem(KHOA_NHO, JSON.stringify(locKhoa(hoSo)));
-    } catch {
-      // Không nhớ được thì lần sau nhập lại; kết quả lần này vẫn đúng.
-    }
-    tinh(hoSo, n);
-  };
-
   const xoaHoSo = () => {
     try {
       window.localStorage.removeItem(KHOA_NHO);
     } catch {
       // Không xoá được ở bộ nhớ trình duyệt thì vẫn bỏ hồ sơ đang mở.
     }
+    setCanhBao(null);
     setHoSo({});
     setMoHoSo(true);
     tinh({}, soNgay);
@@ -204,10 +247,12 @@ export default function ObligationsPanel() {
         </p>
         {moHoSo && hoSo ? (
           <div className="mt-4 space-y-4">
-            <HoSoNghiaVu hoSo={hoSo} doi={setHoSo} />
+            <fieldset disabled={busy}>
+              <HoSoNghiaVu hoSo={hoSo} doi={setHoSo} />
+            </fieldset>
             <button
               type="button"
-              onClick={() => luuVaTinh(soNgay)}
+              onClick={() => tinh(hoSo, soNgay, true)}
               disabled={busy}
               className="rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
@@ -229,11 +274,12 @@ export default function ObligationsPanel() {
         Xem trước
         <select
           className="rounded-lg border border-white/[0.1] bg-black/30 px-2 py-1 text-zinc-100"
+          disabled={busy || !hoSo}
           value={soNgay}
           onChange={(e) => {
             const n = Number(e.target.value);
             setSoNgay(n);
-            luuVaTinh(n);
+            if (hoSo) void tinh(hoSo, n);
           }}
         >
           {[30, 60, 120, 365].map((n) => (
@@ -245,6 +291,11 @@ export default function ObligationsPanel() {
         {data ? <span>tính từ {ngayVN(data.tinh_den)}</span> : null}
       </label>
 
+      {canhBao && (
+        <p role="alert" className="text-sm text-amber-300">
+          {canhBao}
+        </p>
+      )}
       {loi ? (
         <p className="rounded-xl border border-red-500/25 bg-red-500/[0.07] p-4 text-sm text-red-300">
           Chưa tính được hạn: {loi}
