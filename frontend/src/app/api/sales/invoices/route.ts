@@ -35,7 +35,8 @@ export async function POST(request: Request) {
   const { user, response } = await requireSessionUser();
   if (response) return response;
 
-  const { customerId, customerName, note, items, dueDate } = await request.json().catch(() => ({}));
+  const { customerId, customerName: rawName, note, items, dueDate } = (await request.json().catch(() => null)) ?? {};
+  const customerName = typeof rawName === "string" ? rawName.trim() : "";
 
   if ((!customerId && !customerName) || !Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ message: "Thiếu tên khách hàng hoặc danh sách sản phẩm." }, { status: 400 });
@@ -68,7 +69,9 @@ export async function POST(request: Request) {
     if (!customer) {
       return NextResponse.json({ message: "Không tìm thấy khách hàng." }, { status: 400 });
     }
-    resolvedCustomerName = customer.name;
+    resolvedCustomerName = customer.name.trim();
+    if (!resolvedCustomerName)
+      return NextResponse.json({ message: "Bổ sung tên khách hàng trước khi lập hoá đơn." }, { status: 400 });
   }
 
   try {
