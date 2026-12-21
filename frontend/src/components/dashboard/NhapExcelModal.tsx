@@ -26,6 +26,7 @@ type ThayDoi = { truong: string; cu: unknown; moi: unknown };
 
 type XemTruoc = {
   loai: "hang_hoa" | "khach_hang" | "nha_cung_cap";
+  dauXemTruoc: string;
   tenFile: string;
   tenSheet: string;
   dongTieuDe: number;
@@ -73,12 +74,16 @@ export default function NhapExcelModal({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      if (xacNhan) fd.append("xacNhan", "1");
+      if (xacNhan && xem) {
+        fd.append("xacNhan", "1");
+        fd.append("dauXemTruoc", xem.dauXemTruoc);
+      }
       if (warehouseId) fd.append("warehouseId", warehouseId);
       const r = await fetch("/api/import", { method: "POST", body: fd });
       const j = await r.json();
       if (!r.ok) {
         setLoi(j.message ?? "Không xử lý được file.");
+        if (r.status === 409) setXem(null);
         return;
       }
       if (xacNhan) {

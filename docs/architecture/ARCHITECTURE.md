@@ -39,7 +39,9 @@ nắm nhanh hiện trạng code mà không cần đọc lại toàn bộ lịch 
   số tiền do code tính, không do model. Xem `STACK_DECISIONS.md`.
 - **Nhập từ MISA**: `POST /api/import` đọc ba bản xuất danh mục (hàng hoá, khách hàng, nhà
   cung cấp) bằng `src/server/import/`, chạy được cả khi Brain tắt. Hai bước: xem trước kế
-  hoạch, rồi xác nhận mới ghi.
+  hoạch, rồi xác nhận mới ghi. Phản hồi xem trước có `dauXemTruoc`; gửi lại khi xác nhận.
+  Nếu kế hoạch thay đổi, API trả 409 và yêu cầu xem trước lại. Lập kế hoạch, tạo danh mục
+  và ghi sổ trong transaction SERIALIZABLE. Ô số sai được báo lỗi theo dòng và bỏ qua khi ghi.
 
 > **Lịch sử**: project này *từng* tách thành 2 (`frontend` Next.js + `backend` Express),
 > giao tiếp qua REST API chéo-origin. Đã gộp lại thành 1 Next.js fullstack để đơn giản hóa
