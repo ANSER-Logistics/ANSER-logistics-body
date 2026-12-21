@@ -172,6 +172,31 @@ export async function addPayment(input: {
         note: input.note?.trim() || null,
       })
       .returning();
+
+    // Khi ghi lùi, tổng cuối vẫn có thể hợp lệ dù một ngày ở giữa bị âm
+    // hoặc thu vượt. Kiểm tra trong cùng giao dịch để hoàn tác cả dòng vừa ghi.
+    if (input.paidAt) {
+      const ngay = sql`(${invoicePayments.paidAt} at time zone 'Asia/Ho_Chi_Minh')::date`;
+      const so = tx
+        .select({
+          ngay: sql`${ngay}`.as("ngay"),
+          daThu: sql`sum(sum(${invoicePayments.amount})) over (order by ${ngay})`.as("da_thu"),
+        })
+        .from(invoicePayments)
+        .where(eq(invoicePayments.invoiceId, h.id))
+        .groupBy(ngay)
+        .as("so");
+      const [sai] = await tx
+        .select({ ngay: sql<string>`to_char(${so.ngay}, 'DD/MM/YYYY')` })
+        .from(so)
+        .where(sql`${so.ngay} >= ${ngayCuaVN(input.paidAt)}::date and (${so.daThu} < 0 or ${so.daThu} > ${h.total})`)
+        .orderBy(so.ngay)
+        .limit(1);
+      if (sai)
+        throw new InvalidPaymentError(
+          `Khoản này khiến tổng đã thu cuối ngày ${sai.ngay} âm hoặc vượt giá trị hoá đơn.`,
+        );
+    }
     return { payment: p, remaining: h.total - sau };
   });
 }
