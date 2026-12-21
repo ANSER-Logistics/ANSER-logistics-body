@@ -38,7 +38,7 @@ chọn từng file trong thư mục này:
 - `low_stock_alert.json` — Cảnh báo tồn kho thấp (chạy mỗi 6 giờ)
 - `daily_sales_report.json` — Báo cáo doanh số hàng ngày (20h mỗi ngày)
 - `weekly_sales_report.json` — Báo cáo doanh số hàng tuần (mỗi 7 ngày, 20h)
-- `monthly_sales_report.json` — Báo cáo doanh số hàng tháng (mỗi 30 ngày, 20h)
+- `monthly_sales_report.json` — Báo cáo doanh số hàng tháng (20h ngày 1, lấy trọn tháng trước theo giờ Việt Nam)
 - `new_customer_welcome.json` — Chào mừng khách hàng mới (webhook, kích hoạt tự động khi tạo
   khách hàng ở trang **Khách hàng**)
 

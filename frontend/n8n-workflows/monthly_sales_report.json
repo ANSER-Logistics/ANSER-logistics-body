@@ -6,7 +6,7 @@
         "rule": { "interval": [{ "field": "months", "monthsInterval": 1, "triggerAtDayOfMonth": 1, "triggerAtHour": 20 }] }
       },
       "id": "msr-trigger",
-      "name": "Mỗi 30 ngày",
+      "name": "Hằng tháng",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [180, 300]
@@ -87,7 +87,7 @@
     }
   ],
   "connections": {
-    "Mỗi 30 ngày":               { "main": [[{ "node": "Lấy doanh số 30 ngày qua", "type": "main", "index": 0 }]] },
+    "Hằng tháng":               { "main": [[{ "node": "Lấy doanh số 30 ngày qua", "type": "main", "index": 0 }]] },
     "Lấy doanh số 30 ngày qua":  { "main": [[{ "node": "Lấy email người nhận",     "type": "main", "index": 0 }]] },
     "Lấy email người nhận":     { "main": [[{ "node": "Tạo báo cáo",              "type": "main", "index": 0 }]] },
     "Tạo báo cáo":               { "main": [[{ "node": "Có người nhận?",          "type": "main", "index": 0 }]] },

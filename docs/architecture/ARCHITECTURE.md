@@ -145,7 +145,7 @@ JSON vì workflow gốc gọi API nội bộ đặc thù Flask và phụ thuộc
 | Workflow | Trigger | Gọi vào Next.js |
 |---|---|---|
 | Cảnh báo tồn kho thấp | Lịch, mỗi 6 giờ | `GET /api/n8n/internal/warehouses` → lặp từng kho → `GET /api/n8n/internal/low-stock?warehouseId=` (tái dùng `evaluateAlerts()` có sẵn) |
-| Báo cáo doanh số ngày/tuần/tháng | Lịch (20h mỗi ngày/7 ngày/30 ngày) | `GET /api/n8n/internal/daily-sales?period=day\|week\|month` (dùng `getSalesReportForPeriod()`) + `GET /api/n8n/internal/warehouses` (lấy email nhận) |
+| Báo cáo doanh số ngày/tuần/tháng | Lịch (20h mỗi ngày, mỗi tuần hoặc ngày 1 hằng tháng. Báo cáo tháng lấy từ 0h ngày 1 tháng trước đến trước 0h ngày 1 tháng này theo giờ Việt Nam) | `GET /api/n8n/internal/daily-sales?period=day\|week\|month` (dùng `getSalesReportForPeriod()`) + `GET /api/n8n/internal/warehouses` (lấy email nhận) |
 | Chào mừng khách hàng mới | Webhook n8n (`POST /webhook/new-customer`) | Next.js **tự gọi** webhook này sau khi `POST /api/customers` tạo khách hàng thành công |
 
 - n8n chạy trong Docker (`frontend/docker-compose.yml`, port `5679`) cùng MailHog (SMTP giả lập

@@ -39,7 +39,7 @@ const WORKFLOW_TEMPLATES = [
     type: "sales_report_monthly",
     name: "Báo cáo doanh số hàng tháng",
     trigger: "Lịch — mỗi tháng",
-    description: "Tổng hợp doanh thu và top sản phẩm bán chạy trong tháng, gửi email cho từng kho.",
+    description: "Gửi email tổng hợp doanh thu và sản phẩm bán chạy của tháng trước theo giờ Việt Nam.",
   },
   {
     type: "customer_welcome",
