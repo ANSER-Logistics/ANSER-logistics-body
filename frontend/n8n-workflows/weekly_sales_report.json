@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "rule": { "interval": [{ "field": "weeks", "weeksInterval": 1, "triggerAtDay": [1], "triggerAtHour": 20 }] }
+        "rule": { "interval": [{ "field": "weeks", "weeksInterval": 1, "triggerAtDay": [1], "triggerAtHour": 20, "triggerAtMinute": 0 }] }
       },
       "id": "wsr-trigger",
       "name": "Mỗi 7 ngày",
@@ -51,7 +51,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $('Lấy doanh số 7 ngày qua').first().json;\nconst s = data.summary || {};\nconst tops = data.top_products || [];\nconst warehouses = $input.first().json.warehouses || [];\nconst emails = [...new Set(warehouses.map(w => w.notification_email).filter(Boolean))];\nconst fmt = n => new Intl.NumberFormat('vi-VN').format(n);\nconst rows = tops.map((p,i) => `<tr><td>${i+1}</td><td>${p.product_name}</td><td>${p.qty_sold}</td><td>${fmt(p.revenue)} đ</td></tr>`).join('') || '<tr><td colspan=\"4\">Chưa có dữ liệu</td></tr>';\nconst html = `<h2>📊 Báo cáo doanh số — ${data.period}</h2><p>Tổng đơn hàng: <b>${s.total_orders || 0}</b> — Doanh thu: <b>${fmt(s.total_revenue || 0)} đ</b></p><h3>Top sản phẩm</h3><table border=\"1\" cellpadding=\"6\" cellspacing=\"0\"><tr><th>#</th><th>Sản phẩm</th><th>SL bán</th><th>Doanh thu</th></tr>${rows}</table><p style=\"color:#888\">ANSER Web Auto Report — ${new Date().toISOString()}</p>`;\nreturn [{ json: {\n  email_to: emails.join(','),\n  email_subject: `📊 Báo cáo doanh số hàng tuần — ${data.period}`,\n  email_html: html,\n} }];"
+        "jsCode": "const escapeHtml = value => String(value ?? \"\").replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\").replace(/\"/g, \"&quot;\").replace(/\\x27/g, \"&#39;\");\nconst data = $('Lấy doanh số 7 ngày qua').first().json;\nconst s = data.summary || {};\nconst tops = data.top_products || [];\nconst warehouses = $input.first().json.warehouses || [];\nconst emails = [...new Set(warehouses.map(w => w.notification_email).filter(Boolean))];\nconst fmt = n => new Intl.NumberFormat('vi-VN').format(n);\nconst rows = tops.map((p,i) => `<tr><td>${i+1}</td><td>${escapeHtml(p.product_name)}</td><td>${escapeHtml(p.qty_sold)}</td><td>${fmt(p.revenue)} đ</td></tr>`).join('') || '<tr><td colspan=\"4\">Chưa có dữ liệu</td></tr>';\nconst html = `<h2>📊 Báo cáo doanh số — ${escapeHtml(data.period)}</h2><p>Tổng đơn hàng: <b>${escapeHtml(s.total_orders || 0)}</b> — Doanh thu: <b>${fmt(s.total_revenue || 0)} đ</b></p><h3>Top sản phẩm</h3><table border=\"1\" cellpadding=\"6\" cellspacing=\"0\"><tr><th>#</th><th>Sản phẩm</th><th>SL bán</th><th>Doanh thu</th></tr>${rows}</table><p style=\"color:#888\">ANSER Web Auto Report — ${new Date().toISOString()}</p>`;\nreturn [{ json: {\n  email_to: emails.join(','),\n  email_subject: `📊 Báo cáo doanh số hàng tuần — ${data.period}`,\n  email_html: html,\n} }];"
       },
       "id": "wsr-format",
       "name": "Tạo báo cáo",

@@ -1,3 +1,4 @@
+import { validStockQuantity, openingStockError } from "@/lib/stockQuantity";
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
 import { createProduct, listProducts } from "@/server/store/products";
@@ -37,7 +38,7 @@ function parseCost(raw: unknown): number | null | "invalid" {
 export async function POST(request: Request) {
   // Cùng mức với nhập hàng loạt ở /api/import: tạo sản phẩm là đặt giá bán, giá vốn
   // và tồn đầu.
-  const { response } = await requireAdminUser();
+  const { user, response } = await requireAdminUser();
   if (response) return response;
 
   const { name, category, categoryId, unit, stock, price, cost, warehouseId } = await request.json().catch(() => ({}));
@@ -50,10 +51,11 @@ export async function POST(request: Request) {
   if (!validWarehouses.some((w) => w.id === warehouseId)) {
     return NextResponse.json({ message: "Kho không hợp lệ." }, { status: 400 });
   }
+  if (!validStockQuantity(stock, true)) return NextResponse.json({ message: openingStockError }, { status: 400 });
   const stockNum = Number(stock);
   const priceNum = Number(price);
-  if (!Number.isFinite(stockNum) || stockNum < 0 || !Number.isFinite(priceNum) || priceNum < 0) {
-    return NextResponse.json({ message: "Tồn kho/giá bán không hợp lệ." }, { status: 400 });
+  if (!Number.isFinite(priceNum) || priceNum < 0) {
+    return NextResponse.json({ message: "Giá bán không hợp lệ." }, { status: 400 });
   }
 
   const costValue = parseCost(cost);
@@ -66,6 +68,7 @@ export async function POST(request: Request) {
     category,
     categoryId,
     unit,
+    employeeId: user.employeeId ?? undefined,
     stock: stockNum,
     price: priceNum,
     cost: costValue,

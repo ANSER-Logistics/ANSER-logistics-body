@@ -190,9 +190,18 @@ export default function AutomationPage() {
   }
 
   async function deleteRule(id: string) {
-    if (!confirm("Xoá quy tắc này?")) return;
-    await fetch(`/api/automation/rules/${id}`, { method: "DELETE" });
-    await load();
+    if (!confirm("Xoá quy tắc này? Workflow liên kết sẽ dừng nếu không còn quy tắc nào dùng.")) return;
+    try {
+      const res = await fetch(`/api/automation/rules/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.message ?? "Không xoá được quy tắc.");
+        return;
+      }
+      await load();
+    } catch {
+      showToast("Không xoá được quy tắc. Kiểm tra kết nối rồi thử lại.");
+    }
   }
 
   function showToast(message: string) {
@@ -385,7 +394,7 @@ export default function AutomationPage() {
                             >
                               {(rule.type === "sales_report_weekly"
                                 ? WEEKDAY_LABELS.map((label, idx) => ({ value: idx, label }))
-                                : Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: `Ngày ${i + 1}` }))
+                                : Array.from({ length: 28 }, (_, i) => ({ value: i + 1, label: `Ngày ${i + 1}` }))
                               ).map((opt) => (
                                 <option key={opt.value} value={opt.value}>
                                   {opt.label}

@@ -4,7 +4,7 @@ import { categories, inventoryTransactions, products, salesInvoiceItems, salesIn
 import { evaluateAlerts } from "@/server/store/automation";
 import { listCategories } from "@/server/store/categories";
 import { listProducts } from "@/server/store/products";
-import { invoiceInWarehouses, listInvoices } from "@/server/store/sales";
+import { invoiceIdsInWarehouses, invoiceInWarehouses, listInvoices } from "@/server/store/sales";
 import { listWarehouses } from "@/server/store/warehouses";
 import { DAY_MS, vnDisplayDate, vnStartOfDay, vnWeekday } from "@/server/vnTime";
 
@@ -14,17 +14,9 @@ const WEEKDAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 // `products.warehouseId` (hiện hành): xoá sản phẩm (productId → null) làm mất luôn
 // doanh thu cũ khỏi báo cáo, và chuyển kho sản phẩm kéo theo doanh thu cũ sang kho
 // mới — cả hai đều sai vì join vào trạng thái HIỆN TẠI của sản phẩm.
-function scopedInvoiceIdsQuery(warehouseIds: string[]) {
-  return db
-    .selectDistinct({ id: salesInvoices.id })
-    .from(salesInvoices)
-    .leftJoin(salesInvoiceItems, eq(salesInvoiceItems.invoiceId, salesInvoices.id))
-    .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
-    .where(invoiceInWarehouses(warehouseIds));
-}
 
 async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date) {
-  const scopedIds = scopedInvoiceIdsQuery(warehouseIds);
+  const scopedIds = invoiceIdsInWarehouses(warehouseIds);
 
   const [{ totalRevenue }] = await db
     .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)::integer` })

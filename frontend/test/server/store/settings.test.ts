@@ -48,7 +48,7 @@ describe("company settings store", () => {
       phone: null,
       email: "lienhe@anser.dev",
       taxCode: undefined,
-      currency: "USD",
+      currency: "VND",
     });
 
     expect(updated).toMatchObject({
@@ -57,7 +57,7 @@ describe("company settings store", () => {
       phone: null,
       email: "lienhe@anser.dev",
       taxCode: "0101234567",
-      currency: "USD",
+      currency: "VND",
     });
   });
 
