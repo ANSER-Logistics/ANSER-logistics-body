@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ChiTietHoaDon from "@/components/dashboard/ChiTietHoaDon";
 import { O } from "@/components/dashboard/FindingList";
 import type { Receivables } from "@/server/store/receivables";
@@ -19,10 +19,13 @@ export default function ReceivablesPanel() {
   const [loi, setLoi] = useState<string | null>(null);
   const [chon, setChon] = useState<string | null>(null);
 
+  const latest = useRef(0);
   const tai = useCallback(async () => {
+    const id = ++latest.current;
     try {
       const r = await fetch("/api/receivables", { cache: "no-store" });
       const d = await r.json();
+      if (id !== latest.current) return;
       if (r.ok) {
         setData(d as Receivables);
         setLoi(null);
@@ -31,6 +34,7 @@ export default function ReceivablesPanel() {
         setLoi(d.message ?? `Lỗi ${r.status}`);
       }
     } catch (e) {
+      if (id !== latest.current) return;
       setData(null);
       setLoi(e instanceof Error ? e.message : String(e));
     }
@@ -89,7 +93,9 @@ export default function ReceivablesPanel() {
               {data.items.map((x) => (
                 <tr key={x.invoiceId} className="border-b border-white/[0.05] last:border-0">
                   <td className="px-5 py-3 font-medium">{x.customerName}</td>
-                  <td className="px-5 py-3 text-zinc-500">{new Date(x.createdAt).toLocaleDateString("vi-VN")}</td>
+                  <td className="px-5 py-3 text-zinc-500">
+                    {new Date(x.createdAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                  </td>
                   <td className="px-5 py-3 text-zinc-300">{ngayVN(x.dueDate)}</td>
                   <td className="px-5 py-3">
                     <Han conNgay={x.daysLeft} />
