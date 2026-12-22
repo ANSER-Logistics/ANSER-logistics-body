@@ -312,6 +312,8 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` — không cần tự dựng
 `Set-Cookie` header hay dùng thư viện như `cookie-parser` (khác Express).
 
+**Ngày chứng từ gần đây.** API tổng hợp hiển thị ngày nhập và ngày bán theo giờ Việt Nam. Ví dụ, 17:00 UTC ngày 31/12 là 00:00 ngày 1/1 tại Việt Nam.
+
 ## 5. Frontend — UI
 
 ### `src/app/` — routing (App Router: 1 thư mục = 1 URL)
