@@ -201,16 +201,21 @@ export async function addPayment(input: {
   });
 }
 
+export class DueDateConflictError extends Error {}
 export class InvalidDueDateError extends Error {}
 
-export async function setDueDate(invoiceId: string, han: Date | null) {
+export async function setDueDate(invoiceId: string, han: Date | null, expectedDueDate: string | null) {
   return db.transaction(async (tx) => {
     const [invoice] = await tx
-      .select({ createdAt: salesInvoices.createdAt })
+      .select({ createdAt: salesInvoices.createdAt, dueDate: salesInvoices.dueDate })
       .from(salesInvoices)
       .where(eq(salesInvoices.id, invoiceId))
       .for("update");
     if (!invoice) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
+    // Đối chiếu sau khi khoá dòng để thấy cả thay đổi vừa được giao dịch khác ghi.
+    if ((invoice.dueDate ? ngayCuaVN(invoice.dueDate) : null) !== expectedDueDate) {
+      throw new DueDateConflictError("Hạn thanh toán đã thay đổi. Hãy mở lại hoá đơn để kiểm tra trước khi lưu.");
+    }
     if (han && ngayCuaVN(han) < ngayCuaVN(invoice.createdAt)) {
       throw new InvalidDueDateError("Hạn thanh toán không được trước ngày lập hoá đơn.");
     }
