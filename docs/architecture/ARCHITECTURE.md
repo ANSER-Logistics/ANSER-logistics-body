@@ -336,7 +336,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/cashflow/page.tsx` | `/dashboard/cashflow` | Chỉ tính vốn khi đủ phải thu, phải trả và giá trị tồn kho. Bảng thiếu vai trò bị từ chối. Server Component bọc `CashHealthPanel` — quy tiền nằm trong công nợ phải thu, hàng tồn và công nợ phải trả về cùng đơn vị số ngày. |
 | `dashboard/audit/page.tsx` | `/dashboard/audit` | Server Component bọc `BookAuditPanel` — so hai bản xuất cùng kỳ để tìm chứng từ bị sửa hồi tố, và đối chiếu thuế suất GTGT từng mã hàng. |
 | `dashboard/documents/page.tsx` | `/dashboard/documents` | Client Component — nạp tài liệu nội bộ vào kho tri thức của Brain và đọc ảnh hoá đơn cước; hiện cảnh báo lúc nạp và cờ "không kiểm được" của hoá đơn. |
-| `dashboard/staff/page.tsx` | `/dashboard/staff` | Client Component — quản lý nhân sự và tài khoản, chỉ admin (mục 4.3). |
+| `dashboard/staff/page.tsx` | `/dashboard/staff` | Client Component — quản lý nhân sự và tài khoản, chỉ admin (mục 4.3). Khi trùng tên, ô chọn và bảng tài khoản hiện thêm chức vụ, điện thoại và mã hồ sơ nếu vẫn trùng. |
 | `dashboard/settings/page.tsx` | `/dashboard/settings` | Client Component — thông tin doanh nghiệp (`/api/settings/company`). |
 
 ### `src/components/`
