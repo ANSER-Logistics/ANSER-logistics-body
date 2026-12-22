@@ -1,3 +1,4 @@
+import { sumStockQuantity } from "@/lib/stockQuantity";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { categories, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
@@ -62,8 +63,8 @@ export async function getReportSummary() {
     const dayTx = recentTx.filter((t) => t.createdAt >= day && t.createdAt < nextDay);
     dailyFlow.push({
       label: WEEKDAY_LABELS[vnWeekday(day)],
-      a: dayTx.filter((t) => t.type === "import").reduce((s, t) => s + t.quantity, 0),
-      b: dayTx.filter((t) => t.type === "export").reduce((s, t) => s + Math.abs(t.quantity), 0),
+      a: sumStockQuantity(dayTx.filter((t) => t.type === "import").map((t) => t.quantity)),
+      b: sumStockQuantity(dayTx.filter((t) => t.type === "export").map((t) => Math.abs(t.quantity))),
     });
   }
 
