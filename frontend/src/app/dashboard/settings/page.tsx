@@ -1,5 +1,6 @@
 "use client";
 
+import { profileChanges } from "@/lib/profileChanges";
 import { useCallback, useEffect, useState } from "react";
 
 type CompanySettings = {
@@ -13,6 +14,17 @@ type CompanySettings = {
 
 const emptyForm: CompanySettings = { name: "", address: "", phone: "", email: "", taxCode: "", currency: "VND" };
 
+function companyForm(s: CompanySettings): CompanySettings {
+  return {
+    name: s.name,
+    address: s.address ?? "",
+    phone: s.phone ?? "",
+    email: s.email ?? "",
+    taxCode: s.taxCode ?? "",
+    currency: s.currency,
+  };
+}
+
 export default function SettingsPage() {
   const [form, setForm] = useState<CompanySettings>(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -20,19 +32,22 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const [original, setOriginal] = useState<CompanySettings | null>(null);
   const load = useCallback(async () => {
-    const res = await fetch("/api/settings/company");
-    const data = await res.json();
-    const s = data.settings;
-    setForm({
-      name: s.name ?? "",
-      address: s.address ?? "",
-      phone: s.phone ?? "",
-      email: s.email ?? "",
-      taxCode: s.taxCode ?? "",
-      currency: s.currency ?? "VND",
-    });
-    setLoading(false);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/settings/company", { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const { settings } = await res.json();
+      if (typeof settings?.name !== "string") throw new Error();
+      setOriginal(settings);
+      setForm(companyForm(settings));
+    } catch {
+      setError("Không tải được thông tin doanh nghiệp.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -46,25 +61,37 @@ export default function SettingsPage() {
   }
 
   async function handleSave() {
+    if (!original || saving) return;
     setSaving(true);
     setError(null);
-
-    const res = await fetch("/api/settings/company", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-
-    setSaving(false);
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.message ?? "Có lỗi xảy ra.");
-      return;
+    setToast(null);
+    try {
+      const res = await fetch("/api/settings/company", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profileChanges(form, original)),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message ?? "Không lưu được thông tin doanh nghiệp.");
+        return;
+      }
+      if (typeof data.settings?.name !== "string") throw new Error();
+      setOriginal(data.settings);
+      setForm((current) => {
+        const next = companyForm(data.settings);
+        // Phần vừa gõ sau khi gửi vẫn là bản nháp.
+        for (const key of Object.keys(form) as (keyof CompanySettings)[]) {
+          if (current[key] !== form[key]) Object.assign(next, { [key]: current[key] });
+        }
+        return next;
+      });
+      showToast("Đã lưu thông tin đã gửi.");
+    } catch {
+      setError("Chưa xác nhận được kết quả lưu. Kiểm tra kết nối rồi thử lại.");
+    } finally {
+      setSaving(false);
     }
-
-    showToast("Đã lưu thông tin doanh nghiệp.");
-    await load();
   }
 
   return (
@@ -83,9 +110,20 @@ export default function SettingsPage() {
 
         {loading ? (
           <p className="text-sm text-zinc-500">Đang tải...</p>
+        ) : !original ? (
+          <p role="alert">
+            {error}{" "}
+            <button type="button" className="underline" onClick={load}>
+              Thử lại
+            </button>
+          </p>
         ) : (
           <div className="flex flex-col gap-4">
-            {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
+            {error && (
+              <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                {error}
+              </p>
+            )}
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên doanh nghiệp</label>
