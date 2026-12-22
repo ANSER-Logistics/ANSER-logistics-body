@@ -354,6 +354,8 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/BarChartCard.tsx` | Biểu đồ cột vẽ bằng CSS. |
 | `dashboard/icons.tsx` | Icon SVG viết tay. |
 
+**Báo cáo theo danh mục.** Hàng chưa phân loại tham gia tính tỷ lệ tồn như các nhóm khác. Nếu tên “Không rõ danh mục” đã có người dùng, báo cáo thêm “(tự động)” và đánh số khi cần.
+
 ## 6. Các luồng hoạt động chính
 
 ### 6.1 Luồng đăng ký

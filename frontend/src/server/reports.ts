@@ -68,14 +68,26 @@ export async function getReportSummary() {
   }
 
   const categoryList = await listCategories();
-  const maxCategoryStock = Math.max(
-    1,
-    ...categoryList.map((cat) => allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0)),
-  );
-  const stockByCategory = categoryList.map((cat) => {
-    const stock = allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0);
-    return { label: cat.name, pct: Math.round((stock / maxCategoryStock) * 100) };
-  });
+  // Tên nhóm mặc định cũng có thể là tên một danh mục thật.
+  const names = new Set(categoryList.map((cat) => cat.name));
+  const fallback = "Không rõ danh mục";
+  let unknownLabel = fallback;
+  for (let i = 1; names.has(unknownLabel); i++) {
+    unknownLabel = i === 1 ? fallback + " (tự động)" : fallback + " (tự động " + i + ")";
+  }
+
+  const stockTotals = new Map<string | null, number>();
+  for (const product of allProducts) {
+    const id = product.categoryId ?? null;
+    stockTotals.set(id, (stockTotals.get(id) ?? 0) + product.stock);
+  }
+  const groups = categoryList.map((cat) => ({ label: cat.name, stock: stockTotals.get(cat.id) ?? 0 }));
+  if (stockTotals.has(null)) groups.push({ label: unknownLabel, stock: stockTotals.get(null) ?? 0 });
+  const maxCategoryStock = Math.max(1, ...groups.map((group) => group.stock));
+  const stockByCategory = groups.map(({ label, stock }) => ({
+    label,
+    pct: Math.round((stock / maxCategoryStock) * 100),
+  }));
 
   const recentImportsRaw = await db
     .select({
@@ -144,7 +156,7 @@ export async function getReportSummary() {
   const uncategorizedRevenue = revenueByCategoryRaw.find((r) => r.category === null)?.revenue ?? 0;
   if (uncategorizedRevenue > 0) {
     revenueByCategory.push({
-      label: "Không rõ danh mục",
+      label: unknownLabel,
       pct: Math.round((uncategorizedRevenue / maxCategoryRevenue) * 100),
       revenue: uncategorizedRevenue,
     });
