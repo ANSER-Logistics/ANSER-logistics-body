@@ -456,3 +456,5 @@ API và store dùng chung `validStockQuantity` trong `src/lib/stockQuantity.ts`.
 Giữ nguyên chuỗi người nhập cho tới khi kiểm tra để tránh làm tròn ngầm.
 Nếu quy đổi đơn vị, xử lý sai số ở bước tính trước khi gọi store.
 Ví dụ, `0.1 + 0.2` cho `0.30000000000000004`. Có thể cộng theo phần nghìn rồi chia lại cho 1.000.
+
+**Phiếu nhập kho.** Đơn giá để trống là chưa biết. Nếu có, nhập số nguyên từ 0 đến 2.147.483.647 đồng. API trả 400 nếu đơn giá sai hoặc tồn sau khi nhập vượt 99.999.999.999,999. Không ghi phiếu khi từ chối.
