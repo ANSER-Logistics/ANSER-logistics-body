@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
-import { deleteProduct, getProductById, updateProduct } from "@/server/store/products";
+import { deleteProduct, getProductById, updateProduct, WarehouseChangeError } from "@/server/store/products";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -78,7 +78,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (expectedCost != null && (!Number.isInteger(expectedCost) || expectedCost < 0 || expectedCost > 2147483647)) {
     return NextResponse.json({ message: "Giá vốn ban đầu không hợp lệ." }, { status: 400 });
   }
-  const product = await updateProduct(id, patch, expectedCost);
+  let product;
+  try {
+    product = await updateProduct(id, patch, expectedCost);
+  } catch (error) {
+    if (!(error instanceof WarehouseChangeError)) throw error;
+    return NextResponse.json(
+      { message: "Không thể đổi kho trực tiếp khi sản phẩm còn tồn hoặc đã có phiếu kho." },
+      { status: 409 },
+    );
+  }
   if (!product) {
     return NextResponse.json(
       { message: "Sản phẩm đã thay đổi. Đóng rồi mở lại để kiểm tra giá vốn." },

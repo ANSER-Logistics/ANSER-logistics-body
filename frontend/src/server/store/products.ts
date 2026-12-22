@@ -190,14 +190,36 @@ export async function updateProduct(
   // So sánh ngay trong UPDATE để phiếu nhập đồng thời không bị ghi đè.
   const guard =
     expectedCost === undefined ? undefined : sql`${products.cost} is not distinct from ${expectedCost}::integer`;
-  const rows = await db
-    .update(products)
-    .set(updateData)
-    .where(and(eq(products.id, id), guard))
-    .returning();
-  return rows[0];
+  const save = (client: Pick<typeof db, "update">) =>
+    client
+      .update(products)
+      .set(updateData)
+      .where(and(eq(products.id, id), guard))
+      .returning();
+  if (patch.warehouseId === undefined) return (await save(db))[0];
+
+  return db.transaction(async (tx) => {
+    // Khoá cùng dòng với createTransaction trước khi đọc sổ, kể cả khi tồn đã về 0.
+    const [current] = await tx
+      .select({ warehouseId: products.warehouseId, stock: products.stock })
+      .from(products)
+      .where(eq(products.id, id))
+      .for("update");
+    if (!current) return undefined;
+    if (current.warehouseId !== patch.warehouseId) {
+      const [ticket] = await tx
+        .select({ id: inventoryTransactions.id })
+        .from(inventoryTransactions)
+        .where(eq(inventoryTransactions.productId, id))
+        .limit(1);
+      if (ticket || current.stock !== 0) throw new WarehouseChangeError();
+    }
+    return (await save(tx))[0];
+  });
 }
 
 export async function deleteProduct(id: string) {
   await db.delete(products).where(eq(products.id, id));
 }
+
+export class WarehouseChangeError extends Error {}
