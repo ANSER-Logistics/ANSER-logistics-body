@@ -107,6 +107,48 @@ it("sau khi thu, ẩn form cũ nếu tải lỗi và cho đọc lại mà không
   expect(changed).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+
+import RetryProfile from "@/components/dashboard/ProfileModal";
+const retryUser = { firstName: "Lan", lastName: "Trần", phone: null, email: "lan@example.test" };
+it.each(["503", "offline"])("mở lại hồ sơ sau lỗi %s", async (kind) => {
+  const read = vi.fn();
+  if (kind === "503") read.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  else read.mockRejectedValueOnce(new Error("offline"));
+  read.mockResolvedValueOnce(Response.json({ user: retryUser }));
+  vi.stubGlobal("fetch", (url: string) =>
+    url.includes("chiDem") ? Promise.resolve(Response.json({ summary: {} })) : read(),
+  );
+  const top = await mount(Topbar);
+  find(top, (e) => e.type === "button" && !!e.props.onClick).props.onClick();
+  find(render(Topbar), (e) => e.props.children === "Hồ sơ của tôi").props.onClick();
+  await find(render(Topbar), (e) => e.props.children === "Tải lại hồ sơ").props.onClick();
+  expect(find(render(Topbar), (e) => e.type === RetryProfile).props.user).toEqual(retryUser);
+});
+it.each(["Lưu thông tin", "Đổi mật khẩu"])("mất kết nối khi %s vẫn cho thử lại", async (label) => {
+  const saved = vi.fn();
+  const show = () => render(() => RetryProfile({ user: retryUser, onUpdated: saved, onClose: vi.fn() }));
+  const btn = () => find(show(), (e) => e.type === "button" && e.props.children === label);
+  const fields: Element[] = [];
+  find(show(), (e) => {
+    if (e.props.type === "password") fields.push(e);
+    return fields.length === 3;
+  });
+  fields.forEach((input, i) => input.props.onChange({ target: { value: i ? "new-test" : "old-test" } }));
+  find(show(), (e) => e.props.value === "Lan").props.onChange({ target: { value: "Mai" } });
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ user: retryUser }));
+  vi.stubGlobal("fetch", send);
+  await btn().props.onClick();
+  expect(btn().props.disabled).toBe(false);
+  expect(JSON.stringify(show())).toContain("Mất kết nối");
+  expect(saved).not.toHaveBeenCalled();
+  await btn().props.onClick();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[0][1].body).toBe(send.mock.calls[1][1].body);
+  expect(JSON.stringify(show())).not.toContain("Mất kết nối");
+});
 const count = (n: number) => Response.json({ summary: { overdue: { count: n } } });
 const bell = () => find(render(Topbar), (e) => e.props.href === "/dashboard/receivables").props.title;
 it.each([503, 200])("không giữ số quá hạn cũ khi tải lại trả %i", async (status) => {
