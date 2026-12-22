@@ -94,7 +94,7 @@ export async function getReportSummary() {
   const recentImports = recentImportsRaw.map((row) => ({
     supplier: row.counterparty || row.productName,
     quantity: row.quantity,
-    date: row.createdAt.toLocaleDateString("vi-VN"),
+    date: vnDisplayDate(row.createdAt),
   }));
 
   const lowStockCount = allProducts.filter((p) => p.stock < 20).length;
@@ -155,7 +155,7 @@ export async function getReportSummary() {
   const recentInvoices = recentInvoiceRows.map((inv) => ({
     customerName: inv.customerName,
     total: inv.total,
-    date: inv.createdAt.toLocaleDateString("vi-VN"),
+    date: vnDisplayDate(inv.createdAt),
   }));
 
   // --- So sánh theo kho (hiện khi doanh nghiệp có nhiều hơn 1 kho) ---
