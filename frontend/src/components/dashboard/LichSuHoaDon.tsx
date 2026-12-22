@@ -49,7 +49,9 @@ export default function LichSuHoaDon({ khoaTaiLai }: { khoaTaiLai: number }) {
               )}
               {data?.invoices.map((h) => (
                 <tr key={h.id} className="border-b border-white/[0.05] last:border-0">
-                  <td className="px-5 py-3 text-zinc-500">{new Date(h.createdAt).toLocaleString("vi-VN")}</td>
+                  <td className="px-5 py-3 text-zinc-500">
+                    {new Date(h.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                  </td>
                   <td className="px-5 py-3 font-medium">{h.customerName}</td>
                   <td className="px-5 py-3 text-zinc-400">{h.note || "—"}</td>
                   <td className="px-5 py-3 text-right text-emerald-400">{vnd(h.total)}</td>

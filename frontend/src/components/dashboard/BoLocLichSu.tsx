@@ -23,7 +23,14 @@ export function useLichSu<T extends { total: number; truncated: boolean }>(
   them: Record<string, string>,
   khoaTaiLai: number,
 ) {
-  const [loc, setLoc] = useState<BoLoc>({ tu: "", den: "", chu: "", trang: 1 });
+  const [saved, setLoc] = useState<BoLoc>({ tu: "", den: "", chu: "", trang: 1 });
+  const [kho, setKho] = useState(them.warehouseIds);
+  let loc = saved;
+  if (kho !== them.warehouseIds) {
+    setKho(them.warehouseIds);
+    loc = { ...saved, trang: 1 };
+    setLoc(loc);
+  }
   const [data, setData] = useState<T | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangTai, setDangTai] = useState(true);

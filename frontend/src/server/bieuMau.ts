@@ -154,7 +154,7 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
       ben_lap,
       doi_tac,
       hoa_don: cung.map((x) => ({
-        so: nhanHoaDon(x.createdAt),
+        so: `${nhanHoaDon(x.createdAt)} · ${x.invoiceId}`,
         ngay: ngayCuaVN(x.createdAt),
         tong: x.total,
         da_thu: x.paid,

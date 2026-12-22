@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/server/session";
-import { deleteEmployee, updateEmployee } from "@/server/store/employees";
+import { employeeGuard, deleteEmployee, updateEmployee, getEmployeeById } from "@/server/store/employees";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +12,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const { id } = await params;
   const body = await request.json().catch(() => ({}));
 
-  if (body.name !== undefined && !String(body.name).trim()) {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return NextResponse.json({ message: "Dữ liệu không hợp lệ." }, { status: 400 });
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) {
     return NextResponse.json({ message: "Tên nhân viên không được để trống." }, { status: 400 });
   }
   if (body.warehouseId) {
@@ -39,8 +41,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (body.warehouseId !== undefined) patch.warehouseId = body.warehouseId || null;
   if (body.note !== undefined) patch.note = body.note || null;
 
-  const employee = await updateEmployee(id, patch);
+  const guard = employeeGuard(patch, body.expected);
+  if (guard === null)
+    return NextResponse.json({ message: "Thiếu hoặc sai giá trị ban đầu của trường đã sửa." }, { status: 400 });
+  const employee = await updateEmployee(id, patch, guard);
   if (!employee) {
+    if (await getEmployeeById(id))
+      return NextResponse.json(
+        { message: "Dữ liệu đã thay đổi. Hãy tải lại và đối chiếu trước khi lưu." },
+        { status: 409 },
+      );
     return NextResponse.json({ message: "Không tìm thấy nhân viên." }, { status: 404 });
   }
   return NextResponse.json({ employee });

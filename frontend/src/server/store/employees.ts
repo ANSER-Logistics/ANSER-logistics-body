@@ -1,4 +1,5 @@
-import { asc, eq } from "drizzle-orm";
+import { profileExpected } from "@/server/profileExpected";
+import { asc, eq, and, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { employees } from "@/server/db/schema";
 
@@ -37,13 +38,22 @@ export async function updateEmployee(
     warehouseId: string | null;
     note: string | null;
   }>,
+  guard?: SQL,
 ) {
   // Drizzle ném "No values to set" với .set({}) — patch rỗng thì trả bản ghi hiện tại thay vì 500.
   if (Object.values(patch).every((v) => v === undefined)) return getEmployeeById(id);
-  const [employee] = await db.update(employees).set(patch).where(eq(employees.id, id)).returning();
+  const [employee] = await db
+    .update(employees)
+    .set(patch)
+    .where(and(eq(employees.id, id), guard))
+    .returning();
   return employee;
 }
 
 export async function deleteEmployee(id: string) {
   await db.delete(employees).where(eq(employees.id, id));
+}
+
+export function employeeGuard(patch: Parameters<typeof updateEmployee>[1], expected: unknown) {
+  return profileExpected(patch, expected, employees);
 }

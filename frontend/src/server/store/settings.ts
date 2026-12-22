@@ -1,4 +1,5 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { profileExpected } from "@/server/profileExpected";
+import { desc, eq, sql, and, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { companySettings } from "@/server/db/schema";
 
@@ -41,12 +42,18 @@ export async function updateCompanySettings(
     taxCode: string | null;
     currency: "VND";
   }>,
+  guard?: SQL,
 ) {
   const current = await ensureCompanySettingsRow();
+  if (Object.values(patch).every((value) => value === undefined)) return current;
   const rows = await db
     .update(companySettings)
     .set({ ...patch, updatedAt: new Date() })
-    .where(eq(companySettings.id, current.id))
+    .where(and(eq(companySettings.id, current.id), guard))
     .returning();
   return rows[0];
+}
+
+export function companyGuard(patch: Parameters<typeof updateCompanySettings>[0], expected: unknown) {
+  return profileExpected(patch, expected, companySettings);
 }

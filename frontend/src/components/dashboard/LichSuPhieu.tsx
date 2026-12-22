@@ -21,7 +21,7 @@ export default function LichSuPhieu({ warehouseIds, khoaTaiLai }: { warehouseIds
   const [hoaDon, setHoaDon] = useState<string | null>(null);
   const { loc, doi, data, loi, dangTai } = useLichSu<Ketqua>(
     "/api/inventory/transactions",
-    { warehouseIds: warehouseIds.join(","), ...(loai ? { type: loai } : {}) },
+    { warehouseIds: [...warehouseIds].sort().join(","), ...(loai ? { type: loai } : {}) },
     khoaTaiLai,
   );
 
@@ -108,7 +108,9 @@ export default function LichSuPhieu({ warehouseIds, khoaTaiLai }: { warehouseIds
                       </button>
                     ) : null}
                   </td>
-                  <td className="px-5 py-3 text-zinc-500">{new Date(t.createdAt).toLocaleString("vi-VN")}</td>
+                  <td className="px-5 py-3 text-zinc-500">
+                    {new Date(t.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                  </td>
                 </tr>
               ))}
             </tbody>
