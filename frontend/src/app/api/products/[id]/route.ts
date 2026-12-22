@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
-import { deleteProduct, getProductById, updateProduct, WarehouseChangeError } from "@/server/store/products";
+import {
+  deleteProduct,
+  getProductById,
+  ProductHasInventoryHistoryError,
+  updateProduct,
+  WarehouseChangeError,
+} from "@/server/store/products";
 import { listWarehouses } from "@/server/store/warehouses";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -106,6 +112,17 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!existing) {
     return NextResponse.json({ message: "Không tìm thấy sản phẩm." }, { status: 404 });
   }
-  await deleteProduct(id);
+  try {
+    const deleted = await deleteProduct(id);
+    if (!deleted) {
+      return NextResponse.json({ message: "Không tìm thấy sản phẩm." }, { status: 404 });
+    }
+  } catch (error) {
+    if (!(error instanceof ProductHasInventoryHistoryError)) throw error;
+    return NextResponse.json(
+      { message: "Không xoá được vì sản phẩm đã có phiếu kho. Xoá sẽ làm mất lịch sử nhập xuất." },
+      { status: 409 },
+    );
+  }
   return new NextResponse(null, { status: 204 });
 }
