@@ -113,7 +113,11 @@ export default function ProfileModal({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Họ</label>
               <input
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  setProfileSaved(false);
+                  setLastName(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -121,7 +125,11 @@ export default function ProfileModal({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên</label>
               <input
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  setProfileSaved(false);
+                  setFirstName(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -140,7 +148,11 @@ export default function ProfileModal({
             <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
             <input
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              disabled={savingProfile}
+              onChange={(e) => {
+                setProfileSaved(false);
+                setPhone(e.target.value);
+              }}
               className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
             />
           </div>
@@ -166,7 +178,11 @@ export default function ProfileModal({
             <input
               type="password"
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              disabled={savingPassword}
+              onChange={(e) => {
+                setPasswordSaved(false);
+                setCurrentPassword(e.target.value);
+              }}
               className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
             />
           </div>
@@ -176,7 +192,11 @@ export default function ProfileModal({
               <input
                 type="password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={savingPassword}
+                onChange={(e) => {
+                  setPasswordSaved(false);
+                  setNewPassword(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -185,7 +205,11 @@ export default function ProfileModal({
               <input
                 type="password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                disabled={savingPassword}
+                onChange={(e) => {
+                  setPasswordSaved(false);
+                  setConfirmPassword(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
