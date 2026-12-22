@@ -79,7 +79,7 @@ ANSER-logistics/
         │   ├── import/                         # nhập Excel MISA (doc-excel.ts đọc, ap-dung.ts lập kế hoạch/ghi)
         │   ├── brain.ts, brainReport.ts, uploadGuard.ts   # gọi Brain AI
         │   ├── n8n.ts, n8nApi.ts               # webhook và REST của n8n
-        │   └── reports.ts
+        │   └── reports.ts     # Tổng quan cộng lượng nhập, xuất theo phần nghìn cho từng ngày và cả tuần. Tiền nhập làm tròn từng phiếu đến đồng trong tongQuan.ts.
         └── components/                         # AmbientOrbs, AuthShell, FloatingInput, dashboard/*
 ```
 
