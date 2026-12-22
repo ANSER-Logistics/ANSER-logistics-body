@@ -1,3 +1,4 @@
+import { blockedDemo } from "@/server/demo";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   }
 
   const user = await findUserByEmail(email);
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  if (!user || blockedDemo(user.email) || !(await bcrypt.compare(password, user.passwordHash))) {
     return NextResponse.json({ message: "Email hoặc mật khẩu không đúng." }, { status: 401 });
   }
 

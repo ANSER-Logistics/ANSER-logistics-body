@@ -244,7 +244,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
   (02/11/2026). Tài khoản nhân viên chỉ tạo được qua trang Nhân sự (admin).
 - `seedDemoUser()` đảm bảo tài khoản demo có `role: "admin"` — đây là tài khoản chủ duy nhất
   để vào được trang Nhân sự lần đầu. Nó chạy trong `runStartupSeed()`, và `instrumentation.ts`
-  chỉ gọi hàm đó khi `ENABLE_STARTUP_SEED=true`. Production để tắt: seed tạo dữ liệu mẫu và một
+  chỉ gọi hàm đó khi `ENABLE_STARTUP_SEED=true`. Cờ này mặc định tắt. Khi tắt, trang đăng nhập không gửi thông tin mẫu, thanh bên ẩn nhãn demo và máy chủ từ chối đăng nhập lẫn phiên cũ của tài khoản mẫu. Khởi động lại sau khi đổi cờ. Trước bàn giao, kiểm tra tài khoản mẫu trong database khách và đổi mật khẩu nếu đã tạo. Không tự xoá tài khoản. Production để tắt: seed tạo dữ liệu mẫu và một
   tài khoản admin có mật khẩu công khai, nên không được chạy trên database của khách.
 
 | File | Vai trò |

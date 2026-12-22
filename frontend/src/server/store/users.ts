@@ -1,3 +1,4 @@
+import { DEMO_ACCOUNT } from "@/server/demo";
 import bcrypt from "bcryptjs";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
@@ -109,13 +110,7 @@ export function toPublicUser(user: User) {
   return publicUser;
 }
 
-// Fixed demo login shown as a quick-fill button on the sign-in page.
-export const DEMO_ACCOUNT = {
-  firstName: "Demo",
-  lastName: "User",
-  email: "demo@anser.dev",
-  password: "demo1234",
-};
+export { DEMO_ACCOUNT } from "@/server/demo";
 
 export async function seedDemoUser() {
   const existing = await findUserByEmail(DEMO_ACCOUNT.email);
