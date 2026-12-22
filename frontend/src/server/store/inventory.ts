@@ -68,8 +68,8 @@ export async function createTransaction(input: {
 }) {
   if (!validStockQuantity(input.quantity)) throw new InvalidTransactionError(quantityError);
   const unitCost = input.unitCost ?? null;
-  if (unitCost !== null && (!Number.isFinite(unitCost) || unitCost < 0)) {
-    throw new InvalidTransactionError("Đơn giá phải là số không âm.");
+  if (unitCost !== null && (!Number.isInteger(unitCost) || unitCost < 0 || unitCost > 2_147_483_647)) {
+    throw new InvalidTransactionError("Đơn giá phải là số nguyên từ 0 đến 2.147.483.647 đồng.");
   }
   if (input.supplierId && input.type !== "import") {
     throw new InvalidTransactionError("Chỉ phiếu nhập mới gắn được nhà cung cấp.");
@@ -102,6 +102,11 @@ export async function createTransaction(input: {
     // `/api/inventory/reconcile` đối chiếu — ghi dương ở đây từng làm sai lệch
     // vĩnh viễn giữa 2 nguồn số dư.
     const delta = input.type === "import" ? input.quantity : -input.quantity;
+
+    // Cộng theo phần nghìn sau khi khoá sản phẩm để kiểm tra trần numeric(14,3).
+    if (input.type === "import" && Math.round(product.stock * 1000) + Math.round(delta * 1000) >= 100_000_000_000_000) {
+      throw new InvalidTransactionError("Tồn sau khi nhập vượt 99.999.999.999,999.");
+    }
 
     if (input.type === "export" && product.stock + delta < 0) {
       throw new InsufficientStockError(
