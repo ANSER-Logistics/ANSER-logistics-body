@@ -19,7 +19,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: "Chưa đăng nhập." }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const body = (await request.json().catch(() => null)) ?? {};
 
   let passwordHash: string | undefined;
   if (body.currentPassword !== undefined || body.newPassword !== undefined) {
@@ -44,21 +44,41 @@ export async function PATCH(request: Request) {
   }
 
   const profilePatch: Partial<{ firstName: string; lastName: string; phone: string | null; passwordHash: string }> = {};
-  if (body.firstName !== undefined && !String(body.firstName).trim()) {
-    return NextResponse.json({ message: "Tên không được để trống." }, { status: 400 });
+  const expected: Partial<{ firstName: string; lastName: string; phone: string | null }> = {};
+  for (const key of ["firstName", "lastName", "phone"] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    const old = body.expected?.[key];
+    if (typeof old !== "string" && !(key === "phone" && old === null)) {
+      return NextResponse.json({ message: "Thiếu giá trị gốc. Vui lòng tải lại trang." }, { status: 400 });
+    }
+    if (key === "phone") {
+      if (value !== null && typeof value !== "string")
+        return NextResponse.json({ message: "Số điện thoại không hợp lệ." }, { status: 400 });
+      expected.phone = old;
+      profilePatch.phone = value || null;
+    } else {
+      if (typeof value !== "string" || !value.trim())
+        return NextResponse.json(
+          { message: key === "firstName" ? "Tên không được để trống." : "Họ không được để trống." },
+          { status: 400 },
+        );
+      expected[key] = old;
+      profilePatch[key] = value;
+    }
   }
-  if (body.lastName !== undefined && !String(body.lastName).trim()) {
-    return NextResponse.json({ message: "Họ không được để trống." }, { status: 400 });
-  }
-  if (body.firstName !== undefined) profilePatch.firstName = body.firstName;
-  if (body.lastName !== undefined) profilePatch.lastName = body.lastName;
-  if (body.phone !== undefined) profilePatch.phone = body.phone || null;
 
   if (passwordHash !== undefined) profilePatch.passwordHash = passwordHash;
   const updated =
     Object.keys(profilePatch).length > 0
-      ? await updateUser(user.id, profilePatch, passwordHash === undefined ? undefined : user.passwordHash)
+      ? await updateUser(user.id, profilePatch, passwordHash === undefined ? undefined : user.passwordHash, expected)
       : user;
+  if (!updated && Object.keys(expected).length) {
+    return NextResponse.json(
+      { message: "Thông tin đã thay đổi ở phiên khác. Hãy tải lại trang trước khi sửa tiếp." },
+      { status: 409 },
+    );
+  }
   if (!updated && passwordHash !== undefined) {
     return NextResponse.json(
       { message: "Mật khẩu đã thay đổi ở phiên khác. Vui lòng đăng nhập lại." },

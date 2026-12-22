@@ -1,6 +1,6 @@
 import { DEMO_ACCOUNT } from "@/server/demo";
 import bcrypt from "bcryptjs";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { users } from "@/server/db/schema";
 
@@ -38,11 +38,19 @@ export async function updateUser(
     employeeId: string | null;
   }>,
   expectedPasswordHash?: string,
+  expected: Partial<Pick<User, "firstName" | "lastName" | "phone">> = {},
 ): Promise<User | undefined> {
   // Drizzle ném "No values to set" với .set({}) — patch rỗng thì trả bản ghi hiện tại thay vì 500.
   if (Object.values(patch).every((v) => v === undefined)) return findUserById(id);
   const targetFilter = and(
     eq(users.id, id),
+    expected.firstName === undefined ? undefined : eq(users.firstName, expected.firstName),
+    expected.lastName === undefined ? undefined : eq(users.lastName, expected.lastName),
+    expected.phone === undefined
+      ? undefined
+      : expected.phone === null
+        ? isNull(users.phone)
+        : eq(users.phone, expected.phone),
     expectedPasswordHash === undefined ? undefined : eq(users.passwordHash, expectedPasswordHash),
   );
   if (patch.role !== undefined) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { profileDelta } from "@/lib/profileDelta";
 import { XIcon } from "@/components/dashboard/icons";
 
 type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null };
@@ -36,7 +37,7 @@ export default function ProfileModal({
     const res = await fetch("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName, lastName, phone: phone || null }),
+      body: JSON.stringify(profileDelta(user, { firstName, lastName, phone: phone || null })),
     });
     const data = await res.json().catch(() => ({}));
     setSavingProfile(false);
@@ -47,6 +48,10 @@ export default function ProfileModal({
     }
     setProfileSaved(true);
     onUpdated(data.user);
+    // Nhận cả những trường vừa được tab khác sửa, giữ phần gõ sau khi gửi.
+    setFirstName((v: string) => (v === firstName ? data.user.firstName : v));
+    setLastName((v: string) => (v === lastName ? data.user.lastName : v));
+    setPhone((v: string) => (v === phone ? (data.user.phone ?? "") : v));
   }
 
   async function savePassword() {
