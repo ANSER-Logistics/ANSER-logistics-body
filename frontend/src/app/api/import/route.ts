@@ -65,7 +65,13 @@ export async function POST(request: Request) {
 
   if (!xacNhan) {
     const kh = await lapKeHoach(kq);
+    // Đếm cả các dòng sau giới hạn xem trước.
+    const khoCapNhat = new Map<string, { id: string; ten: string; soDong: number }>();
+    for (const { kho } of kh.capNhat) {
+      if (kho) khoCapNhat.set(kho.id, { ...kho, soDong: (khoCapNhat.get(kho.id)?.soDong ?? 0) + 1 });
+    }
     return NextResponse.json({
+      khoCapNhat: [...khoCapNhat.values()],
       loai: kh.loai,
       dauXemTruoc: dauKeHoach(kh),
       tenSheet: kq.tenSheet,
@@ -82,7 +88,7 @@ export async function POST(request: Request) {
       // Cắt danh sách cho nhẹ phản hồi, nhưng NÓI RA đã cắt bao nhiêu — một
       // bảng im lặng bỏ bớt dòng đọc y như bảng đầy đủ.
       themMoi: kh.themMoi.slice(0, 50).map((m) => m.dong),
-      capNhat: kh.capNhat.slice(0, 50).map((m) => ({ dong: m.dong, thayDoi: m.thayDoi })),
+      capNhat: kh.capNhat.slice(0, 50).map((m) => ({ kho: m.kho, dong: m.dong, thayDoi: m.thayDoi })),
       loi: kh.loi.slice(0, 50),
       catBot: {
         themMoi: Math.max(0, kh.themMoi.length - 50),
@@ -97,7 +103,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Vui lòng xem trước file trước khi xác nhận." }, { status: 400 });
   }
   try {
-    const ra = await apDung(kq, warehouseId, user.employeeId ?? undefined, dauXemTruoc);
+    const ra = await apDung(
+      kq,
+      warehouseId,
+      user.employeeId ?? undefined,
+      dauXemTruoc,
+      form.getAll("xacNhanKho").map(String),
+    );
     return NextResponse.json({ ...ra, loai: kq.loai });
   } catch (e) {
     // Drizzle có thể bọc lỗi PostgreSQL trong cause.

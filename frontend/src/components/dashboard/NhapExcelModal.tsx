@@ -33,7 +33,8 @@ type XemTruoc = {
   canhBao: string[];
   tomTat: { themMoi: number; capNhat: number; khongDoi: number; loi: number; boQua: number };
   themMoi: Dong[];
-  capNhat: Array<{ dong: Dong; thayDoi: ThayDoi[] }>;
+  khoCapNhat: Array<{ id: string; ten: string; soDong: number }>;
+  capNhat: Array<{ kho?: { id: string; ten: string }; dong: Dong; thayDoi: ThayDoi[] }>;
   loi: Dong[];
   catBot: { themMoi: number; capNhat: number; loi: number };
 };
@@ -62,6 +63,7 @@ export default function NhapExcelModal({
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [warehouseId, setWarehouseId] = useState(khoList[0]?.id ?? "");
+  const [daDuyet, setDaDuyet] = useState<string[]>([]);
   const [xem, setXem] = useState<XemTruoc | null>(null);
   const [dangChay, setDangChay] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export default function NhapExcelModal({
       const fd = new FormData();
       fd.append("file", file);
       if (xacNhan && xem) {
+        for (const id of daDuyet) fd.append("xacNhanKho", id);
         fd.append("xacNhan", "1");
         fd.append("dauXemTruoc", xem.dauXemTruoc);
       }
@@ -90,6 +93,7 @@ export default function NhapExcelModal({
         setXong({ them: j.them, sua: j.sua, boQua: j.boQua });
         onXong();
       } else {
+        setDaDuyet([]);
         setXem(j as XemTruoc);
       }
     } catch (e) {
@@ -99,6 +103,7 @@ export default function NhapExcelModal({
     }
   }
 
+  const khoKhac = xem?.khoCapNhat.filter((k) => k.id !== warehouseId) ?? [];
   const canKho = xem?.loai === "hang_hoa";
 
   return (
@@ -170,11 +175,15 @@ export default function NhapExcelModal({
               {canKho && (
                 <div className="mb-4">
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
-                    Nhập vào kho — bản xuất danh mục của MISA không có cột kho
+                    Kho nhận hàng mới. Hàng đã có sẽ cập nhật tại kho hiện tại.
                   </label>
                   <select
                     value={warehouseId}
-                    onChange={(e) => setWarehouseId(e.target.value)}
+                    disabled={dangChay}
+                    onChange={(e) => {
+                      setWarehouseId(e.target.value);
+                      setDaDuyet([]);
+                    }}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   >
                     {khoList.map((k) => (
@@ -183,6 +192,19 @@ export default function NhapExcelModal({
                       </option>
                     ))}
                   </select>
+                  {khoKhac.map((k) => (
+                    <label key={k.id} className="mt-3 block text-sm text-amber-300">
+                      <input
+                        type="checkbox"
+                        disabled={dangChay}
+                        checked={daDuyet.includes(k.id)}
+                        onChange={(e) =>
+                          setDaDuyet(e.target.checked ? [...daDuyet, k.id] : daDuyet.filter((id) => id !== k.id))
+                        }
+                      />{" "}
+                      Tôi đồng ý cập nhật {k.soDong} dòng ở kho {k.ten}.
+                    </label>
+                  ))}
                 </div>
               )}
 
@@ -209,7 +231,10 @@ export default function NhapExcelModal({
                     <tr key={m.dong.dongExcel} className="border-t border-white/[0.05] align-top">
                       <td className="py-2 pr-3 text-zinc-500">dòng {m.dong.dongExcel}</td>
                       <td className="py-2 pr-3">{m.dong.code}</td>
-                      <td className="py-2 pr-3">{m.dong.name}</td>
+                      <td className="py-2 pr-3">
+                        {m.dong.name}
+                        {m.kho && <div className="text-xs text-sky-300">Kho: {m.kho.ten}</div>}
+                      </td>
                       <td className="py-2">
                         {m.thayDoi.map((t) => (
                           <div key={t.truong} className="text-xs">
@@ -263,7 +288,11 @@ export default function NhapExcelModal({
           )}
           {!xong && xem && (
             <button
-              disabled={dangChay || xem.tomTat.themMoi + xem.tomTat.capNhat === 0}
+              disabled={
+                dangChay ||
+                (canKho && (!warehouseId || khoKhac.some((k) => !daDuyet.includes(k.id)))) ||
+                xem.tomTat.themMoi + xem.tomTat.capNhat === 0
+              }
               onClick={() => gui(true)}
               className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black disabled:opacity-40"
             >

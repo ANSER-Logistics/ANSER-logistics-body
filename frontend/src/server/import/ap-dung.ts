@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { db } from "@/server/db/client";
-import { categories, customers, inventoryTransactions, products, suppliers } from "@/server/db/schema";
+import { categories, customers, inventoryTransactions, products, suppliers, warehouses } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
 import type { DongDoc, KetQuaDoc, LoaiFile } from "./doc-excel";
 
@@ -21,6 +21,7 @@ export type MucKeHoach = {
   dong: DongDoc;
   /** Chỉ có khi `capNhat` — id bản ghi đang có. */
   idHienTai?: string;
+  kho?: { id: string; ten: string };
   thayDoi?: ThayDoi[];
 };
 
@@ -97,6 +98,7 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
     const rows = await reader
       .select({
         id: products.id,
+        kho: { id: warehouses.id, ten: warehouses.name },
         code: products.code,
         name: products.name,
         unit: products.unit,
@@ -107,6 +109,7 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
         isReducedVat: products.isReducedVat,
       })
       .from(products)
+      .innerJoin(warehouses, eq(products.warehouseId, warehouses.id))
       .leftJoin(categories, eq(products.categoryId, categories.id));
     for (const r of rows) {
       chinhXac.set(r.code, r);
@@ -178,6 +181,7 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
       themNeuKhac(td, "Công nợ", ht.openingDebt, d.openingDebt);
     }
     const muc: MucKeHoach = { dong: d, idHienTai: ht.id as string, thayDoi: td };
+    if (kq.loai === "hang_hoa") muc.kho = ht.kho as MucKeHoach["kho"];
     (td.length ? kh.capNhat : kh.khongDoi).push(muc);
   }
   return kh;
@@ -245,6 +249,7 @@ export async function apDung(
   warehouseId?: string,
   employeeId?: string,
   dauXemTruoc?: string,
+  khoDaXacNhan: string[] = [],
 ): Promise<KetQuaGhi> {
   if (kq.loai === "hang_hoa" && !warehouseId) {
     throw new Error(
@@ -260,6 +265,10 @@ export async function apDung(
     async (tx) => {
       const kh = await lapKeHoach(kq, tx);
       if (dauXemTruoc !== undefined && dauKeHoach(kh) !== dauXemTruoc) throw new KeHoachDaDoiError();
+      for (const { kho } of kh.capNhat) {
+        if (kho && kho.id !== warehouseId && !khoDaXacNhan.includes(kho.id))
+          throw new Error("Cần xác nhận cập nhật hàng tại kho " + kho.ten + ".");
+      }
       const ra: KetQuaGhi = { them: 0, sua: 0, boQua: kh.boQua.length + kh.khongDoi.length, loi: [] };
 
       const idNhom = new Map<string, string>();
