@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { BrainFinding, BrainPeriodDiff, BrainProductImport } from "@/server/brain";
+import { periodAmount } from "./periodAmount";
 import FindingList, { KhungTaiFile, O, TuChoiKiem, vnd } from "./FindingList";
 
 /**
@@ -19,6 +20,7 @@ import FindingList, { KhungTaiFile, O, TuChoiKiem, vnd } from "./FindingList";
  */
 
 type KetQuaDiff = BrainPeriodDiff & {
+  summary: BrainPeriodDiff["summary"] & { số_phát_hiện_chưa_quy_ra_tiền?: number };
   imports?: { truoc?: { file_name?: string | null }; sau?: { file_name?: string | null } };
 };
 
@@ -29,6 +31,7 @@ export default function BookAuditPanel() {
   const [fTruoc, setFTruoc] = useState<File | null>(null);
   const [fSau, setFSau] = useState<File | null>(null);
   const [diff, setDiff] = useState<KetQuaDiff | null>(null);
+  const amount = diff && diff.summary.so_sánh_được ? periodAmount(diff.summary, diff.findings) : null;
 
   // --- thuế suất ---
   const [fThue, setFThue] = useState<File | null>(null);
@@ -165,7 +168,12 @@ export default function BookAuditPanel() {
                   gia_tri={diff.summary.có_sửa_hồi_tố ? "CÓ" : "Không"}
                   tone={diff.summary.có_sửa_hồi_tố ? "text-red-400" : "text-emerald-400"}
                 />
-                <O nhan="Tiền liên quan" gia_tri={`${vnd(diff.summary.tổng_tiền_ảnh_hưởng ?? 0)}đ`} />
+                <O
+                  nhan="Tiền liên quan"
+                  gia_tri={amount?.total == null ? "Chưa xác định" : `${vnd(amount.total)}đ`}
+                  phu={amount?.note}
+                  tone={amount?.note ? "text-amber-300" : undefined}
+                />
               </div>
 
               {diff.findings.length ? (
