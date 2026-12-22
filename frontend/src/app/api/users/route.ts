@@ -41,6 +41,23 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await createUser({ firstName, lastName, email, phone, passwordHash, role, employeeId });
-  return NextResponse.json({ user: toPublicUser(user) }, { status: 201 });
+  try {
+    const user = await createUser({ firstName, lastName, email, phone, passwordHash, role, employeeId });
+    return NextResponse.json({ user: toPublicUser(user) }, { status: 201 });
+  } catch (error) {
+    // Hai kiểm tra phía trên có thể hết hiệu lực trong lúc băm mật khẩu.
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    if (cause && typeof cause === "object" && "code" in cause && "constraint" in cause) {
+      if (cause.code === "23505" && cause.constraint === "users_email_unique") {
+        return NextResponse.json({ message: "Email đã được sử dụng." }, { status: 409 });
+      }
+      if (cause.code === "23503" && cause.constraint === "users_employee_id_employees_id_fk") {
+        return NextResponse.json(
+          { message: "Hồ sơ nhân viên vừa bị xoá. Vui lòng tải lại danh sách và chọn lại nhân viên." },
+          { status: 409 },
+        );
+      }
+    }
+    throw error;
+  }
 }

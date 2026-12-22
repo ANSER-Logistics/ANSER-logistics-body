@@ -231,6 +231,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
   route chỉ cần `if (response) return response;`.
 - Trang Nhân sự tự hiện màn hình "Không có quyền truy cập" nếu `GET /api/employees` hoặc
   `GET /api/users` trả `403` (không dựa vào ẩn/hiện menu — kiểm tra thật ở API).
+- Khi ghi tài khoản, `POST /api/users` trả 409 nếu email vừa được dùng hoặc hồ sơ liên kết vừa bị xoá. Không ghi tài khoản khi có xung đột.
 - An toàn khi quản lý tài khoản (`/api/users/[id]`): không cho tự xoá chính mình; không cho hạ
   quyền hoặc xoá **admin cuối cùng** (đếm qua `countAdmins()`) — tránh khoá hết quyền quản trị.
 - **`role: "admin"` dành riêng cho đội dev ANSER** — `ASSIGNABLE_ROLES = ["staff"]`
