@@ -81,7 +81,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const expectedCost = patch.cost === undefined ? undefined : body.expectedCost;
-  if (expectedCost != null && (!Number.isInteger(expectedCost) || expectedCost < 0 || expectedCost > 2147483647)) {
+  if (expectedCost != null && (!Number.isSafeInteger(expectedCost) || expectedCost < 0)) {
     return NextResponse.json({ message: "Giá vốn ban đầu không hợp lệ." }, { status: 400 });
   }
   let product;

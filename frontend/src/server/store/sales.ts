@@ -12,8 +12,8 @@ export class NoItemError extends Error {}
 export class ProductNotFoundError extends Error {}
 export class InvoiceAmountError extends Error {}
 
-// shortcut: `line_total` và `total` còn là Postgres `integer`; bỏ khi #67 chuyển tiền sang bigint.
-const MAX_INTEGER_VND = 2_147_483_647;
+// Cột tiền là `bigint` đọc ra `number` (mode "number") — khớp giới hạn `tienAnToan` trong schema.ts.
+const MAX_SAFE_VND = Number.MAX_SAFE_INTEGER;
 
 /**
  * Điều kiện "hoá đơn thuộc một trong các kho này", theo kho LÚC BÁN.
@@ -163,10 +163,10 @@ export async function createInvoice(input: {
     const warehouseId = [...distinctWarehouses][0];
 
     const total = lineItems.reduce((sum, item) => sum + item.lineTotal, 0);
-    // Mọi dòng đều > 0 nên tổng chặn được cả từng dòng; kiểm trước khi ghi để không gặp lỗi 22003 của Postgres.
-    if (total > MAX_INTEGER_VND) {
+    // Mọi dòng đều > 0 nên tổng chặn được cả từng dòng; kiểm trước khi ghi để không mất chính xác hoặc lỗi check constraint.
+    if (!Number.isSafeInteger(total)) {
       throw new InvoiceAmountError(
-        `Tổng hoá đơn ${total.toLocaleString("vi-VN")}₫ vượt mức tối đa hệ thống ghi được (${MAX_INTEGER_VND.toLocaleString("vi-VN")}₫). Tách thành nhiều hoá đơn.`,
+        `Tổng hoá đơn ${total.toLocaleString("vi-VN")}₫ vượt mức tối đa hệ thống ghi được (${MAX_SAFE_VND.toLocaleString("vi-VN")}₫). Tách thành nhiều hoá đơn.`,
       );
     }
 

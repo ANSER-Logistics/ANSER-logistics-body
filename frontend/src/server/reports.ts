@@ -20,7 +20,7 @@ async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date)
   const scopedIds = invoiceIdsInWarehouses(warehouseIds);
 
   const [{ totalRevenue }] = await db
-    .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)::integer` })
+    .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)`.mapWith(Number) })
     .from(salesInvoices)
     .where(inArray(salesInvoices.id, scopedIds));
 
@@ -140,7 +140,7 @@ export async function getReportSummary() {
   const revenueByCategoryRaw = await db
     .select({
       category: categories.name,
-      revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)::integer`,
+      revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)`.mapWith(Number),
     })
     .from(salesInvoiceItems)
     .innerJoin(salesInvoices, eq(salesInvoiceItems.invoiceId, salesInvoices.id))

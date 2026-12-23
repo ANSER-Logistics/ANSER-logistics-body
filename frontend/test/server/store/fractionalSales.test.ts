@@ -50,16 +50,16 @@ it("rejects an invoice with a line that rounds to 0₫, even next to a priced li
 });
 
 it.each([
-  ["one line", [65000.125]],
-  ["the sum of two lines", [40000, 30000]],
-])("rejects %s above the integer money limit before writing", async (_, quantities) => {
-  const [product] = await seed({ price: 33500, stock: 70000 });
+  ["one line", [2000]],
+  ["the sum of two lines", [1000, 1000]],
+])("rejects %s above the safe bigint money limit before writing", async (_, quantities) => {
+  const [product] = await seed({ price: 5_000_000_000_000, stock: 3000 });
   const sale = createInvoice({
     customerName: "Khách mẫu",
     items: quantities.map((quantity) => ({ productId: product.id, quantity })),
   });
   await expect(sale).rejects.toThrow(InvoiceAmountError);
-  await expectNothingWritten([70000]);
+  await expectNothingWritten([3000]);
 });
 
 it("prices a quote line exactly like the invoice line", async () => {

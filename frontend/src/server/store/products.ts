@@ -189,7 +189,7 @@ export async function updateProduct(
 
   // So sánh ngay trong UPDATE để phiếu nhập đồng thời không bị ghi đè.
   const guard =
-    expectedCost === undefined ? undefined : sql`${products.cost} is not distinct from ${expectedCost}::integer`;
+    expectedCost === undefined ? undefined : sql`${products.cost} is not distinct from ${expectedCost}::bigint`;
   const save = (client: Pick<typeof db, "update">) =>
     client
       .update(products)
