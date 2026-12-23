@@ -16,15 +16,19 @@ const WEEKDAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 // doanh thu cũ khỏi báo cáo, và chuyển kho sản phẩm kéo theo doanh thu cũ sang kho
 // mới — cả hai đều sai vì join vào trạng thái HIỆN TẠI của sản phẩm.
 
-async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date) {
+async function computeRevenueMetrics(
+  warehouseIds: string[],
+  sevenDaysAgo: Date,
+  reader: Pick<typeof db, "select"> = db,
+) {
   const scopedIds = invoiceIdsInWarehouses(warehouseIds);
 
-  const [{ totalRevenue }] = await db
+  const [{ totalRevenue }] = await reader
     .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)::integer` })
     .from(salesInvoices)
     .where(inArray(salesInvoices.id, scopedIds));
 
-  const recentInvoiceTotals = await db
+  const recentInvoiceTotals = await reader
     .select({ total: salesInvoices.total, createdAt: salesInvoices.createdAt })
     .from(salesInvoices)
     .where(and(gte(salesInvoices.createdAt, sevenDaysAgo), inArray(salesInvoices.id, scopedIds)));
@@ -35,17 +39,24 @@ async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date)
 }
 
 export async function getReportSummary() {
+  return db.transaction((reader) => readSummary(reader), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readSummary(reader: Pick<typeof db, "select">) {
   // Báo cáo luôn tổng hợp toàn bộ kho — lọc theo kho là tính năng riêng của trang Quản lý kho.
-  const allWarehouses = await listWarehouses();
+  const allWarehouses = await listWarehouses(reader);
   const warehouseIds = allWarehouses.map((w) => w.id);
 
-  const allProducts = await listProducts({ warehouseIds });
+  const allProducts = await listProducts({ warehouseIds }, reader);
   const totalProducts = allProducts.length;
   const totalStockValue = allProducts.reduce((sum, p) => sum + p.stock * p.price, 0);
 
   const sevenDaysAgo = vnStartOfDay(new Date(Date.now() - 6 * DAY_MS));
 
-  const recentTx = await db
+  const recentTx = await reader
     .select({
       type: inventoryTransactions.type,
       quantity: inventoryTransactions.quantity,
@@ -68,7 +79,7 @@ export async function getReportSummary() {
     });
   }
 
-  const categoryList = await listCategories();
+  const categoryList = await listCategories(reader);
   // Tên nhóm mặc định cũng có thể là tên một danh mục thật.
   const names = new Set(categoryList.map((cat) => cat.name));
   const fallback = "Không rõ danh mục";
@@ -90,7 +101,7 @@ export async function getReportSummary() {
     pct: Math.round((stock / maxCategoryStock) * 100),
   }));
 
-  const recentImportsRaw = await db
+  const recentImportsRaw = await reader
     .select({
       counterparty: inventoryTransactions.counterparty,
       quantity: inventoryTransactions.quantity,
@@ -111,13 +122,14 @@ export async function getReportSummary() {
 
   const lowStockCount = allProducts.filter((p) => p.stock < 20).length;
 
-  const alerts = await evaluateAlerts(warehouseIds);
+  const alerts = await evaluateAlerts(warehouseIds, reader);
 
   // --- Doanh thu (revenue) ---
 
   const { totalRevenue, revenue7Days, invoiceCount7Days, recentInvoiceTotals } = await computeRevenueMetrics(
     warehouseIds,
     sevenDaysAgo,
+    reader,
   );
 
   const dailyRevenue: { label: string; a: number }[] = [];
@@ -137,7 +149,7 @@ export async function getReportSummary() {
   // thuộc danh mục nào — INNER JOIN trước đây loại thẳng dòng đó khỏi mọi tổng hợp.
   // Nhóm "Không rõ danh mục" (category = null) gồm CẢ sản phẩm đã xoá LẪN sản phẩm
   // còn nhưng chưa gán danh mục — khác 0 không có nghĩa là đã có sản phẩm bị xoá.
-  const revenueByCategoryRaw = await db
+  const revenueByCategoryRaw = await reader
     .select({
       category: categories.name,
       revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)::integer`,
@@ -163,7 +175,7 @@ export async function getReportSummary() {
     });
   }
 
-  const recentInvoiceRows = await listInvoices({ limit: 5, warehouseIds });
+  const recentInvoiceRows = await listInvoices({ limit: 5, warehouseIds }, reader);
   const recentInvoices = recentInvoiceRows.map((inv) => ({
     customerName: inv.customerName,
     total: inv.total,
@@ -175,8 +187,8 @@ export async function getReportSummary() {
   const byWarehouse = await Promise.all(
     warehouseIds.map(async (warehouseId) => {
       const warehouseName = allWarehouses.find((w) => w.id === warehouseId)?.name ?? "?";
-      const warehouseProducts = await listProducts({ warehouseIds: [warehouseId] });
-      const metrics = await computeRevenueMetrics([warehouseId], sevenDaysAgo);
+      const warehouseProducts = await listProducts({ warehouseIds: [warehouseId] }, reader);
+      const metrics = await computeRevenueMetrics([warehouseId], sevenDaysAgo, reader);
       return {
         warehouseId,
         warehouseName,

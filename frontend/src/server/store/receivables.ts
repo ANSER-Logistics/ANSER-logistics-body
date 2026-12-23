@@ -28,10 +28,17 @@ function cachNgay(a: string, b: string): number {
 const tongDaThu = sql<string>`coalesce(sum(${invoicePayments.amount}), 0)`;
 
 export async function listReceivables(bayGio = new Date()) {
+  return db.transaction((reader) => readReceivables(reader, bayGio), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readReceivables(reader: Pick<typeof db, "select">, bayGio: Date) {
   const homNay = ngayCuaVN(bayGio);
   // MỘT truy vấn, chỉ giữ hoá đơn còn nợ. Bản trước nạp mọi hoá đơn có hạn (kể cả đã trả hết) rồi đưa cả danh sách id
   // vào truy vấn thứ hai: quá 65.535 hoá đơn thì Postgres từ chối vì quá số tham số, trang Công nợ lỗi 500.
-  const hoaDon = await db
+  const hoaDon = await reader
     .select({ ...getTableColumns(salesInvoices), daThu: tongDaThu })
     .from(salesInvoices)
     .leftJoin(invoicePayments, eq(invoicePayments.invoiceId, salesInvoices.id))
@@ -68,12 +75,12 @@ export async function listReceivables(bayGio = new Date()) {
   };
 
   // Không biết đã thu hay chưa (bán thu tiền ngay cũng nằm đây): chỉ đếm, không cộng vào công nợ.
-  const [chuaHan] = await db
+  const [chuaHan] = await reader
     .select({ count: sql<number>`count(*)::integer` })
     .from(salesInvoices)
     .where(isNull(salesInvoices.dueDate));
 
-  const [dauKy] = await db
+  const [dauKy] = await reader
     .select({
       amount: sql<string | null>`sum(${customers.openingDebt})`,
       count: sql<number>`count(${customers.openingDebt})::integer`,
