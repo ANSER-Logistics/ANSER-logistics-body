@@ -1,5 +1,6 @@
 "use client";
 
+import { employeeLabels } from "@/lib/employeeLabels";
 import { profileChanges } from "@/lib/profileChanges";
 import { FormEvent, useRef, useCallback, useEffect, useState } from "react";
 import { EditIcon, PlusIcon, TrashIcon, XIcon } from "@/components/dashboard/icons";
@@ -145,9 +146,7 @@ export default function StaffPage() {
     return warehouses.find((w) => w.id === id)?.name;
   }
 
-  function employeeName(id: string | null) {
-    return employees.find((e) => e.id === id)?.name;
-  }
+  const labels = employeeLabels(employees);
 
   function openCreateEmployee() {
     revision.current++;
@@ -416,7 +415,7 @@ export default function StaffPage() {
                       )}
                     </td>
                     <td className="px-5 py-3 text-zinc-400">{acc.email}</td>
-                    <td className="px-5 py-3 text-zinc-400">{employeeName(acc.employeeId) ?? "—"}</td>
+                    <td className="px-5 py-3 text-zinc-400">{(acc.employeeId && labels.get(acc.employeeId)) || "—"}</td>
                     <td className="px-5 py-3">
                       {acc.role === "admin" ? (
                         <span
@@ -649,7 +648,7 @@ export default function StaffPage() {
                     <option value="">Không</option>
                     {employees.map((emp) => (
                       <option key={emp.id} value={emp.id}>
-                        {emp.name}
+                        {labels.get(emp.id)}
                       </option>
                     ))}
                   </select>
