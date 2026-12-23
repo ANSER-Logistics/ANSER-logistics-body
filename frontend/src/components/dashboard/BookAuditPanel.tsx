@@ -1,5 +1,6 @@
 "use client";
 
+import { vatVerdict } from "./vatVerdict";
 import { useState } from "react";
 import type { BrainFinding, BrainPeriodDiff, BrainProductImport } from "@/server/brain";
 import { periodAmount } from "./periodAmount";
@@ -87,6 +88,7 @@ export default function BookAuditPanel() {
   }
 
   const s = thue?.audit?.summary;
+  const verdict = s && vatVerdict(s);
 
   return (
     <div className="space-y-6">
@@ -239,11 +241,13 @@ export default function BookAuditPanel() {
 
               {thue?.audit?.findings.length ? (
                 <FindingList findings={thue.audit.findings as BrainFinding[]} />
-              ) : (
-                <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 text-sm text-emerald-300">
-                  Cờ thuế của danh mục khớp với quy định hiện hành.
+              ) : verdict ? (
+                <p
+                  className={`rounded-xl border p-4 text-sm ${verdict.complete ? "border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-300" : "border-amber-500/25 bg-amber-500/[0.06] text-amber-300"}`}
+                >
+                  {verdict.message}
                 </p>
-              )}
+              ) : null}
             </>
           ) : null}
         </div>
