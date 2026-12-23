@@ -296,7 +296,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/app/api/categories/route.ts`, `src/app/api/n8n/status/route.ts` | `GET` danh mục; `GET` trạng thái kết nối n8n (`/healthz`) cho pill trên trang Tự động hoá. |
 | `src/app/api/automation/rules/[id]/run/route.ts`, `.../schedule/route.ts` | `POST` chạy rule (đảm bảo Active; loại webhook thì gọi webhook ngay 1 lần); `PATCH` đổi giờ/ngày chạy báo cáo bằng cách sửa node Schedule Trigger trong n8n. |
 | `src/app/api/auth/me/route.ts` | `GET` thông tin tài khoản đang đăng nhập (đọc cookie qua `getSessionUser()`), `PATCH` sửa tên/SĐT và/hoặc đổi mật khẩu (yêu cầu đúng `currentPassword`). |
-| `src/app/api/employees/route.ts`, `.../[id]/route.ts` | CRUD hồ sơ nhân viên (tên, chức vụ, liên hệ, kho phụ trách, ngày vào làm) — chỉ admin (`requireAdmin()`). |
+| `src/app/api/employees/route.ts`, `.../[id]/route.ts` | Xoá trả 409 nếu nhân viên đã lập phiếu kho để giữ người lập khi đối chiếu. CRUD hồ sơ nhân viên (tên, chức vụ, liên hệ, kho phụ trách, ngày vào làm) — chỉ admin (`requireAdmin()`). |
 | `src/app/api/users/route.ts`, `.../[id]/route.ts` | Chỉ admin. `GET`/`POST` liệt kê hoặc tạo tài khoản (có thể gắn `employeeId`, gán `role`). `PATCH` đổi role hoặc đặt lại mật khẩu cho tài khoản `staff` (`newPassword` tối thiểu 6 ký tự). Tự đổi mật khẩu qua `PATCH /api/auth/me`. `DELETE` xoá tài khoản. Chặn hạ quyền/xoá admin cuối cùng và tự xoá chính mình. |
 
 ### Endpoint chi tiết

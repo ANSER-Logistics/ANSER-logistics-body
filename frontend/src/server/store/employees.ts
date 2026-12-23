@@ -1,7 +1,7 @@
 import { profileExpected } from "@/server/profileExpected";
 import { asc, eq, and, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
-import { employees } from "@/server/db/schema";
+import { employees, inventoryTransactions } from "@/server/db/schema";
 
 export type Employee = typeof employees.$inferSelect;
 
@@ -51,7 +51,19 @@ export async function updateEmployee(
 }
 
 export async function deleteEmployee(id: string) {
-  await db.delete(employees).where(eq(employees.id, id));
+  return db.transaction(async (tx) => {
+    // Khoá trước khi kiểm tra để phiếu mới không thể gắn vào giữa lúc kiểm tra và xoá.
+    const [employee] = await tx.select({ id: employees.id }).from(employees).where(eq(employees.id, id)).for("update");
+    if (!employee) return "missing" as const;
+    const [entry] = await tx
+      .select({ id: inventoryTransactions.id })
+      .from(inventoryTransactions)
+      .where(eq(inventoryTransactions.employeeId, id))
+      .limit(1);
+    if (entry) return "in_use" as const;
+    await tx.delete(employees).where(eq(employees.id, id));
+    return "deleted" as const;
+  });
 }
 
 export function employeeGuard(patch: Parameters<typeof updateEmployee>[1], expected: unknown) {

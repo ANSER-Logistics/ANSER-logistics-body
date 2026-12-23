@@ -62,6 +62,11 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ message: "Không có quyền truy cập." }, { status: 403 });
   }
   const { id } = await params;
-  await deleteEmployee(id);
+  if ((await deleteEmployee(id)) === "in_use") {
+    return NextResponse.json(
+      { message: "Nhân viên đã lập phiếu kho. Cần giữ hồ sơ để đối chiếu người lập phiếu." },
+      { status: 409 },
+    );
+  }
   return new NextResponse(null, { status: 204 });
 }
