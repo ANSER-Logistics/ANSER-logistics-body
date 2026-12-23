@@ -91,7 +91,7 @@ describe("collectSaleLines", () => {
     });
   });
 
-  it("giá vốn: snapshot lúc bán > giá vốn hiện hành > null; 0 là đã biết, không phải chưa biết", async () => {
+  it("chỉ lấy giá vốn lúc bán, phân biệt 0 với chưa biết", async () => {
     const kho = await taoKho("Kho Hà Nội");
     const coGia = await taoSanPham(kho.id, "VT001", "Dầu nhớt", 9_000);
     const chuaGia = await taoSanPham(kho.id, "VT002", "Mỡ bò", null);
@@ -110,13 +110,26 @@ describe("collectSaleLines", () => {
 
     expect(cogs).toEqual({
       snapshot: 14_000,
-      "giá hiện hành": 27_000,
+      "giá hiện hành": null,
       // Không được quy về 0 — 0 nghĩa là lãi 100%.
       "chưa biết": null,
       "tặng kèm": 0,
-      "giá vốn hiện hành 0": 0,
+      "giá vốn hiện hành 0": null,
     });
-    expect({ withCost, total }).toEqual({ withCost: 4, total: 5 });
+    expect({ withCost, total }).toEqual({ withCost: 2, total: 5 });
+  });
+
+  it("đổi giá danh mục sau khi bán không bổ sung giá vốn cho hoá đơn cũ", async () => {
+    const kho = await taoKho("Kho A");
+    const sp = await taoSanPham(kho.id, "VT001", "Dầu", null);
+    await ban(kho.id, "2026-05-10T12:00:00Z", [dong(sp.id, "Dầu", { quantity: 10, unitCost: null })]);
+    const read = () => collectSaleLines({ warehouseIds: [kho.id] });
+    const before = await read();
+    expect(before).toMatchObject({ withCost: 0, total: 1, lines: [{ cogs: null }] });
+    for (const cost of [30000, 15000]) {
+      await db.update(products).set({ cost });
+      expect(await read()).toEqual(before);
+    }
   });
 
   it("mặc định lấy 12 tháng gần nhất", async () => {

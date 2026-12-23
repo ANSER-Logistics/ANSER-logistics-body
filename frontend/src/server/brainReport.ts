@@ -22,18 +22,9 @@ import { vnIsoDate, vnStartOfDayMonthsAgo } from "@/server/vnTime";
  * từ chuỗi `date`, nên đơn 06:30 sáng 01/04 giờ VN phải ra `2026-04-01`, không
  * phải ngày UTC `2026-03-31`.
  *
- * Kho lọc theo kho LÚC BÁN (xem `invoiceInWarehouses`), và `products` là LEFT
- * JOIN: xoá hay chuyển kho sản phẩm không được làm mất / kéo theo doanh thu cũ.
- *
- * Thứ tự ưu tiên giá vốn, từ đáng tin nhất xuống:
- *   1. `salesInvoiceItems.unitCost` — snapshot đúng lúc bán
- *   2. `products.cost` — giá vốn hiện hành, chỉ là ước lượng cho hoá đơn cũ
- *      (sản phẩm đã xoá thì không còn, rơi xuống bước 3)
- *   3. `null` — CHƯA BIẾT
- *
- * Bước 3 mới là bước quan trọng. Điền 0 vào chỗ chưa biết sẽ khiến Brain báo
- * lãi gộp bằng 100% doanh thu. Trả `null` thì Brain hạ độ tin cậy và nói thẳng
- * "chỉ X% doanh thu có giá vốn" — thà biết mình chưa biết.
+ * Lọc theo kho lúc bán. Chỉ lấy giá vốn trên dòng hoá đơn.
+ * Giá nhập lô sau không cho biết giá vốn lô đã bán. Giữ null để Brain
+ * nhận biết dòng thiếu giá vốn, kể cả khi sản phẩm hiện có giá.
  */
 export async function collectSaleLines(opts: {
   warehouseIds: string[];
@@ -50,16 +41,16 @@ export async function collectSaleLines(opts: {
       quantity: salesInvoiceItems.quantity,
       lineTotal: salesInvoiceItems.lineTotal,
       unitCost: salesInvoiceItems.unitCost,
-      productCost: products.cost,
     })
     .from(salesInvoiceItems)
     .innerJoin(salesInvoices, eq(salesInvoiceItems.invoiceId, salesInvoices.id))
+    // invoiceInWarehouses cần kho sản phẩm cho hoá đơn cũ chưa ghi warehouseId.
     .leftJoin(products, eq(salesInvoiceItems.productId, products.id))
     .where(and(gte(salesInvoices.createdAt, since), invoiceInWarehouses(opts.warehouseIds)));
 
   let withCost = 0;
   const lines: BrainSaleLine[] = rows.map((row) => {
-    const unitCost = row.unitCost ?? row.productCost ?? null;
+    const unitCost = row.unitCost;
     if (unitCost !== null) withCost += 1;
     return {
       date: vnIsoDate(row.createdAt),
