@@ -6,6 +6,17 @@ import { XIcon } from "@/components/dashboard/icons";
 
 type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null };
 
+async function sendUpdate(url: string, init: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch {
+    return Response.json(
+      { message: "Mất kết nối. Chưa xác nhận được kết quả. Kiểm tra lại trước khi gửi lần nữa." },
+      { status: 503 },
+    );
+  }
+}
+
 export default function ProfileModal({
   user,
   onClose,
@@ -34,7 +45,7 @@ export default function ProfileModal({
     setProfileError(null);
     setProfileSaved(false);
 
-    const res = await fetch("/api/auth/me", {
+    const res = await sendUpdate("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(profileDelta(user, { firstName, lastName, phone: phone || null })),
@@ -42,8 +53,8 @@ export default function ProfileModal({
     const data = await res.json().catch(() => ({}));
     setSavingProfile(false);
 
-    if (!res.ok) {
-      setProfileError(data.message ?? "Có lỗi xảy ra.");
+    if (!res.ok || !data?.user) {
+      setProfileError(data?.message ?? "Có lỗi xảy ra.");
       return;
     }
     setProfileSaved(true);
@@ -64,7 +75,7 @@ export default function ProfileModal({
     }
 
     setSavingPassword(true);
-    const res = await fetch("/api/auth/me", {
+    const res = await sendUpdate("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword, newPassword }),
@@ -72,8 +83,8 @@ export default function ProfileModal({
     const data = await res.json().catch(() => ({}));
     setSavingPassword(false);
 
-    if (!res.ok) {
-      setPasswordError(data.message ?? "Có lỗi xảy ra.");
+    if (!res.ok || !data?.user) {
+      setPasswordError(data?.message ?? "Có lỗi xảy ra.");
       return;
     }
     setPasswordSaved(true);
