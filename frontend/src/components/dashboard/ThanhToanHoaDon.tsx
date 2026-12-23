@@ -10,7 +10,13 @@ const CACH: Record<string, string> = { cash: "Tiền mặt", bank_transfer: "Chu
 const O_NHAP = "rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-sm outline-none focus:border-sky-500";
 
 /** Hạn thanh toán, sổ thu và form ghi thu của một hoá đơn. */
-export default function ThanhToanHoaDon({ data, taiLai }: { data: InvoiceDetail; taiLai: () => Promise<void> }) {
+export default function ThanhToanHoaDon({
+  data,
+  taiLai,
+}: {
+  data: InvoiceDetail & { canEditDueDate?: boolean };
+  taiLai: () => Promise<void>;
+}) {
   const { invoice, payments } = data;
   const daThu = payments.reduce((s, p) => s + p.amount, 0);
   const conNo = invoice.total - daThu;
@@ -66,24 +72,31 @@ export default function ThanhToanHoaDon({ data, taiLai }: { data: InvoiceDetail;
         <span className="text-zinc-400">Hạn thanh toán</span>
         <span>{han ? ngayVN(han) : "chưa đặt (không theo dõi công nợ)"}</span>
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="date"
-          aria-label="Đặt hạn thanh toán"
-          min={ngayCuaVN(invoice.createdAt)}
-          value={hanMoi}
-          onChange={(e) => setHanMoi(e.target.value)}
-          className={O_NHAP}
-        />
-        <button
-          type="button"
-          disabled={dangGhi || hanMoi === han}
-          onClick={() => gui(`/api/sales/invoices/${invoice.id}`, "PATCH", { dueDate: hanMoi || null })}
-          className="rounded-lg border border-white/[0.08] px-3 py-2 text-xs font-semibold disabled:opacity-40"
-        >
-          Lưu hạn
-        </button>
-      </div>
+      {data.canEditDueDate ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            aria-label="Đặt hạn thanh toán"
+            min={ngayCuaVN(invoice.createdAt)}
+            value={hanMoi}
+            onChange={(e) => setHanMoi(e.target.value)}
+            className={O_NHAP}
+          />
+          <button
+            type="button"
+            disabled={dangGhi || hanMoi === han}
+            onClick={() =>
+              gui(`/api/sales/invoices/${invoice.id}`, "PATCH", {
+                dueDate: hanMoi || null,
+                expectedDueDate: han || null,
+              })
+            }
+            className="rounded-lg border border-white/[0.08] px-3 py-2 text-xs font-semibold disabled:opacity-40"
+          >
+            Lưu hạn
+          </button>
+        </div>
+      ) : null}
 
       {payments.length ? (
         <ul className="space-y-1">

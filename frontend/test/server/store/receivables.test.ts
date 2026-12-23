@@ -87,11 +87,11 @@ describe("công nợ phải thu", () => {
 
   it("đặt và bỏ hạn thanh toán", async () => {
     const h = await hoaDon(100, null);
-    await setDueDate(h.id, new Date("2026-12-01T03:00:00Z"));
+    await setDueDate(h.id, new Date("2026-12-01T03:00:00Z"), null);
     expect((await listReceivables(BAY_GIO)).items).toHaveLength(1);
-    await setDueDate(h.id, null);
+    await setDueDate(h.id, null, "2026-12-01");
     expect((await listReceivables(BAY_GIO)).items).toHaveLength(0);
-    await expect(setDueDate(KHONG_CO, null)).rejects.toThrow(InvoiceNotFoundError);
+    await expect(setDueDate(KHONG_CO, null, null)).rejects.toThrow(InvoiceNotFoundError);
   });
 });
 
