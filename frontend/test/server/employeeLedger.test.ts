@@ -40,7 +40,13 @@ it("giữ người lập phiếu nhập và phiếu xuất bán khi xoá nhân v
     price: 25000,
     cost: null,
   });
-  expect((await stock(req({ type: "import", productId: p.id, quantity: 10, unitCost: 20000 }))).status).toBe(201);
+  expect(
+    (
+      await stock(
+        req({ type: "import", productId: p.id, expectedWarehouseId: p.warehouseId, quantity: 10, unitCost: 20000 }),
+      )
+    ).status,
+  ).toBe(201);
   expect((await sale(req({ customerName: "Lan", items: [{ productId: p.id, quantity: 2 }] }))).status).toBe(201);
   const before = await db.select().from(tx);
   expect(before.map((t) => t.employeeId)).toEqual([emp.id, emp.id]);

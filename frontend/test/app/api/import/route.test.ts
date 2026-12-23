@@ -55,7 +55,7 @@ it("tồn của hàng không đổi lúc xem trước bị xuất 2 lít trướ
   const file = await xlsx(header, row, ["B", "Tea", "L", 1, 100]);
   const preview = await (await post(file, w.id)).json();
   expect(preview.tomTat).toMatchObject({ khongDoi: 1, themMoi: 1 });
-  await createTransaction({ productId: p.id, type: "export", quantity: 2 });
+  await createTransaction({ productId: p.id, expectedWarehouseId: p.warehouseId, type: "export", quantity: 2 });
   expect((await post(file, w.id, preview.dauXemTruoc)).status).toBe(409);
   expect(await db.select().from(products)).toMatchObject([{ stock: 8, code: "A" }]);
   expect((await db.select().from(inventoryTransactions)).map((t) => t.quantity).sort()).toEqual([-2, 10]);
@@ -75,7 +75,7 @@ it("giữ dấu xem trước khi thứ tự mã trùng đổi nhưng kế hoạc
   const file = await xlsx(header, ["Vt001", "Oil", "L", 10, 50000], ["B", "Tea", "L", 1, 100]);
   const preview = await (await post(file, w.id)).json();
   expect(preview.tomTat).toMatchObject({ loi: 1, themMoi: 1 });
-  await createTransaction({ productId: first.id, type: "import", quantity: 1 });
+  await createTransaction({ productId: first.id, expectedWarehouseId: first.warehouseId, type: "import", quantity: 1 });
   const next = await (await post(file, w.id)).json();
   expect(next.loi[0].loi).toEqual([expect.stringContaining("(VT001, vt001)")]);
   expect(next.dauXemTruoc).toBe(preview.dauXemTruoc);

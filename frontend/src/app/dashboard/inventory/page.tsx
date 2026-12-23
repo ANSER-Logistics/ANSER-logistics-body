@@ -128,13 +128,14 @@ export default function InventoryPage() {
     setModalOpen(true);
   }
 
-  function sendTransaction() {
+  function sendTransaction(expectedWarehouseId: string) {
     return fetch("/api/inventory/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         type: form.type,
         productId: form.productId,
+        expectedWarehouseId,
         quantity: form.quantity,
         // Chỉ phiếu nhập mới mang giá vốn. Bỏ trống -> null (chưa biết), KHÔNG
         // phải 0 — 0 nghĩa là hàng không tốn đồng nào, đẩy lãi gộp lên 100%.
@@ -148,7 +149,8 @@ export default function InventoryPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting) return;
-    if (!products.some((p) => p.id === form.productId && selectedWarehouseIds.includes(p.warehouseId))) {
+    const selected = products.find((p) => p.id === form.productId && selectedWarehouseIds.includes(p.warehouseId));
+    if (!selected) {
       setError("Chọn lại sản phẩm thuộc kho hiện tại.");
       return;
     }
@@ -156,7 +158,7 @@ export default function InventoryPage() {
     try {
       setError(null);
 
-      const res = await sendTransaction();
+      const res = await sendTransaction(selected.warehouseId);
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.message ?? "Có lỗi xảy ra.");

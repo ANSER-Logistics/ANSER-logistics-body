@@ -20,14 +20,14 @@ async function setup() {
   return (name: string, categoryId: string | null = null) =>
     createProduct({ name, categoryId, warehouseId: w.id, stock: 0, price: 25000, unit: "L", cost: null });
 }
-const add = (productId: string, quantity: number, unitCost: unknown) =>
-  POST(req({ type: "import", productId, quantity, unitCost }));
+const add = (p: { id: string; warehouseId: string }, quantity: number, unitCost: unknown) =>
+  POST(req({ type: "import", productId: p.id, expectedWarehouseId: p.warehouseId, quantity, unitCost }));
 const sell = (productId: string, quantity: number) =>
   sale(req({ customerName: "Lan", items: [{ productId, quantity }] }));
 const summary = async () => (await GET()).json();
 it("vẫn hiện nhóm tồn khi toàn bộ hàng chưa phân loại", async () => {
   const p = await (await setup())("A");
-  expect((await add(p.id, 10, 20000)).status).toBe(201);
+  expect((await add(p, 10, 20000)).status).toBe(201);
   const s = await summary();
   expect(s.stockByCategory.length).toBeGreaterThan(0);
 });
@@ -38,7 +38,7 @@ it("phân biệt nhóm tự động với danh mục cùng tên", async () => {
     [await create("A", c.id), 1],
     [await create("B"), 2],
   ] as const) {
-    expect((await add(p.id, 5, 20000)).status).toBe(201);
+    expect((await add(p, 5, 20000)).status).toBe(201);
     expect((await sell(p.id, n)).status).toBe(201);
   }
   const s = await summary();
@@ -54,8 +54,8 @@ it("lấy cả hàng chưa phân loại để tính tỷ lệ tồn", async () =
   const c = await getOrCreateCategoryByName("Dầu");
   const a = await create("A", c.id),
     b = await create("B");
-  expect((await add(a.id, 2, 20000)).status).toBe(201);
-  expect((await add(b.id, 10, 20000)).status).toBe(201);
+  expect((await add(a, 2, 20000)).status).toBe(201);
+  expect((await add(b, 10, 20000)).status).toBe(201);
   const s = await summary();
   expect(s.totalProducts).toBe(2);
   expect(s.stockByCategory).toEqual([
@@ -67,7 +67,7 @@ it("không thêm nhóm rỗng khi hàng đã phân loại", async () => {
   const create = await setup();
   const c = await getOrCreateCategoryByName("Dầu");
   const a = await create("A", c.id);
-  expect((await add(a.id, 2, 20000)).status).toBe(201);
+  expect((await add(a, 2, 20000)).status).toBe(201);
   const s = await summary();
   expect(s.stockByCategory).toEqual([{ label: "Dầu", pct: 100 }]);
 });
