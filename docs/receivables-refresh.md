@@ -4,3 +4,9 @@ Sau khi ghi thu hoặc đổi hạn thành công, Body tải lại chi tiết ho
 Nếu tải chi tiết lỗi, giao diện ẩn form cũ. Nút **Tải lại hoá đơn** chỉ đọc dữ liệu.
 Ví dụ, sau khi thu đủ 100.000đ, người dùng có thể tải lại mà không gửi thêm khoản thu.
 Chuông ẩn số khi đang tải hoặc gặp lỗi và bỏ qua phản hồi cũ.
+
+## Bảng Công nợ
+
+Sau mỗi lần ghi thu hoặc đổi hạn, bảng chỉ nhận kết quả của lần tải mới nhất. Ví dụ, sau khi thu đủ 100.000đ, phản hồi cũ còn nợ 60.000đ hoặc lỗi 503 sẽ bị bỏ qua.
+
+Ngày bán theo giờ Việt Nam. Hoá đơn lập lúc 17:05 UTC ngày 3/3 hiện ngày 4/3 trên cả bảng và chi tiết.
