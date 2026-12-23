@@ -1,3 +1,4 @@
+import { isDeadlock } from "@/server/productLocks";
 import { validSalesQuantity } from "@/lib/salesQuantity";
 import { NextResponse } from "next/server";
 import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
@@ -89,6 +90,11 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (error) {
+    if (isDeadlock(error))
+      return NextResponse.json(
+        { message: "Giao dịch bị huỷ do xung đột. Kiểm tra lại tồn kho rồi thử lại." },
+        { status: 409 },
+      );
     if (error instanceof ProductNotFoundError) {
       return NextResponse.json({ message: error.message }, { status: 404 });
     }
