@@ -47,13 +47,16 @@ export function invoiceIdsInWarehouses(warehouseIds: string[]) {
     .where(invoiceInWarehouses(warehouseIds));
 }
 
-export async function listInvoices(filter?: { limit?: number; warehouseIds?: string[] }) {
+export async function listInvoices(
+  filter?: { limit?: number; warehouseIds?: string[] },
+  reader: Pick<typeof db, "select"> = db,
+) {
   const limit = filter?.limit ?? 50;
 
   if (filter?.warehouseIds) {
     const scopedInvoiceIds = invoiceIdsInWarehouses(filter.warehouseIds);
 
-    return db
+    return reader
       .select()
       .from(salesInvoices)
       .where(inArray(salesInvoices.id, scopedInvoiceIds))
@@ -61,7 +64,7 @@ export async function listInvoices(filter?: { limit?: number; warehouseIds?: str
       .limit(limit);
   }
 
-  return db.select().from(salesInvoices).orderBy(desc(salesInvoices.createdAt)).limit(limit);
+  return reader.select().from(salesInvoices).orderBy(desc(salesInvoices.createdAt)).limit(limit);
 }
 
 export async function getInvoiceById(id: string) {

@@ -6,8 +6,8 @@ export type Category = typeof categories.$inferSelect;
 
 export const DEFAULT_CATEGORIES = ["Nguyên vật liệu", "Bán thành phẩm", "Thành phẩm", "Phụ liệu"] as const;
 
-export async function listCategories(): Promise<Category[]> {
-  return db.select().from(categories).orderBy(asc(categories.name));
+export async function listCategories(reader: Pick<typeof db, "select"> = db): Promise<Category[]> {
+  return reader.select().from(categories).orderBy(asc(categories.name));
 }
 
 export async function getCategoryById(id: string): Promise<Category | undefined> {

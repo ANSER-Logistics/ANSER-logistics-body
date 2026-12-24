@@ -19,12 +19,15 @@ export function productStatus(stock: number, threshold = LOW_STOCK_THRESHOLD) {
   return "Còn hàng" as const;
 }
 
-export async function listProducts(filter?: {
-  search?: string;
-  categoryId?: string;
-  category?: string;
-  warehouseIds?: string[];
-}): Promise<Product[]> {
+export async function listProducts(
+  filter?: {
+    search?: string;
+    categoryId?: string;
+    category?: string;
+    warehouseIds?: string[];
+  },
+  reader: Pick<typeof db, "select"> = db,
+): Promise<Product[]> {
   const conditions = [];
   if (filter?.categoryId) {
     conditions.push(eq(products.categoryId, filter.categoryId));
@@ -35,7 +38,7 @@ export async function listProducts(filter?: {
     conditions.push(inArray(products.warehouseId, filter.warehouseIds));
   }
 
-  const rows = await db
+  const rows = await reader
     .select({
       id: products.id,
       code: products.code,

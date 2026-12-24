@@ -4,8 +4,8 @@ import { warehouses } from "@/server/db/schema";
 
 export type Warehouse = typeof warehouses.$inferSelect;
 
-export async function listWarehouses() {
-  return db.select().from(warehouses).orderBy(asc(warehouses.name));
+export async function listWarehouses(reader: Pick<typeof db, "select"> = db) {
+  return reader.select().from(warehouses).orderBy(asc(warehouses.name));
 }
 
 export async function createWarehouse(name: string) {
