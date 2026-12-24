@@ -7,12 +7,15 @@ import {
   brainErrorToHttp,
   buildReport,
   checkBrainHealth,
+  chuKyBrain,
+  chuoiCanKyBrain,
   comparePeriods,
   deleteKnowledgeDocument,
   importInventoryFile,
   importPartnerFile,
   importProductFile,
   isBrainConfigured,
+  kyHmacBrain,
   listKnowledgeDocuments,
   readFreightInvoice,
   searchKnowledge,
@@ -50,6 +53,8 @@ beforeEach(() => {
   vi.stubEnv("BRAIN_URL", BASE);
   vi.stubEnv("BRAIN_API_TOKEN", "tok-123");
   vi.stubEnv("BRAIN_CHAT_TIMEOUT_MS", undefined);
+  vi.stubEnv("BRAIN_HMAC_KEY", undefined);
+  vi.stubEnv("BRAIN_HMAC_KEY_ID", undefined);
 });
 
 afterEach(() => {
@@ -702,5 +707,282 @@ describe("timeout của /chat", () => {
 
     await buildReport({ sales: [] });
     expect(timeoutSpy).toHaveBeenCalledWith(30_000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ký HMAC-SHA256 từng yêu cầu gửi tới Brain (Body#38, Brain#193/#252)
+// ---------------------------------------------------------------------------
+
+describe("ký HMAC-SHA256 ANSER-HMAC-V1 (#38)", () => {
+  const TEST_SECRET = "0123456789abcdef".repeat(4);
+
+  // Bốn vector vàng đồng bộ từng byte với `tests/integration/api/test_hmac_auth.py` bên Brain.
+  const GOLDEN_VECTORS = [
+    {
+      name: "post_json_unicode",
+      keyId: "body-1",
+      timestamp: "1790000000",
+      nonce: "00112233445566778899aabbccddeeff",
+      method: "POST",
+      path: "/tools/quote",
+      rawQuery: "",
+      bodyHex:
+        "7b226f726967696e223a2248434d222c2264657374223a2248c3a0204ee1bb9969222c226b67223a313530302c226e6f7465223a22c491227d",
+      canonical:
+        "ANSER-HMAC-V1\nbody-1\n1790000000\n00112233445566778899aabbccddeeff\nPOST\n/tools/quote\n\neff00f0fef92eb791d3bb0aeb9310fcec06f5a63097107618def49e095efc588",
+      signature: "9647a630a2d1fbfae1616c924743bec743ba0e0c0d240bc3d18917866706c0db",
+    },
+    {
+      name: "get_query",
+      keyId: "body-1",
+      timestamp: "1790000001",
+      nonce: "ffeeddccbbaa99887766554433221100",
+      method: "GET",
+      path: "/health",
+      rawQuery: "a=A&a=x%20y&b=2&c=%C3%A9%21%27%28%29%2A~%2B%26%3D%25",
+      bodyHex: "",
+      canonical:
+        "ANSER-HMAC-V1\nbody-1\n1790000001\nffeeddccbbaa99887766554433221100\nGET\n/health\na=A&a=x%20y&b=2&c=%C3%A9%21%27%28%29%2A~%2B%26%3D%25\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      signature: "d397e0b5a5db864666d3109a87797bceb3e97722269c3e400e334df84d01b8ea",
+    },
+    {
+      name: "post_empty",
+      keyId: "n8n-1",
+      timestamp: "1790000002",
+      nonce: "a".repeat(32),
+      method: "POST",
+      path: "/tools/ping",
+      rawQuery: "",
+      bodyHex: "",
+      canonical:
+        "ANSER-HMAC-V1\nn8n-1\n1790000002\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nPOST\n/tools/ping\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      signature: "3659b13a3638b5b758bf04e90b755bbfefac0b64ed829ca98ca5377173b90b3b",
+    },
+    {
+      name: "post_emoji_crlf",
+      keyId: "body-2",
+      timestamp: "1790000003",
+      nonce: "b".repeat(32),
+      method: "POST",
+      path: "/chat",
+      rawQuery: "",
+      bodyHex: "7b0d0a2020226d7367223a202278696e206368c3a06f20f09f9880222c0d0a20202262223a20312c202261223a20320d0a7d",
+      canonical:
+        "ANSER-HMAC-V1\nbody-2\n1790000003\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nPOST\n/chat\n\ndca7b0d54dc85b8ca323120b057f1407a83cf387a3b48f6b6ca1d8a13172fffa",
+      signature: "6c80623fb90cacbed885a8e27892942196ecae7e1b746e097cce4c4dc7925434",
+    },
+  ];
+
+  it.each(GOLDEN_VECTORS)("khớp vector vàng $name (chuỗi chuẩn + chữ ký + chuKyBrain)", (v) => {
+    const body = Buffer.from(v.bodyHex, "hex");
+    expect(chuoiCanKyBrain({ ...v, body })).toBe(v.canonical);
+    expect(kyHmacBrain(TEST_SECRET, { ...v, body })).toBe(v.signature);
+
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", v.keyId);
+    const fullUrl = `${BASE}${v.path}${v.rawQuery ? `?${v.rawQuery}` : ""}`;
+    expect(
+      chuKyBrain(v.method.toLowerCase(), fullUrl, body, {
+        nowMs: Number(v.timestamp) * 1000 + 999,
+        nonce: v.nonce,
+      }),
+    ).toEqual({
+      "X-Key-Id": v.keyId,
+      "X-Timestamp": v.timestamp,
+      "X-Nonce": v.nonce,
+      "X-Signature": `v1=${v.signature}`,
+    });
+  });
+
+  it("dùng khoá nguyên văn theo UTF-8, không giải mã hex", () => {
+    const v = GOLDEN_VECTORS[0];
+    const body = Buffer.from(v.bodyHex, "hex");
+    const decodedHexAsLatin1 = Buffer.from(TEST_SECRET, "hex").toString("latin1");
+    expect(kyHmacBrain(TEST_SECRET, { ...v, body })).toBe(v.signature);
+    expect(kyHmacBrain(decodedHexAsLatin1, { ...v, body })).not.toBe(v.signature);
+  });
+
+  it("chưa đặt BRAIN_HMAC_KEY thì không gắn header HMAC và vẫn giữ X-API-Token", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", "");
+    fetchMock.mockResolvedValueOnce(
+      json({ status: "ok", degraded: false, engine_ready: true, kb_ready: true, vision_ready: true }),
+    );
+
+    await checkBrainHealth();
+
+    const headers = call().init.headers as Record<string, string>;
+    expect(headers["X-API-Token"]).toBe("tok-123");
+    expect(headers["X-Signature"]).toBeUndefined();
+    expect(headers["X-Key-Id"]).toBeUndefined();
+  });
+
+  it("BRAIN_HMAC_KEY_ID trống hoặc không đặt thì mặc định là 'body'", () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", "   ");
+    const headers = chuKyBrain("GET", `${BASE}/health`, Buffer.alloc(0));
+    expect(headers["X-Key-Id"]).toBe("body");
+    expect(headers["X-Timestamp"]).toMatch(/^\d{10}$/);
+    expect(headers["X-Nonce"]).toMatch(/^[0-9a-f]{32}$/);
+    expect(headers["X-Signature"]).toMatch(/^v1=[0-9a-f]{64}$/);
+  });
+
+  it("callBrain (JSON tiếng Việt + GET có query) gửi cả X-API-Token lẫn 4 header HMAC đúng byte", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", "body-1");
+    fetchMock.mockResolvedValueOnce(json({ ok: true })).mockResolvedValueOnce(json({ documents: [] }));
+
+    await buildReport({ sales: [{ date: "2026-12-19", revenue: 500, product: "Dầu nhờn Hà Nội — 500đ" }] });
+    await listKnowledgeDocuments("ws-1");
+
+    // 1) POST JSON tiếng Việt
+    const post = call(0);
+    const postHeaders = post.init.headers as Record<string, string>;
+    const postBody = post.init.body as string;
+    expect(postHeaders["X-API-Token"]).toBe("tok-123");
+    expect(postHeaders["Content-Type"]).toBe("application/json");
+    expect(postHeaders["X-Key-Id"]).toBe("body-1");
+    expect(postHeaders["X-Signature"]).toBe(
+      `v1=${kyHmacBrain(TEST_SECRET, {
+        keyId: "body-1",
+        timestamp: postHeaders["X-Timestamp"],
+        nonce: postHeaders["X-Nonce"],
+        method: "POST",
+        path: "/tools/report",
+        rawQuery: "",
+        body: Buffer.from(postBody, "utf8"),
+      })}`,
+    );
+
+    // 2) GET có query string, thân rỗng
+    const get = call(1);
+    const getHeaders = get.init.headers as Record<string, string>;
+    const parsed = new URL(get.url);
+    expect(getHeaders["X-API-Token"]).toBe("tok-123");
+    expect(getHeaders["X-Signature"]).toBe(
+      `v1=${kyHmacBrain(TEST_SECRET, {
+        keyId: "body-1",
+        timestamp: getHeaders["X-Timestamp"],
+        nonce: getHeaders["X-Nonce"],
+        method: "GET",
+        path: parsed.pathname,
+        rawQuery: parsed.search.slice(1),
+        body: Buffer.alloc(0),
+      })}`,
+    );
+  });
+
+  it("uploadToBrain (multipart) ký đúng byte + boundary gửi đi và giữ nguyên nội dung tệp + trường tiếng Việt", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", "body-2");
+    fetchMock.mockResolvedValueOnce(json({ source: "hd.pdf", chunks: 2 }));
+
+    await uploadKnowledgeDocument(new File(["nội-dung-tệp"], "hd.pdf", { type: "application/pdf" }), {
+      workspaceId: "ws-1",
+      docType: "hợp đồng",
+    });
+
+    const { url, init } = call();
+    const headers = init.headers as Record<string, string>;
+    const raw = init.body as ArrayBuffer;
+    expect(raw).toBeInstanceOf(ArrayBuffer);
+    const bytes = Buffer.from(raw);
+    expect(headers["X-API-Token"]).toBe("tok-123");
+    expect(headers["Content-Type"]).toMatch(/^multipart\/form-data; boundary=/);
+    expect(headers["X-Key-Id"]).toBe("body-2");
+    expect(headers["X-Signature"]).toBe(
+      `v1=${kyHmacBrain(TEST_SECRET, {
+        keyId: "body-2",
+        timestamp: headers["X-Timestamp"],
+        nonce: headers["X-Nonce"],
+        method: "POST",
+        path: new URL(url).pathname,
+        rawQuery: "",
+        body: bytes,
+      })}`,
+    );
+
+    // Dựng lại FormData từ đúng byte + Content-Type đã gửi để chứng minh server đọc lại được.
+    const parsedForm = await new Response(raw, {
+      headers: { "content-type": headers["Content-Type"] },
+    }).formData();
+    expect(parsedForm.get("workspace_id")).toBe("ws-1");
+    expect(parsedForm.get("doc_type")).toBe("hợp đồng");
+    const uploaded = parsedForm.get("file") as File;
+    expect(uploaded.name).toBe("hd.pdf");
+    expect(await uploaded.text()).toBe("nội-dung-tệp");
+  });
+
+  it("bỏ khoảng trắng hai đầu BRAIN_HMAC_KEY như Brain (`strip()`), vẫn ra chữ ký vector vàng", () => {
+    const v = GOLDEN_VECTORS[0];
+    vi.stubEnv("BRAIN_HMAC_KEY", ` ${TEST_SECRET}\n`);
+    vi.stubEnv("BRAIN_HMAC_KEY_ID", v.keyId);
+    const headers = chuKyBrain("POST", `${BASE}${v.path}`, Buffer.from(v.bodyHex, "hex"), {
+      nowMs: Number(v.timestamp) * 1000,
+      nonce: v.nonce,
+    });
+    expect(headers["X-Signature"]).toBe(`v1=${v.signature}`);
+  });
+
+  it("BRAIN_HMAC_KEY chỉ có khoảng trắng thì multipart gửi FormData thường, không ký", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", " \n");
+    fetchMock.mockResolvedValueOnce(json({}));
+    await uploadKnowledgeDocument(new File(["pdf"], "hd.pdf"), { workspaceId: "ws-1" });
+    expect(call().init.body).toBeInstanceOf(FormData);
+    expect(call().init.headers).toEqual({ "X-API-Token": "tok-123" });
+  });
+
+  // `brain.internal:8000` không tái hiện được: `new URL` coi `brain.internal:` là scheme.
+  it.each<[string, () => Promise<unknown>, string]>([
+    ["JSON", () => buildReport({ sales: [] }), "/tools/report"],
+    ["multipart", () => importInventoryFile(excel()), "/tools/inventory-import"],
+  ])("BRAIN_URL thiếu scheme khi bật HMAC (%s) là unreachable/502, không thoát ra TypeError", async (_n, run, path) => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_URL", "brain.example.com");
+    const err = await caught(run());
+    expect(err.kind).toBe("unreachable");
+    expect(err.message).toContain(`Không nối được Brain tại brain.example.com${path}: `);
+    expect(brainErrorToHttp(err).status).toBe(502);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // Brain kiểm `scope["path"]` đúng như nó nhận. Body ký đường dẫn gửi đi, nên BRAIN_URL phải là origin
+  // không kèm đường dẫn con, hoặc proxy giữ nguyên đường dẫn (docs/architecture/ARCHITECTURE.md §7).
+  it("ký đúng đường dẫn gửi đi, kể cả tiền tố trong BRAIN_URL", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.stubEnv("BRAIN_URL", "http://gw.test/brain");
+    fetchMock.mockResolvedValueOnce(json({ ok: true }));
+    await buildReport({ sales: [] });
+    const { url, init } = call();
+    const headers = init.headers as Record<string, string>;
+    expect(url).toBe("http://gw.test/brain/tools/report");
+    expect(headers["X-Signature"]).toBe(
+      `v1=${kyHmacBrain(TEST_SECRET, {
+        keyId: "body",
+        timestamp: headers["X-Timestamp"],
+        nonce: headers["X-Nonce"],
+        method: "POST",
+        path: "/brain/tools/report",
+        body: Buffer.from(init.body as string, "utf8"),
+      })}`,
+    );
+  });
+
+  it("mỗi lần gọi (kể cả thử lại và vòng hỏi lại /chat) sinh nonce mới, không bao giờ lặp", async () => {
+    vi.stubEnv("BRAIN_HMAC_KEY", TEST_SECRET);
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+    fetchMock
+      .mockResolvedValueOnce(json({ task_id: "t-1", status: "processing" }))
+      .mockResolvedValueOnce(json({ status: "running" }))
+      .mockResolvedValueOnce(json({ status: "completed", result: { answer: "Xong." } }));
+
+    const done = askBrain("kiểm tra nonce", who);
+    await vi.runAllTimersAsync();
+    await done;
+
+    const nonces = [0, 1, 2].map((i) => (call(i).init.headers as Record<string, string>)["X-Nonce"]);
+    const sigs = [0, 1, 2].map((i) => (call(i).init.headers as Record<string, string>)["X-Signature"]);
+    expect(new Set(nonces).size).toBe(3);
+    expect(new Set(sigs).size).toBe(3);
   });
 });
