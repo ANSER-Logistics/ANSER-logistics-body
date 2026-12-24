@@ -1,3 +1,4 @@
+import { AlreadyRecorded, writeId } from "@/server/store/writeId";
 import { isDeadlock } from "@/server/productLocks";
 import { validSalesQuantity } from "@/lib/salesQuantity";
 import { NextResponse } from "next/server";
@@ -75,8 +76,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "Bổ sung tên khách hàng trước khi lập hoá đơn." }, { status: 400 });
   }
 
+  const operation = writeId(request.headers.get("Idempotency-Key"), user.id, "sale");
+  if (operation === null) {
+    return NextResponse.json({ message: "Mã thao tác không hợp lệ." }, { status: 400 });
+  }
+
   try {
     const invoice = await createInvoice({
+      writeId: operation,
       customerId: customerId || undefined,
       customerName: resolvedCustomerName,
       // Người lập lấy từ phiên đăng nhập, không nhận từ trình duyệt (giống phiếu kho).
@@ -90,6 +97,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (error) {
+    if (error instanceof AlreadyRecorded) {
+      return NextResponse.json(
+        { message: error.message, recordId: error.recordId },
+        { status: 409, headers: { "Idempotency-Replayed": "true" } },
+      );
+    }
     if (isDeadlock(error))
       return NextResponse.json(
         { message: "Giao dịch bị huỷ do xung đột. Kiểm tra lại tồn kho rồi thử lại." },

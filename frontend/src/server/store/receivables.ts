@@ -1,3 +1,4 @@
+import { checkWrite } from "@/server/store/writeId";
 import { and, asc, eq, getTableColumns, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { db } from "@/server/db/client";
@@ -124,6 +125,7 @@ export async function demQuaHan(bayGio = new Date()) {
 }
 
 export async function addPayment(input: {
+  writeId?: string;
   invoiceId: string;
   amount: number;
   method: "cash" | "bank_transfer" | "other";
@@ -143,6 +145,7 @@ export async function addPayment(input: {
   }
 
   return db.transaction(async (tx) => {
+    if (input.writeId) await checkWrite(tx, invoicePayments, input.writeId);
     // Khoá dòng hoá đơn: hai người cùng ghi thu một lúc phải xếp hàng, không cùng đọc một số dư cũ.
     const [h] = await tx
       .select()
@@ -172,6 +175,7 @@ export async function addPayment(input: {
     const [p] = await tx
       .insert(invoicePayments)
       .values({
+        id: input.writeId,
         invoiceId: h.id,
         amount,
         method: input.method,

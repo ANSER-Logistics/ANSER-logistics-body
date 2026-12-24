@@ -1,5 +1,6 @@
 "use client";
 
+import { createSender } from "@/lib/createSender";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "@/components/dashboard/icons";
 import InventoryAuditPanel from "@/components/dashboard/InventoryAuditPanel";
@@ -128,8 +129,10 @@ export default function InventoryPage() {
     setModalOpen(true);
   }
 
+  const [send] = useState(createSender);
+
   function sendTransaction(expectedWarehouseId: string) {
-    return fetch("/api/inventory/transactions", {
+    return send("/api/inventory/transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -158,8 +161,8 @@ export default function InventoryPage() {
     try {
       setError(null);
 
-      const res = await sendTransaction(selected.warehouseId);
-      if (!res.ok) {
+      const { response: res, recorded } = await sendTransaction(selected.warehouseId);
+      if (!recorded) {
         const data = await res.json().catch(() => ({}));
         setError(data.message ?? "Có lỗi xảy ra.");
         return;

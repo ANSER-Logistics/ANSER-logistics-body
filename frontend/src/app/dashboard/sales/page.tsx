@@ -1,5 +1,6 @@
 "use client";
 
+import { createSender } from "@/lib/createSender";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
 import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
@@ -109,10 +110,12 @@ export default function SalesPage() {
     }
   }
 
+  const [send] = useState(createSender);
+
   async function saveInvoice() {
     setError(null);
 
-    const res = await fetch("/api/sales/invoices", {
+    const { response: res, recorded } = await send("/api/sales/invoices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -126,7 +129,7 @@ export default function SalesPage() {
       }),
     });
 
-    if (!res.ok) {
+    if (!recorded) {
       const data = await res.json().catch(() => ({}));
       setError(data.message ?? "Có lỗi xảy ra.");
       return;

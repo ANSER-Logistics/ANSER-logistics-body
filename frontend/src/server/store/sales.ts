@@ -1,3 +1,4 @@
+import { checkWrite } from "@/server/store/writeId";
 import { compareProductIds } from "@/server/productLocks";
 import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
@@ -75,6 +76,7 @@ export async function getInvoiceById(id: string) {
 }
 
 export async function createInvoice(input: {
+  writeId?: string;
   customerId?: string;
   customerName: string;
   employeeId?: string;
@@ -96,6 +98,7 @@ export async function createInvoice(input: {
   // .transaction: A function to tell Drizzle to execute everthing inside as one database transaction
   // If an error were to happen inside the function, the transaction is rolled back, ensuring no partially-created invoice
   return db.transaction(async (tx) => {
+    if (input.writeId) await checkWrite(tx, salesInvoices, input.writeId);
     const lineItems: {
       productId: string;
       productName: string;
@@ -177,6 +180,7 @@ export async function createInvoice(input: {
     const [invoice] = await tx
       .insert(salesInvoices)
       .values({
+        id: input.writeId,
         customerId: input.customerId,
         customerName: input.customerName,
         warehouseId,
