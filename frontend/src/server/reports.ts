@@ -54,7 +54,9 @@ async function readSummary(reader: Pick<typeof db, "select">) {
   const totalProducts = allProducts.length;
   const totalStockValue = allProducts.reduce((sum, p) => sum + p.stock * p.price, 0);
 
+  // Giữ cùng kỳ cho truy vấn và cả hai biểu đồ dù lúc tải đã qua nửa đêm ở Việt Nam.
   const sevenDaysAgo = vnStartOfDay(new Date(Date.now() - 6 * DAY_MS));
+  const days = Array.from({ length: 7 }, (_, i) => new Date(sevenDaysAgo.getTime() + i * DAY_MS));
 
   const recentTx = await reader
     .select({
@@ -67,8 +69,7 @@ async function readSummary(reader: Pick<typeof db, "select">) {
     .where(and(gte(inventoryTransactions.createdAt, sevenDaysAgo), inArray(products.warehouseId, warehouseIds)));
 
   const dailyFlow: { label: string; a: number; b: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const day = vnStartOfDay(new Date(Date.now() - i * DAY_MS));
+  for (const day of days) {
     const nextDay = new Date(day.getTime() + DAY_MS);
 
     const dayTx = recentTx.filter((t) => t.createdAt >= day && t.createdAt < nextDay);
@@ -133,8 +134,7 @@ async function readSummary(reader: Pick<typeof db, "select">) {
   );
 
   const dailyRevenue: { label: string; a: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const day = vnStartOfDay(new Date(Date.now() - i * DAY_MS));
+  for (const day of days) {
     const nextDay = new Date(day.getTime() + DAY_MS);
 
     const dayInvoices = recentInvoiceTotals.filter((inv) => inv.createdAt >= day && inv.createdAt < nextDay);
