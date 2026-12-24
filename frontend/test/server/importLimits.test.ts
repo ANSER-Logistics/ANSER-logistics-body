@@ -17,13 +17,13 @@ async function setup() {
   return (name: string, categoryId: string | null = null) =>
     createProduct({ name, categoryId, warehouseId: w.id, stock: 0, price: 25000, unit: "L", cost: null });
 }
-const add = (productId: string, quantity: number, unitCost: unknown) =>
-  POST(req({ type: "import", productId, quantity, unitCost }));
+const add = (p: { id: string; warehouseId: string }, quantity: number, unitCost: unknown) =>
+  POST(req({ type: "import", productId: p.id, expectedWarehouseId: p.warehouseId, quantity, unitCost }));
 it.each(["0x10", "1e3", 1.5, false, 2147483648, -1, { bad: true }])(
   "từ chối đơn giá %j trước khi ghi phiếu",
   async (cost) => {
     const p = await (await setup())("A");
-    expect((await add(p.id, 2, cost)).status).toBe(400);
+    expect((await add(p, 2, cost)).status).toBe(400);
     expect((await db.select().from(products))[0]).toMatchObject({ stock: 0, cost: null });
     expect(await db.select().from(tx)).toHaveLength(0);
   },
@@ -36,14 +36,14 @@ it.each([
   [2147483647, 2147483647],
 ])("giữ đơn giá %j", async (cost, expected) => {
   const p = await (await setup())("A");
-  expect((await add(p.id, 2, cost)).status).toBe(201);
+  expect((await add(p, 2, cost)).status).toBe(201);
   expect((await db.select().from(tx))[0].unitCost).toBe(expected);
 });
 it("cho nhập sát trần, từ chối phiếu vượt trần", async () => {
   const p = await (await setup())("A");
-  expect((await add(p.id, 99999999999.998, null)).status).toBe(201);
-  expect((await add(p.id, 0.001, null)).status).toBe(201);
-  const r = await add(p.id, 0.001, null);
+  expect((await add(p, 99999999999.998, null)).status).toBe(201);
+  expect((await add(p, 0.001, null)).status).toBe(201);
+  const r = await add(p, 0.001, null);
   const [item] = await db.select().from(products);
   expect(item.stock).toBe(99999999999.999);
   expect(await db.select().from(tx)).toHaveLength(2);

@@ -9,6 +9,7 @@ export type TransactionType = "import" | "export";
 export class ProductNotFoundError extends Error {}
 export class SupplierNotFoundError extends Error {}
 export class InsufficientStockError extends Error {}
+export class WarehouseMismatchError extends Error {}
 export class InvalidTransactionError extends Error {}
 
 export async function listTransactions(filter?: {
@@ -52,6 +53,7 @@ export { weightedAverageCost } from "@/server/store/inventoryCost";
 // quân, TẤT CẢ bên trong 1 db.transaction với `.for("update")` trên dòng sản phẩm — 2 phiếu
 // ghi cùng lúc cho cùng sản phẩm phải xếp hàng, không đọc cùng một `stock` cũ rồi cùng ghi đè.
 export async function createTransaction(input: {
+  expectedWarehouseId: string;
   productId: string;
   type: TransactionType;
   /** Luôn dương — chiều nhập/xuất quyết định bởi `type`, không phải dấu của số này. */
@@ -84,6 +86,10 @@ export async function createTransaction(input: {
       .for("update");
     if (!product) {
       throw new ProductNotFoundError("Không tìm thấy sản phẩm.");
+    }
+
+    if (product.warehouseId !== input.expectedWarehouseId) {
+      throw new WarehouseMismatchError("Sản phẩm đã chuyển kho. Hãy tải lại danh sách trước khi lập phiếu.");
     }
 
     if (input.supplierId) {

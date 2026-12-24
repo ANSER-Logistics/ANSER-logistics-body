@@ -87,7 +87,13 @@ async function init() {
     .insert(products)
     .values({ code: "SP-1", name: "Dầu", warehouseId: w.id, unit: "lít", price: 30000, stock: 0 })
     .returning();
-  await createTransaction({ productId: p.id, type: "import", quantity: 10, unitCost: 10000 });
+  await createTransaction({
+    productId: p.id,
+    expectedWarehouseId: p.warehouseId,
+    type: "import",
+    quantity: 10,
+    unitCost: 10000,
+  });
   const data = await listProducts();
   vi.stubGlobal(
     "fetch",
@@ -109,14 +115,26 @@ async function init() {
 }
 it("đổi tên giữ giá vốn sau phiếu nhập và giữ trạng thái chưa phân loại", async () => {
   const { p } = await init();
-  await createTransaction({ productId: p.id, type: "import", quantity: 10, unitCost: 20000 });
+  await createTransaction({
+    productId: p.id,
+    expectedWarehouseId: p.warehouseId,
+    type: "import",
+    quantity: 10,
+    unitCost: 20000,
+  });
   await submit(view());
   expect(await listProducts()).toMatchObject([{ cost: 15000, stock: 20, name: "Dầu mới", categoryId: null }]);
 });
 it("ngăn cập nhật cả form khi giá vốn đã thay đổi", async () => {
   const { p } = await init();
   find(view(), (e) => e.type === "input" && e.props.value === "10000").props.onChange({ target: { value: "12000" } });
-  await createTransaction({ productId: p.id, type: "import", quantity: 10, unitCost: 20000 });
+  await createTransaction({
+    productId: p.id,
+    expectedWarehouseId: p.warehouseId,
+    type: "import",
+    quantity: 10,
+    unitCost: 20000,
+  });
   await submit(view());
   expect(JSON.stringify(view())).toContain("Sản phẩm đã thay đổi");
   expect(await listProducts()).toMatchObject([{ name: "Dầu", cost: 15000 }]);

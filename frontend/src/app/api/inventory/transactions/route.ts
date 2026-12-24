@@ -7,6 +7,7 @@ import {
   createTransaction,
   InsufficientStockError,
   InvalidTransactionError,
+  WarehouseMismatchError,
   listTransactions,
   ProductNotFoundError,
   SupplierNotFoundError,
@@ -47,9 +48,12 @@ export async function POST(request: Request) {
   const { user, response } = await requireSessionUser();
   if (response) return response;
 
-  const { productId, type, quantity, unitCost, counterparty, note, supplierId } = await request
-    .json()
-    .catch(() => ({}));
+  const { productId, expectedWarehouseId, type, quantity, unitCost, counterparty, note, supplierId } =
+    (await request.json().catch(() => null)) ?? {};
+
+  if (typeof expectedWarehouseId !== "string" || !expectedWarehouseId.trim()) {
+    return NextResponse.json({ message: "Hãy chọn kho và sản phẩm trước khi lập phiếu." }, { status: 400 });
+  }
 
   if (!productId || (type !== "import" && type !== "export")) {
     return NextResponse.json({ message: "Thiếu sản phẩm hoặc loại phiếu không hợp lệ." }, { status: 400 });
@@ -73,6 +77,7 @@ export async function POST(request: Request) {
     const transaction = await createTransaction({
       productId,
       type,
+      expectedWarehouseId,
       quantity: quantityNum,
       unitCost: unitCostNum,
       counterparty,
@@ -83,7 +88,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ transaction }, { status: 201 });
   } catch (error) {
-    if (error instanceof InsufficientStockError) {
+    if (error instanceof WarehouseMismatchError || error instanceof InsufficientStockError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     if (error instanceof ProductNotFoundError || error instanceof SupplierNotFoundError) {

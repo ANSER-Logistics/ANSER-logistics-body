@@ -19,8 +19,8 @@ async function setup() {
   return (name: string, categoryId: string | null = null) =>
     createProduct({ name, categoryId, warehouseId: w.id, stock: 0, price: 25000, unit: "L", cost: null });
 }
-const add = (productId: string, quantity: number, unitCost: unknown) =>
-  POST(req({ type: "import", productId, quantity, unitCost }));
+const add = (p: { id: string; warehouseId: string }, quantity: number, unitCost: unknown) =>
+  POST(req({ type: "import", productId: p.id, expectedWarehouseId: p.warehouseId, quantity, unitCost }));
 const sell = (productId: string, quantity: number) =>
   sale(req({ customerName: "Lan", items: [{ productId, quantity }] }));
 const summary = async () => (await GET()).json();
@@ -31,7 +31,7 @@ it.each([
   ["2027-01-01T05:00:00Z", "1/1/2027"],
 ])("ngày phiếu nhập và hoá đơn gần đây theo giờ Việt Nam tại %s", async (instant, expected) => {
   const p = await (await setup())("A");
-  expect((await add(p.id, 10, 20000)).status).toBe(201);
+  expect((await add(p, 10, 20000)).status).toBe(201);
   expect((await sell(p.id, 1)).status).toBe(201);
   const createdAt = new Date(instant);
   await db.update(tx).set({ createdAt });
