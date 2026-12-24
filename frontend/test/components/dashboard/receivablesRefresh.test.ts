@@ -232,3 +232,38 @@ it("ngày bán lúc 00h05 ngày 4/3 theo giờ Việt Nam", async () => {
   const initial = await mount(Panel);
   expect(find(initial, (e) => e.type === "td" && e.props.children === "4/3/2026")).toBeDefined();
 });
+
+const draftUser = { firstName: "Minh", lastName: "Trần", phone: null, email: "minh@example.test" };
+function draftForm() {
+  return render(() => RetryProfile({ user: draftUser, onUpdated: vi.fn(), onClose: vi.fn() }));
+}
+it("khoá tên khi lưu và bỏ thông báo đã lưu khi sửa tiếp", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ user: draftUser }));
+  const name = () => find(draftForm(), (e) => e.props.value === "Minh");
+  const request = find(draftForm(), (e) => e.props.children === "Lưu thông tin").props.onClick();
+  expect(name().props.disabled).toBe(true);
+  await request;
+  expect(name().props.disabled).toBe(false);
+  expect(JSON.stringify(draftForm())).toContain("Đã lưu.");
+  name().props.onChange({ target: { value: "Mai" } });
+  expect(JSON.stringify(draftForm())).not.toContain("Đã lưu.");
+});
+it("chỉ khoá ba ô mật khẩu trong lúc chờ", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ user: draftUser }));
+  function passwords() {
+    const fields: Element[] = [];
+    find(draftForm(), (e) => {
+      if (e.props.type === "password") fields.push(e);
+      return fields.length === 3;
+    });
+    return fields;
+  }
+  passwords().forEach((input, i) => input.props.onChange({ target: { value: i ? "new-test" : "old-test" } }));
+  const request = find(draftForm(), (e) => e.type === "button" && e.props.children === "Đổi mật khẩu").props.onClick();
+  expect(passwords().every((e) => e.props.disabled)).toBe(true);
+  await request;
+  expect(passwords().every((e) => !e.props.disabled && e.props.value === "")).toBe(true);
+  expect(JSON.stringify(draftForm())).toContain("Đã đổi mật khẩu.");
+  passwords()[0].props.onChange({ target: { value: "next-test" } });
+  expect(JSON.stringify(draftForm())).not.toContain("Đã đổi mật khẩu.");
+});
