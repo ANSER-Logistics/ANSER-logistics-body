@@ -153,6 +153,28 @@ function docSoDong(dong: DongDoc, value: unknown, cot: string): number | null {
   return so;
 }
 
+// Tách số thập phân thành phân số, kể cả khi JS viết dưới dạng 1e-7.
+function phanSo(value: number) {
+  const [mantissa, exponent = "0"] = Math.abs(value).toString().split("e");
+  const [whole, fraction = ""] = mantissa.split(".");
+  const scale = fraction.length - Number(exponent);
+  const power = BigInt(10) ** BigInt(Math.abs(scale));
+  const digits = BigInt(whole + fraction);
+  return scale < 0 ? [digits * power, BigInt(1)] : [digits, power];
+}
+
+// Chia trước khi làm tròn, nửa đơn vị ra xa 0 như PostgreSQL numeric.
+// Mẫu luôn dương. Tránh 3451 / 0.272 thành 12687.499999999998.
+function chiaLamTron(value: number, divisor: number, factor: 1 | 100 = 1) {
+  const [a, b] = phanSo(value);
+  const [c, d] = phanSo(divisor);
+  const denominator = b * c;
+  const rounded = (a * d * BigInt(factor) + denominator / BigInt(2)) / denominator;
+  // Tránh mất chữ số khi số xu vượt Number.MAX_SAFE_INTEGER.
+  const amount = factor === 100 ? Number(rounded.toString() + "e-2") : Number(rounded);
+  return Math.sign(value) * amount;
+}
+
 const CO = new Set(["co", "x", "yes", "true", "1", "duoc giam", "giam", "co giam"]);
 const KHONG = new Set(["khong", "no", "false", "0", "-", "khong giam"]);
 // MISA tự ghi "Chưa xác định" khi kế toán chưa phân loại mặt hàng. Đó là một
@@ -355,7 +377,7 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
       else if (sl !== null && sl > 0 && gt !== null && gt < 0) {
         d.cost = null;
         d.canhBao.push("giá trị tồn âm — không suy ra được giá vốn, để trống");
-      } else d.cost = sl && sl > 0 && gt !== null ? Math.round(gt / sl) : null;
+      } else d.cost = sl && sl > 0 && gt !== null ? chiaLamTron(gt, sl) : null;
       if (coCot("isReducedVat")) {
         const cvat = docCoKhong(o(r, "isReducedVat"));
         d.isReducedVat = cvat.gt;
@@ -365,7 +387,11 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
       d.address = chuoi(o(r, "address")) || undefined;
       d.taxCode = chuoi(o(r, "taxCode")) || undefined;
       d.phone = chuoi(o(r, "phone")) || undefined;
-      d.openingDebt = cot.openingDebt === undefined ? undefined : docSoDong(d, o(r, "openingDebt"), "Công nợ");
+      if (cot.openingDebt !== undefined) {
+        const debt = docSoDong(d, o(r, "openingDebt"), "Công nợ");
+        d.openingDebt = debt === null ? null : chiaLamTron(debt, 1, 100);
+        if (debt !== d.openingDebt) d.canhBao.push("Công nợ đã làm tròn đến hai chữ số thập phân");
+      }
     }
     dong.push(d);
   }
