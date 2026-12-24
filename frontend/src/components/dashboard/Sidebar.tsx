@@ -34,6 +34,7 @@ const navItems = [
   { label: "Tài liệu", icon: ReceiptIcon, href: "/dashboard/documents" },
   { label: "Hạn & văn bản", icon: BellIcon, href: "/dashboard/legal" },
   { label: "Báo cáo", icon: ChartIcon, href: "/dashboard/reports" },
+  { label: "Chi phí vận hành", icon: ChartIcon, href: "/dashboard/chi-phi" },
   { label: "Tự động hoá", icon: BoltIcon, href: "/dashboard/automation" },
   { label: "Nhân sự", icon: StaffIcon, href: "/dashboard/staff" },
   { label: "Cài đặt", icon: SettingsIcon, href: "/dashboard/settings" },
@@ -48,6 +49,7 @@ const CHI_QUAN_TRI = new Set([
   "/dashboard/automation",
   "/dashboard/staff",
   "/dashboard/settings",
+  "/dashboard/chi-phi",
 ]);
 
 export default function Sidebar({ laAdmin = false, demo = false }: { laAdmin?: boolean; demo?: boolean }) {
