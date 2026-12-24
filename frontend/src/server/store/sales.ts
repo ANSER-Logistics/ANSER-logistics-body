@@ -1,3 +1,4 @@
+import { compareProductIds } from "@/server/productLocks";
 import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
@@ -105,7 +106,7 @@ export async function createInvoice(input: {
     }[] = [];
 
     const lockedProducts = new Map<string, typeof products.$inferSelect>();
-    for (const [productId, thousandths] of quantityByProduct) {
+    for (const [productId, thousandths] of [...quantityByProduct].sort(([a], [b]) => compareProductIds(a, b))) {
       const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {
