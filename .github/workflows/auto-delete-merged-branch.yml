@@ -1,0 +1,75 @@
+name: Dọn nhánh đã gộp
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delete-merged-head:
+    name: Tự động xoá nhánh PR sau khi gộp
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch &&
+      github.event.pull_request.head.ref != 'master' &&
+      github.event.pull_request.head.ref != 'main' &&
+      github.event.pull_request.head.ref != 'docs/backend-task-board'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Xoá nhánh đầu của PR đã gộp
+        run: |
+          set -euo pipefail
+          encoded=$(jq -rn --arg r "$HEAD_REF" '$r | @uri')
+          if gh api -X DELETE "repos/$REPO/git/refs/heads/$encoded" >/dev/null 2>&1; then
+            echo "✓ Đã xoá nhánh đã gộp: $HEAD_REF"
+          else
+            echo "ℹ Nhánh $HEAD_REF đã được xoá trước đó (hoặc được bảo vệ), bỏ qua."
+          fi
+
+  audit-stale-branches:
+    name: Thống kê nhánh cũ (chỉ đọc, không tự xoá)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Xuất danh sách nhánh đã gộp và nhánh treo
+        run: |
+          set -euo pipefail
+          git fetch origin --prune
+          open_heads=$(gh pr list -R "$REPO" --state open --limit 100 --json headRefName --jq '.[].headRefName')
+          {
+            echo "## Thống kê nhánh remote (\`$REPO\`)"
+            echo ""
+            echo "### 1. Nhánh ĐÃ gộp hoàn toàn vào \`origin/master\` (an toàn để xoá)"
+            git for-each-ref --merged=origin/master --format='- `%(*refname:short)%(refname:short)` — %(committerdate:short) — %(authorname)' refs/remotes/origin/ \
+              | grep -vE 'origin/(master|HEAD)`' \
+              | sed 's|`origin/|` |g; s|` |`|g' || true
+            echo ""
+            echo "### 2. Nhánh CHƯA gộp hoàn toàn và KHÔNG có PR đang mở (nhờ chủ nhánh kiểm tra)"
+            while IFS='|' read -r ref dt author; do
+              name="${ref#origin/}"
+              [ "$name" = "master" ] || [ "$name" = "HEAD" ] && continue
+              if ! printf '%s\n' "$open_heads" | grep -Fxq "$name"; then
+                echo "- \`$name\` — $dt — $author"
+              fi
+            done < <(git for-each-ref --no-merged=origin/master --format='%(refname:short)|%(committerdate:short)|%(authorname)' refs/remotes/origin/)
+          } >> "$GITHUB_STEP_SUMMARY"
