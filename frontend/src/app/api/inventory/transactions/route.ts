@@ -1,3 +1,4 @@
+import { AlreadyRecorded, writeId } from "@/server/store/writeId";
 import { validStockQuantity, quantityError } from "@/lib/stockQuantity";
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/server/session";
@@ -73,8 +74,14 @@ export async function POST(request: Request) {
       ? Number(rawCost)
       : NaN;
 
+  const operation = writeId(request.headers.get("Idempotency-Key"), user.id, "stock");
+  if (operation === null) {
+    return NextResponse.json({ message: "Mã thao tác không hợp lệ." }, { status: 400 });
+  }
+
   try {
     const transaction = await createTransaction({
+      writeId: operation,
       productId,
       type,
       expectedWarehouseId,
@@ -88,6 +95,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ transaction }, { status: 201 });
   } catch (error) {
+    if (error instanceof AlreadyRecorded) {
+      return NextResponse.json(
+        { message: error.message, recordId: error.recordId },
+        { status: 409, headers: { "Idempotency-Replayed": "true" } },
+      );
+    }
     if (error instanceof WarehouseMismatchError || error instanceof InsufficientStockError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }

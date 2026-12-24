@@ -1,3 +1,4 @@
+import { checkWrite } from "@/server/store/writeId";
 import { validStockQuantity, quantityError } from "@/lib/stockQuantity";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
@@ -53,6 +54,7 @@ export { weightedAverageCost } from "@/server/store/inventoryCost";
 // quân, TẤT CẢ bên trong 1 db.transaction với `.for("update")` trên dòng sản phẩm — 2 phiếu
 // ghi cùng lúc cho cùng sản phẩm phải xếp hàng, không đọc cùng một `stock` cũ rồi cùng ghi đè.
 export async function createTransaction(input: {
+  writeId?: string;
   expectedWarehouseId: string;
   productId: string;
   type: TransactionType;
@@ -78,6 +80,7 @@ export async function createTransaction(input: {
   }
 
   return db.transaction(async (tx) => {
+    if (input.writeId) await checkWrite(tx, inventoryTransactions, input.writeId);
     const [product] = await tx
       .select()
       .from(products)
@@ -140,6 +143,7 @@ export async function createTransaction(input: {
     const [created] = await tx
       .insert(inventoryTransactions)
       .values({
+        id: input.writeId,
         productId: input.productId,
         type: input.type,
         quantity: delta,

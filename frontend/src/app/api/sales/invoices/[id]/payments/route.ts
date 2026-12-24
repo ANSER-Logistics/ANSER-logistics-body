@@ -1,3 +1,4 @@
+import { AlreadyRecorded, writeId } from "@/server/store/writeId";
 import { NextResponse } from "next/server";
 import { dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { requireSessionUser } from "@/server/session";
@@ -35,8 +36,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     paidAt = body.paidDate === homNay ? undefined : ngay;
   }
 
+  const operation = writeId(request.headers.get("Idempotency-Key"), user.id, "payment:" + id.toLowerCase());
+  if (operation === null) {
+    return NextResponse.json({ message: "Mã thao tác không hợp lệ." }, { status: 400 });
+  }
+
   try {
     const kq = await addPayment({
+      writeId: operation,
       invoiceId: id,
       amount: body.amount,
       method,
@@ -46,6 +53,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     return NextResponse.json(kq, { status: 201 });
   } catch (error) {
+    if (error instanceof AlreadyRecorded) {
+      return NextResponse.json(
+        { message: error.message, recordId: error.recordId },
+        { status: 409, headers: { "Idempotency-Replayed": "true" } },
+      );
+    }
     if (error instanceof InvoiceNotFoundError) {
       return NextResponse.json({ message: error.message }, { status: 404 });
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { createSender } from "@/lib/createSender";
 import { FormEvent, useState } from "react";
 import { ngayCuaVN } from "@/lib/ngayVN";
 import type { InvoiceDetail } from "@/server/store/history";
@@ -29,17 +30,19 @@ export default function ThanhToanHoaDon({
   const [loi, setLoi] = useState<string | null>(null);
   const [dangGhi, setDangGhi] = useState(false);
 
+  const [send] = useState(createSender);
+
   async function gui(duong: string, method: string, than: unknown) {
     setDangGhi(true);
     setLoi(null);
     try {
-      const r = await fetch(duong, {
+      const { response: r, recorded } = await send(duong, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(than),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) {
+      if (!recorded) {
         setLoi(d.message ?? `Lỗi ${r.status}`);
         return false;
       }
