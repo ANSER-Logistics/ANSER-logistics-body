@@ -147,6 +147,7 @@ export function KhungTaiFile({
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <input
           type="file"
+          disabled={busy}
           accept={accept}
           onChange={(e) => onChon(e.target.files?.[0] ?? null)}
           className="block w-full max-w-sm text-xs text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-zinc-200 hover:file:bg-white/[0.12]"

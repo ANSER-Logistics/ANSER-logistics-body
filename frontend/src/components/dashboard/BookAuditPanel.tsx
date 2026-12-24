@@ -102,7 +102,11 @@ export default function BookAuditPanel() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            disabled={busy}
+            onClick={() => {
+              setTab(id);
+              setLoi(null);
+            }}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               tab === id ? "bg-white/[0.10] text-white" : "text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-300"
             }`}
@@ -137,7 +141,12 @@ export default function BookAuditPanel() {
                   <input
                     type="file"
                     accept=".xlsx,.xls"
-                    onChange={(e) => set(e.target.files?.[0] ?? null)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      set(e.target.files?.[0] ?? null);
+                      setDiff(null);
+                      setLoi(null);
+                    }}
                     className="mt-1.5 block w-full text-xs text-zinc-400 file:mr-3 file:rounded-lg file:border-0 file:bg-white/[0.08] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-zinc-200 hover:file:bg-white/[0.12]"
                   />
                   {f ? <span className="mt-1 block truncate text-[11px] text-zinc-600">{f.name}</span> : null}
@@ -206,7 +215,11 @@ export default function BookAuditPanel() {
             nhan="Danh sách hàng hóa, dịch vụ"
             goiY="Xuất từ MISA: Danh mục → Vật tư hàng hóa → Xuất khẩu Excel. Cần có cột 'Giảm 2% thuế suất thuế GTGT'."
             file={fThue}
-            onChon={setFThue}
+            onChon={(file) => {
+              setFThue(file);
+              setThue(null);
+              setLoi(null);
+            }}
             onChay={soatThue}
             busy={busy}
             nhanNut="Soát thuế suất"

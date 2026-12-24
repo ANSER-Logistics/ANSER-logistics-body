@@ -432,14 +432,29 @@ export async function askBrain(
   }
 
   const deadline = Date.now() + timeoutMs("chat");
+  let failures = 0;
   for (let attempt = 0; ; attempt++) {
     await sleep(POLL_DELAYS_MS[Math.min(attempt, POLL_DELAYS_MS.length - 1)]);
 
-    const task = await callBrain<TaskState>(`/api/v1/task/${accepted.task_id}`, "health", {
-      method: "GET",
-      identity,
-    });
+    let task: TaskState;
+    try {
+      task = await callBrain<TaskState>(`/api/v1/task/${accepted.task_id}`, "health", {
+        method: "GET",
+        identity,
+      });
 
+      failures = 0;
+    } catch (error) {
+      // Chỉ thử lại GET của cùng tác vụ. Gửi lại POST có thể tạo hai câu trả lời.
+      if (
+        error instanceof BrainError &&
+        (error.kind === "unreachable" || error.kind === "timeout") &&
+        ++failures <= 2 &&
+        Date.now() + POLL_DELAYS_MS[Math.min(attempt + 1, POLL_DELAYS_MS.length - 1)] < deadline
+      )
+        continue;
+      throw error;
+    }
     if (task.status === "completed") {
       const result = (task.result ?? {}) as Partial<BrainChatResponse>;
       // Câu trả lời rỗng là BẤT THƯỜNG, không phải "không có gì để nói".

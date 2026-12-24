@@ -47,6 +47,7 @@ export default function BrainProfitPanel() {
 
   async function load(g: string) {
     setBusy(true);
+    setData(null);
     setError(null);
     try {
       const res = await fetch(`/api/ai/report?granularity=${g}&months=12`, { cache: "no-store" });
@@ -81,6 +82,7 @@ export default function BrainProfitPanel() {
         </div>
         <div className="flex items-center gap-2">
           <select
+            disabled={busy}
             value={granularity}
             onChange={(e) => {
               setGranularity(e.target.value);

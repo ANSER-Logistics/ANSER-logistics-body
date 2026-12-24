@@ -120,10 +120,14 @@ export default function ObligationsPanel() {
   const [loi, setLoi] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [moHoSo, setMoHoSo] = useState(false);
+  const [invalid, setInvalid] = useState<Record<number, string>>({});
+  const hasError = Object.keys(invalid).length > 0;
   const [soNgay, setSoNgay] = useState(60);
 
   const tinh = useCallback(async (h: BrainObligationProfile, n: number) => {
     setBusy(true);
+    setData(null);
+    setLoi(null);
     try {
       const r = await fetch("/api/ai/obligations", {
         method: "POST",
@@ -165,7 +169,7 @@ export default function ObligationsPanel() {
   }, [tinh]);
 
   const luuVaTinh = (n: number) => {
-    if (!hoSo) return;
+    if (!hoSo || hasError || busy) return;
     try {
       window.localStorage.setItem(KHOA_NHO, JSON.stringify(locKhoa(hoSo)));
     } catch {
@@ -180,6 +184,7 @@ export default function ObligationsPanel() {
     } catch {
       // Không xoá được ở bộ nhớ trình duyệt thì vẫn bỏ hồ sơ đang mở.
     }
+    setInvalid({});
     setHoSo({});
     setMoHoSo(true);
     tinh({}, soNgay);
@@ -194,6 +199,7 @@ export default function ObligationsPanel() {
         <button
           type="button"
           onClick={() => setMoHoSo((v) => !v)}
+          disabled={hasError}
           aria-expanded={moHoSo}
           className="text-sm font-semibold text-zinc-100"
         >
@@ -204,11 +210,13 @@ export default function ObligationsPanel() {
         </p>
         {moHoSo && hoSo ? (
           <div className="mt-4 space-y-4">
-            <HoSoNghiaVu hoSo={hoSo} doi={setHoSo} />
+            <fieldset disabled={busy}>
+              <HoSoNghiaVu hoSo={hoSo} doi={setHoSo} invalid={invalid} setInvalid={setInvalid} />
+            </fieldset>
             <button
               type="button"
               onClick={() => luuVaTinh(soNgay)}
-              disabled={busy}
+              disabled={busy || hasError}
               className="rounded-lg bg-gradient-to-r from-violet-600 to-sky-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
               {busy ? "Đang tính…" : "Lưu và tính lại"}
@@ -229,6 +237,7 @@ export default function ObligationsPanel() {
         Xem trước
         <select
           className="rounded-lg border border-white/[0.1] bg-black/30 px-2 py-1 text-zinc-100"
+          disabled={busy || hasError || !hoSo}
           value={soNgay}
           onChange={(e) => {
             const n = Number(e.target.value);

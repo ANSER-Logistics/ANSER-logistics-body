@@ -33,11 +33,22 @@ const GIAY_XE = [
   ["bao_hiem_het_han", "Bảo hiểm hết hạn"],
 ] as const;
 
+export function parseAsset(raw: string) {
+  if (raw === "") return null;
+  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw)) return undefined;
+  const value = Number(raw.replaceAll(".", ""));
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
 export default function HoSoNghiaVu({
   hoSo,
   doi,
+  invalid,
+  setInvalid,
 }: {
   hoSo: BrainObligationProfile;
+  invalid: Record<number, string>;
+  setInvalid: (next: Record<number, string>) => void;
   doi: (moi: BrainObligationProfile) => void;
 }) {
   const dat = (them: Partial<BrainObligationProfile>) => doi({ ...hoSo, ...them });
@@ -45,8 +56,15 @@ export default function HoSoNghiaVu({
   const taiSan = (nam: number) => hoSo.tong_tai_san?.find((x) => x.nam === nam)?.so_tien ?? "";
   const datTaiSan = (nam: number, chu: string) => {
     const khac = (hoSo.tong_tai_san ?? []).filter((x) => x.nam !== nam);
-    const so = Number(chu);
-    dat({ tong_tai_san: chu && Number.isSafeInteger(so) && so >= 0 ? [...khac, { nam, so_tien: so }] : khac });
+    const so = parseAsset(chu);
+    if (so === undefined) {
+      setInvalid({ ...invalid, [nam]: chu });
+      return;
+    }
+    const next = { ...invalid };
+    delete next[nam];
+    setInvalid(next);
+    dat({ tong_tai_san: so !== null ? [...khac, { nam, so_tien: so }] : khac });
   };
 
   return (
@@ -127,9 +145,11 @@ export default function HoSoNghiaVu({
             <input
               inputMode="numeric"
               className={O_NHAP}
-              value={taiSan(nam)}
-              onChange={(e) => datTaiSan(nam, e.target.value.replace(/\D/g, ""))}
+              aria-invalid={nam in invalid}
+              value={invalid[nam] ?? taiSan(nam)}
+              onChange={(e) => datTaiSan(nam, e.target.value)}
             />
+            {nam in invalid && <span role="alert">Nhập số nguyên không âm, ví dụ 500.000.000.</span>}
           </label>
         ))}
       </div>
