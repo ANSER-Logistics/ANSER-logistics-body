@@ -1,6 +1,7 @@
+import { normalizeIdentifier } from "@/lib/normalizeIdentifier";
 import { NextResponse } from "next/server";
 import { requireAdminUser, requireSessionUser } from "@/server/session";
-import { createWarehouse, listWarehouses } from "@/server/store/warehouses";
+import { createWarehouse, listWarehouses, WarehouseNameTakenError } from "@/server/store/warehouses";
 
 export async function GET() {
   const { response } = await requireSessionUser();
@@ -14,7 +15,8 @@ export async function POST(request: Request) {
   const { response } = await requireAdminUser();
   if (response) return response;
 
-  const { name } = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => null);
+  const name = typeof body?.name === "string" ? normalizeIdentifier(body.name) : "";
 
   if (!name) {
     return NextResponse.json({ message: "Thiếu tên kho." }, { status: 400 });
@@ -23,7 +25,9 @@ export async function POST(request: Request) {
   try {
     const warehouse = await createWarehouse(name);
     return NextResponse.json({ warehouse }, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof WarehouseNameTakenError))
+      return NextResponse.json({ message: "Không tạo được kho." }, { status: 500 });
     return NextResponse.json({ message: "Tên kho đã tồn tại." }, { status: 409 });
   }
 }
