@@ -199,3 +199,36 @@ describe("runStartupSeed", () => {
     });
   });
 });
+
+it("lỗi ở phiếu thứ ba thì hoàn tác toàn bộ, chạy lại tạo đủ dữ liệu", async () => {
+  const { client } = await import("@test/db");
+  await client.exec(
+    "CREATE FUNCTION stop_seed() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT count(*) FROM inventory_transactions)=2 THEN RAISE EXCEPTION 'stop'; END IF; RETURN NEW; END $$; CREATE TRIGGER stop_seed BEFORE INSERT ON inventory_transactions FOR EACH ROW EXECUTE FUNCTION stop_seed()",
+  );
+  try {
+    await expect(runStartupSeed()).rejects.toThrow();
+    expect(Object.values(await tableCounts()).every((n) => n === 0)).toBe(true);
+  } finally {
+    await client.exec("DROP TRIGGER stop_seed ON inventory_transactions; DROP FUNCTION stop_seed()");
+  }
+  await runStartupSeed();
+  expect(await tableCounts()).toMatchObject({
+    products: 5,
+    inventoryTransactions: 4,
+    automationRules: 1,
+    companySettings: 1,
+  });
+});
+
+// PGlite xếp hàng truy vấn. Kiểm tra tranh chấp khóa cần hai kết nối PostgreSQL riêng.
+it("hai lần khởi động cùng lúc chỉ tạo một bộ dữ liệu", async () => {
+  await Promise.all([runStartupSeed(), runStartupSeed()]);
+  expect(await tableCounts()).toMatchObject({
+    users: 1,
+    warehouses: 1,
+    products: 5,
+    inventoryTransactions: 4,
+    automationRules: 1,
+    companySettings: 1,
+  });
+});

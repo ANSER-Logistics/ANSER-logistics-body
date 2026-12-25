@@ -3,8 +3,8 @@ import { desc, eq, sql, and, type SQL } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { companySettings } from "@/server/db/schema";
 
-export async function ensureCompanySettingsRow() {
-  return db.transaction(async (tx) => {
+export async function ensureCompanySettingsRow(writer: Pick<typeof db, "transaction"> = db) {
+  return writer.transaction(async (tx) => {
     // Khoá cả lúc bảng trống: khoá dòng không giúp khi chưa có dòng nào.
     await tx.execute(sql`LOCK TABLE company_settings IN SHARE ROW EXCLUSIVE MODE`);
     const [current] = await tx

@@ -61,11 +61,11 @@ export async function getOrCreateCategoryByName(
   throw new Error(`Không thể tạo hoặc tìm danh mục: ${normalized}`);
 }
 
-export async function seedCategories(): Promise<Category[]> {
-  const existing = await listCategories();
+export async function seedCategories(writer: Pick<typeof db, "select" | "insert"> = db): Promise<Category[]> {
+  const existing = await listCategories(writer);
   if (existing.length > 0) return existing;
 
-  const inserted = await db
+  const inserted = await writer
     .insert(categories)
     .values(DEFAULT_CATEGORIES.map((name) => ({ name })))
     .returning();
