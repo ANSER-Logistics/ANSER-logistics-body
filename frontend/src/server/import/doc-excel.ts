@@ -285,6 +285,8 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
 
   const o = (r: unknown[], t: string) => (cot[t] === undefined ? undefined : r[cot[t]]);
   const dong: DongDoc[] = [];
+  const columns = Object.values(cot);
+  const numeric = (loai === "hang_hoa" ? ["stock", "giaTriTon"] : ["openingDebt"]).filter((t) => cot[t] !== undefined);
 
   for (let i = td.i + 1; i < rows.length; i++) {
     const r = rows[i];
@@ -309,6 +311,12 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
 
     const d: DongDoc = { dongExcel: i + 1, code, name, loi: [], canhBao: [] };
 
+    // So đủ các cột đã nhận diện để không bỏ khách chỉ vì tên giống một nhãn.
+    if (columns.every((j) => chuan(chuoi(r[j])) === chuan(chuoi(rows[td.i][j])))) {
+      d.boQua = "tiêu đề lặp";
+      dong.push(d);
+      continue;
+    }
     // Dòng "Tổng cộng" ở cuối bản xuất MISA: không mã, không tên, nhưng CÓ số.
     // Bản đầu tính nó là "thiếu mã" và đẩy vào danh sách lỗi — một lỗi giả,
     // xuất hiện ở CẢ BA file (đo 23/08/2026), tức mỗi lần nhập người dùng đều
@@ -317,11 +325,25 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
     // Nhận theo NHÃN dòng tổng ("Tổng", "Tổng cộng", "Cộng", "Tổng cộng: …"), KHÔNG
     // theo tiền tố "tong": "Tổng công ty Xăng dầu" thiếu mã là khách hàng thật bị
     // thiếu mã — phải báo lỗi để người sửa, không được lặng lẽ bỏ qua.
+    // Nhãn tổng nằm trong cột mã có thể là mã thật. Báo dòng mơ hồ
+    // thay vì âm thầm bỏ qua. Giữ mã không dấu như CONG và TONG.
+    const label = code.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+    if (/^(tổng|cộng|tổng cộng|tổng số|tổng phụ)\s*([:(].*)?$/.test(label)) {
+      d.loi.push("cột mã chứa nhãn tổng, hãy kiểm tra và tách dòng tổng khỏi dữ liệu");
+      dong.push(d);
+      continue;
+    }
     const laTong = !code && (!name || LA_DONG_TONG.test(chuan(name)));
     if (laTong) {
       d.boQua = "dòng tổng cộng / không có mã";
       dong.push(d);
       continue;
+    }
+    // ExcelJS trả giá trị của ô đầu cho cả vùng gộp. Chặn cả ô đầu,
+    // kể cả khi vùng gộp nằm ngang giữa số lượng và giá trị.
+    for (const key of numeric) {
+      const cell = ws.getCell(i + 1, cot[key] + 1);
+      if (cell.isMerged) d.loi.push("ô " + cell.address + " nằm trong vùng gộp, hãy tách ô và kiểm tra từng dòng");
     }
     if (maMoHo) d.loi.push("Không đọc chắc chắn được mã dạng số. Hãy lưu mã dưới dạng văn bản.");
     if (!code) d.loi.push("thiếu mã");
