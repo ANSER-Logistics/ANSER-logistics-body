@@ -11,8 +11,11 @@ export type Role = (typeof ROLES)[number];
 // nhân sự của họ ở cấp "staff" qua trang Nhân sự (không tạo/thăng cấp lên admin được từ UI/API).
 export const ASSIGNABLE_ROLES = ["staff"] as const;
 
-export async function findUserByEmail(email: string): Promise<User | undefined> {
-  const rows = await db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
+export async function findUserByEmail(
+  email: string,
+  reader: Pick<typeof db, "select"> = db,
+): Promise<User | undefined> {
+  const rows = await reader.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
   return rows[0];
 }
 
@@ -89,16 +92,19 @@ export async function countAdmins() {
   return rows.length;
 }
 
-export async function createUser(input: {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone?: string;
-  passwordHash: string;
-  role?: Role;
-  employeeId?: string;
-}): Promise<User> {
-  const rows = await db
+export async function createUser(
+  input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    passwordHash: string;
+    role?: Role;
+    employeeId?: string;
+  },
+  writer: Pick<typeof db, "insert"> = db,
+): Promise<User> {
+  const rows = await writer
     .insert(users)
     .values({
       firstName: input.firstName,
@@ -120,19 +126,22 @@ export function toPublicUser(user: User) {
 
 export { DEMO_ACCOUNT } from "@/server/demo";
 
-export async function seedDemoUser() {
-  const existing = await findUserByEmail(DEMO_ACCOUNT.email);
+export async function seedDemoUser(writer: Pick<typeof db, "select" | "insert" | "update"> = db) {
+  const existing = await findUserByEmail(DEMO_ACCOUNT.email, writer);
   if (existing) {
     // Tài khoản demo là tài khoản duy nhất từng tồn tại trước khi có phân quyền — luôn phải là
     // admin, không thì không ai quản lý được Nhân sự sau khi nâng cấp.
-    if (existing.role !== "admin") await updateUser(existing.id, { role: "admin" });
+    if (existing.role !== "admin") await writer.update(users).set({ role: "admin" }).where(eq(users.id, existing.id));
     return;
   }
-  await createUser({
-    firstName: DEMO_ACCOUNT.firstName,
-    lastName: DEMO_ACCOUNT.lastName,
-    email: DEMO_ACCOUNT.email,
-    passwordHash: bcrypt.hashSync(DEMO_ACCOUNT.password, 10),
-    role: "admin",
-  });
+  await createUser(
+    {
+      firstName: DEMO_ACCOUNT.firstName,
+      lastName: DEMO_ACCOUNT.lastName,
+      email: DEMO_ACCOUNT.email,
+      passwordHash: bcrypt.hashSync(DEMO_ACCOUNT.password, 10),
+      role: "admin",
+    },
+    writer,
+  );
 }
