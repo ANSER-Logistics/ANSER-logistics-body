@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { duLieuBieuMau, YeuCauKhongHopLe, type YeuCauBieuMau } from "@/server/bieuMau";
+import { BaoGiaDaDoi, duLieuBieuMau, YeuCauKhongHopLe, type YeuCauBieuMau } from "@/server/bieuMau";
 import { brainErrorToHttp, renderDocument } from "@/server/brain";
 import { getSessionUser } from "@/server/session";
 
@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   try {
     return NextResponse.json(await renderDocument(await duLieuBieuMau(body)));
   } catch (error) {
+    if (error instanceof BaoGiaDaDoi) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof YeuCauKhongHopLe) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
