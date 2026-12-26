@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import type { HealthReportResult } from "@/lib/healthReport";
 
 // Client gọi ANSER Brain (service AI Python, repo AI_ANSER).
 //
@@ -570,11 +571,20 @@ export async function auditInventory(req: {
  * KHÔNG đặt Content-Type: fetch phải tự sinh boundary. Đặt tay là hỏng — server
  * không tách được các phần và báo "thiếu file", một lỗi rất khó đoán ra.
  */
-async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vision" = "upload"): Promise<T> {
+async function uploadToBrain<T>(
+  path: string,
+  form: FormData,
+  op: "upload" | "vision" = "upload",
+  identity?: BrainIdentity,
+): Promise<T> {
   const url = brainUrl(path);
   const headers: Record<string, string> = {};
   const token = process.env.BRAIN_API_TOKEN;
   if (token) headers["X-API-Token"] = token;
+  if (identity) {
+    headers["X-User-Id"] = identity.userId;
+    headers["X-Store-Id"] = identity.warehouseId;
+  }
 
   let response: Response;
   try {
@@ -860,6 +870,38 @@ export async function importInventoryFile(file: File, opts: { sheet?: string } =
   form.append("file", file, file.name);
   if (opts.sheet) form.append("sheet", opts.sheet);
   return uploadToBrain<BrainInventoryImport>("/tools/inventory-import", form);
+}
+
+// ---------------------------------------------------------------------------
+// Khám sổ kho chạy nền (Body#267, Brain#408): nộp tệp Excel, hỏi kết quả sau.
+// Brain giữ kết quả theo (khoá, người dùng, cửa hàng), nên hai lượt gọi phải cùng danh tính.
+// ---------------------------------------------------------------------------
+
+export type BrainHealthReportAccepted = { task_id: string; poll_after_s: number; expires_after_s: number };
+
+export type BrainHealthReportState =
+  | { status: "running" }
+  | { status: "completed"; result: HealthReportResult }
+  | { status: "failed"; error?: string; error_status?: number };
+
+export async function startHealthReport(form: FormData, identity: BrainIdentity): Promise<BrainHealthReportAccepted> {
+  const accepted = await uploadToBrain<BrainHealthReportAccepted>(
+    "/api/v1/health-report/jobs/files",
+    form,
+    "upload",
+    identity,
+  );
+  if (!accepted?.task_id) {
+    throw new BrainError("bad_response", "Brain không trả về task_id cho báo cáo khám sổ.");
+  }
+  return accepted;
+}
+
+export async function getHealthReport(taskId: string, identity: BrainIdentity): Promise<BrainHealthReportState> {
+  return callBrain<BrainHealthReportState>(`/api/v1/health-report/jobs/${encodeURIComponent(taskId)}`, "tool", {
+    method: "GET",
+    identity,
+  });
 }
 
 // ---------------------------------------------------------------------------

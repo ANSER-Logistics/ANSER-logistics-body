@@ -31,6 +31,7 @@ const navItems = [
   { label: "Dòng tiền", icon: ChartIcon, href: "/dashboard/cashflow" },
   { label: "So giá nhà xe", icon: ChartIcon, href: "/dashboard/freight-rates" },
   { label: "Cảnh báo sổ sách", icon: AlertTriangleIcon, href: "/dashboard/audit" },
+  { label: "Khám sổ kho", icon: BookIcon, href: "/dashboard/health-report" },
   { label: "Tài liệu", icon: ReceiptIcon, href: "/dashboard/documents" },
   { label: "Hạn & văn bản", icon: BellIcon, href: "/dashboard/legal" },
   { label: "Báo cáo", icon: ChartIcon, href: "/dashboard/reports" },

@@ -4,7 +4,7 @@ vi.mock("@/server/db/client", () => import("@test/db"));
 
 import { db, resetDb } from "@test/db";
 import { warehouses } from "@/server/db/schema";
-import { createWarehouse, listWarehouses, updateWarehouse } from "@/server/store/warehouses";
+import { createWarehouse, firstWarehouse, listWarehouses, updateWarehouse } from "@/server/store/warehouses";
 
 beforeEach(resetDb);
 
@@ -51,5 +51,19 @@ describe("warehouses store", () => {
       name: "Kho Hà Nội",
     });
     expect(await updateWarehouse("00000000-0000-4000-8000-000000000000", {})).toBeUndefined();
+  });
+});
+
+describe("firstWarehouse", () => {
+  it("chưa có kho nào thì undefined", async () => {
+    expect(await firstWarehouse()).toBeUndefined();
+  });
+
+  it("lấy kho tạo sớm nhất, không theo tên", async () => {
+    await db.insert(warehouses).values([
+      { name: "Kho A tạo sau", createdAt: new Date("2026-02-01T00:00:00Z") },
+      { name: "Kho Z tạo trước", createdAt: new Date("2026-01-01T00:00:00Z") },
+    ]);
+    expect((await firstWarehouse())?.name).toBe("Kho Z tạo trước");
   });
 });

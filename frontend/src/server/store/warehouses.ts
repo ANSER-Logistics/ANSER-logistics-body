@@ -26,3 +26,13 @@ export async function updateWarehouse(id: string, patch: Partial<{ notificationE
   const [warehouse] = await db.update(warehouses).set(patch).where(eq(warehouses.id, id)).returning();
   return warehouse;
 }
+
+/** Kho tạo sớm nhất: danh tính ổn định cho việc không gắn với kho nào đang chọn (khám sổ kho). */
+export async function firstWarehouse(): Promise<Warehouse | undefined> {
+  const [warehouse] = await db
+    .select()
+    .from(warehouses)
+    .orderBy(asc(warehouses.createdAt), asc(warehouses.id))
+    .limit(1);
+  return warehouse;
+}
