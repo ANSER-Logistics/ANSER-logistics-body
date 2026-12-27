@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { brainErrorToHttp, buildReport } from "@/server/brain";
-import { collectSaleLines } from "@/server/brainReport";
+import { collectExpenseLines, collectSaleLines } from "@/server/brainReport";
 import { requireAdminUser } from "@/server/session";
 import { listWarehouses } from "@/server/store/warehouses";
 
@@ -43,8 +43,12 @@ export async function GET(request: Request) {
     );
   }
 
+  // Chi phí vận hành KHÔNG tách theo kho (luôn chung cho cả công ty, chốt với
+  // chú Quyết 23/12/2026) — khác doanh thu, nên không lọc theo warehouseIds.
+  const expenses = await collectExpenseLines(months);
+
   try {
-    const report = await buildReport({ granularity, sales: lines, periods_back: 4, top_n: 10 });
+    const report = await buildReport({ granularity, sales: lines, expenses, periods_back: 4, top_n: 10 });
     return NextResponse.json({
       report,
       source: {
@@ -54,6 +58,9 @@ export async function GET(request: Request) {
         // vẫn hơn để lọt một con số lãi trông rất chắc chắn.
         lines_with_cost: withCost,
         cost_coverage_pct: total ? Math.round((withCost / total) * 1000) / 10 : 0,
+        // 0 nghĩa là chưa ghi chi phí vận hành nào trong kỳ — lãi ròng Brain trả
+        // về khi đó bằng đúng lãi gộp, không phải Brain tính sai.
+        expense_lines: expenses.length,
       },
     });
   } catch (error) {

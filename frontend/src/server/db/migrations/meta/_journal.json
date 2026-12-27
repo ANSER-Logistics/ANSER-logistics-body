@@ -113,6 +113,13 @@
       "when": 1793597674880,
       "tag": "0015_restrict-roles-staff-admin",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797690323438,
+      "tag": "0016_operating-expenses",
+      "breakpoints": true
     }
   ]
 }
