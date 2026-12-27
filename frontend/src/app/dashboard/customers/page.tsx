@@ -1,5 +1,6 @@
 "use client";
 
+import DashboardDialog from "@/components/dashboard/DashboardDialog";
 import { useDirectory } from "@/app/dashboard/useDirectory";
 import { FormEvent, useState } from "react";
 import DienTuHoaDon from "@/components/dashboard/DienTuHoaDon";
@@ -222,11 +223,15 @@ export default function CustomersPage() {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <DashboardDialog titleId="customers0-title" busy={submitting} onDismiss={() => setModalOpen(false)}>
           <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold">{editingId ? "Sửa khách hàng" : "Thêm khách hàng"}</h2>
+              <h2 id="customers0-title" className="text-lg font-bold">
+                {editingId ? "Sửa khách hàng" : "Thêm khách hàng"}
+              </h2>
               <button
+                aria-label="Đóng"
+                type="button"
                 disabled={submitting}
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg p-1 text-zinc-400 hover:text-white"
@@ -242,8 +247,11 @@ export default function CustomersPage() {
                 <DienTuHoaDon dangCo={form} dien={(moi) => setForm((f) => ({ ...f, ...moi }))} />
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên khách hàng</label>
+                  <label htmlFor="customers-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Tên khách hàng
+                  </label>
                   <input
+                    id="customers-1"
                     required
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -275,16 +283,22 @@ export default function CustomersPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                    <label htmlFor="customers-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Số điện thoại
+                    </label>
                     <input
+                      id="customers-2"
                       value={form.phone}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                       className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                    <label htmlFor="customers-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Email
+                    </label>
                     <input
+                      id="customers-3"
                       type="email"
                       value={form.email}
                       onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -294,8 +308,11 @@ export default function CustomersPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Địa chỉ (tuỳ chọn)</label>
+                  <label htmlFor="customers-4" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Địa chỉ (tuỳ chọn)
+                  </label>
                   <input
+                    id="customers-4"
                     value={form.address}
                     onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -303,8 +320,11 @@ export default function CustomersPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú (tuỳ chọn)</label>
+                  <label htmlFor="customers-5" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Ghi chú (tuỳ chọn)
+                  </label>
                   <input
+                    id="customers-5"
                     value={form.note}
                     onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -321,7 +341,7 @@ export default function CustomersPage() {
               </fieldset>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

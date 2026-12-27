@@ -1,5 +1,6 @@
 "use client";
 
+import DashboardDialog from "@/components/dashboard/DashboardDialog";
 import { employeeLabels } from "@/lib/employeeLabels";
 import { profileChanges } from "@/lib/profileChanges";
 import { FormEvent, useRef, useCallback, useEffect, useState } from "react";
@@ -449,11 +450,23 @@ export default function StaffPage() {
       </div>
 
       {employeeModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <DashboardDialog
+          titleId="staff0-title"
+          busy={savingEmployee}
+          onDismiss={() => {
+            revision.current++;
+            setEmployeeModalOpen(false);
+          }}
+        >
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold">{editingEmployeeId ? "Sửa nhân viên" : "Thêm nhân viên"}</h2>
+              <h2 id="staff0-title" className="text-lg font-bold">
+                {editingEmployeeId ? "Sửa nhân viên" : "Thêm nhân viên"}
+              </h2>
               <button
+                disabled={savingEmployee}
+                aria-label="Đóng"
+                type="button"
                 onClick={() => {
                   revision.current++;
                   setEmployeeModalOpen(false);
@@ -470,8 +483,11 @@ export default function StaffPage() {
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên nhân viên</label>
+                <label htmlFor="staff-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Tên nhân viên
+                </label>
                 <input
+                  id="staff-1"
                   required
                   disabled={savingEmployee}
                   value={employeeForm.name}
@@ -482,8 +498,11 @@ export default function StaffPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Chức vụ</label>
+                  <label htmlFor="staff-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Chức vụ
+                  </label>
                   <input
+                    id="staff-2"
                     disabled={savingEmployee}
                     value={employeeForm.position}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, position: e.target.value }))}
@@ -492,8 +511,11 @@ export default function StaffPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ngày vào làm</label>
+                  <label htmlFor="staff-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Ngày vào làm
+                  </label>
                   <input
+                    id="staff-3"
                     type="date"
                     disabled={savingEmployee}
                     value={employeeForm.hireDate}
@@ -505,8 +527,11 @@ export default function StaffPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                  <label htmlFor="staff-4" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Số điện thoại
+                  </label>
                   <input
+                    id="staff-4"
                     disabled={savingEmployee}
                     value={employeeForm.phone}
                     onChange={(e) => setEmployeeForm((f) => ({ ...f, phone: e.target.value }))}
@@ -514,8 +539,11 @@ export default function StaffPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                  <label htmlFor="staff-5" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Email
+                  </label>
                   <input
+                    id="staff-5"
                     type="email"
                     disabled={savingEmployee}
                     value={employeeForm.email}
@@ -526,8 +554,11 @@ export default function StaffPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Kho phụ trách (tuỳ chọn)</label>
+                <label htmlFor="staff-6" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Kho phụ trách (tuỳ chọn)
+                </label>
                 <select
+                  id="staff-6"
                   disabled={savingEmployee}
                   value={employeeForm.warehouseId}
                   onChange={(e) => setEmployeeForm((f) => ({ ...f, warehouseId: e.target.value }))}
@@ -543,8 +574,11 @@ export default function StaffPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú</label>
+                <label htmlFor="staff-7" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Ghi chú
+                </label>
                 <input
+                  id="staff-7"
                   disabled={savingEmployee}
                   value={employeeForm.note}
                   onChange={(e) => setEmployeeForm((f) => ({ ...f, note: e.target.value }))}
@@ -561,15 +595,20 @@ export default function StaffPage() {
               </button>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
 
       {accountModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <DashboardDialog titleId="staff1-title" busy={savingAccount} onDismiss={() => setAccountModalOpen(false)}>
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Thêm tài khoản</h2>
+              <h2 id="staff1-title" className="text-lg font-bold">
+                Thêm tài khoản
+              </h2>
               <button
+                disabled={savingAccount}
+                aria-label="Đóng"
+                type="button"
                 onClick={() => setAccountModalOpen(false)}
                 className="rounded-lg p-1 text-zinc-400 hover:text-white"
               >
@@ -584,8 +623,11 @@ export default function StaffPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Họ</label>
+                  <label htmlFor="staff-8" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Họ
+                  </label>
                   <input
+                    id="staff-8"
                     required
                     value={accountForm.lastName}
                     onChange={(e) => setAccountForm((f) => ({ ...f, lastName: e.target.value }))}
@@ -593,8 +635,11 @@ export default function StaffPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên</label>
+                  <label htmlFor="staff-9" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Tên
+                  </label>
                   <input
+                    id="staff-9"
                     required
                     value={accountForm.firstName}
                     onChange={(e) => setAccountForm((f) => ({ ...f, firstName: e.target.value }))}
@@ -604,8 +649,11 @@ export default function StaffPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                <label htmlFor="staff-10" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Email
+                </label>
                 <input
+                  id="staff-10"
                   required
                   type="email"
                   value={accountForm.email}
@@ -616,16 +664,22 @@ export default function StaffPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                  <label htmlFor="staff-11" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Số điện thoại
+                  </label>
                   <input
+                    id="staff-11"
                     value={accountForm.phone}
                     onChange={(e) => setAccountForm((f) => ({ ...f, phone: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Mật khẩu</label>
+                  <label htmlFor="staff-12" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Mật khẩu
+                  </label>
                   <input
+                    id="staff-12"
                     required
                     type="password"
                     value={accountForm.password}
@@ -637,10 +691,11 @@ export default function StaffPage() {
 
               <div className="grid grid-cols-1 gap-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  <label htmlFor="staff-13" className="mb-1.5 block text-xs font-semibold text-zinc-400">
                     Gắn với nhân viên (tuỳ chọn)
                   </label>
                   <select
+                    id="staff-13"
                     value={accountForm.employeeId}
                     onChange={(e) => setAccountForm((f) => ({ ...f, employeeId: e.target.value }))}
                     className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -664,7 +719,7 @@ export default function StaffPage() {
               </button>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );

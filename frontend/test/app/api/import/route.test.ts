@@ -200,3 +200,18 @@ it("không đoán mã khi mẫu số chứa tiền tố", async () => {
   expect(preview.tomTat.loi).toBe(1);
   expect(await db.select().from(products)).toHaveLength(0);
 });
+it("xem trước giữ đơn vị, giá trị gốc, số 0 và ô giá trị trống", async () => {
+  const file = await xlsx(
+    header,
+    ["A", "Dầu", "Lít", 3, 50000],
+    ["B", "Nước", "Lít", 0, 0],
+    ["C", "Trà", "Hộp", 1, null],
+  );
+  const preview = await (await post(file)).json();
+  expect(preview.themMoi).toMatchObject([
+    { unit: "Lít", stock: 3, giaTriTon: 50000 },
+    { stock: 0, giaTriTon: 0 },
+    { stock: 1 },
+  ]);
+  expect(preview.themMoi[2].giaTriTon).toBeUndefined();
+});

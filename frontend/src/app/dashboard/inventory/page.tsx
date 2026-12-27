@@ -1,5 +1,6 @@
 "use client";
 
+import DashboardDialog from "@/components/dashboard/DashboardDialog";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "@/components/dashboard/icons";
 import InventoryAuditPanel from "@/components/dashboard/InventoryAuditPanel";
@@ -329,10 +330,19 @@ export default function InventoryPage() {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <DashboardDialog
+          titleId="inventory-title"
+          busy={submitting}
+          onDismiss={() => {
+            setForm({ ...emptyForm, productId: products[0]?.id ?? "" });
+            setModalOpen(false);
+          }}
+        >
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Tạo phiếu</h2>
+              <h2 id="inventory-title" className="text-lg font-bold">
+                Tạo phiếu
+              </h2>
               <button
                 disabled={submitting}
                 aria-label="Đóng phiếu"
@@ -373,8 +383,11 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Sản phẩm</label>
+                <label htmlFor="inventory-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Sản phẩm
+                </label>
                 <select
+                  id="inventory-1"
                   required
                   value={form.productId}
                   onChange={(e) => setForm({ ...emptyForm, type: form.type, productId: e.target.value })}
@@ -389,8 +402,11 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số lượng</label>
+                <label htmlFor="inventory-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Số lượng
+                </label>
                 <input
+                  id="inventory-2"
                   required
                   type="number"
                   min={0.001}
@@ -404,10 +420,11 @@ export default function InventoryPage() {
 
               {form.type === "import" && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  <label htmlFor="inventory-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
                     Đơn giá nhập (VND/đơn vị) — tuỳ chọn
                   </label>
                   <input
+                    id="inventory-3"
                     type="number"
                     min={0}
                     step={1}
@@ -424,10 +441,11 @@ export default function InventoryPage() {
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                <label htmlFor="inventory-4" className="mb-1.5 block text-xs font-semibold text-zinc-400">
                   {form.type === "import" ? "Nhà cung cấp" : "Khách hàng"} (tuỳ chọn)
                 </label>
                 <input
+                  id="inventory-4"
                   value={form.counterparty}
                   onChange={(e) => setForm((f) => ({ ...f, counterparty: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -435,8 +453,11 @@ export default function InventoryPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú (tuỳ chọn)</label>
+                <label htmlFor="inventory-5" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Ghi chú (tuỳ chọn)
+                </label>
                 <input
+                  id="inventory-5"
                   value={form.note}
                   onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -452,7 +473,7 @@ export default function InventoryPage() {
               </button>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );
