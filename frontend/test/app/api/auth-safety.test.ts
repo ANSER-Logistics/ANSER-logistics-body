@@ -182,3 +182,24 @@ it("từ chối thiếu dữ liệu đối chiếu và cho phép đổi cùng tr
   );
   expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
 });
+it.each([0, 4, 10])("giới hạn sau 10 lượt, trong đó %i lượt sai", async (failures) => {
+  const email = "quota" + failures + "@test.invalid";
+  await login("staff", email);
+  const send = (ok: boolean) => signIn(req({ email, password: ok ? "old-test-password" : "wrong" }));
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  try {
+    for (let i = 0; i < 10; i++) expect((await send(i >= failures)).status).toBe(i >= failures ? 200 : 401);
+    const start = Date.now();
+    clock.mockReturnValue(start + 880000);
+    const res = await send(true);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("20");
+    const { message } = await res.json();
+    expect(message).toContain("20 giây");
+    expect(message.includes("sai")).toBe(failures === 10);
+    clock.mockReturnValue(start + 900000);
+    expect((await send(true)).status).toBe(200);
+  } finally {
+    clock.mockRestore();
+  }
+});
