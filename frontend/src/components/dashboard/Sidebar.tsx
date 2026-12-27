@@ -50,13 +50,41 @@ const CHI_QUAN_TRI = new Set([
   "/dashboard/settings",
 ]);
 
-export default function Sidebar({ laAdmin = false, demo = false }: { laAdmin?: boolean; demo?: boolean }) {
+export default function Sidebar({
+  laAdmin = false,
+  demo = false,
+  onClose,
+}: {
+  laAdmin?: boolean;
+  demo?: boolean;
+  onClose?: () => void;
+}) {
   const pathname = usePathname();
   const muc = navItems.filter((item) => laAdmin || !item.href || !CHI_QUAN_TRI.has(item.href));
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-white/[0.02] p-4 sm:flex">
-      <Link href="/" className="mb-8 flex items-center gap-2 px-2 text-lg font-extrabold tracking-tight">
+    <aside
+      className={
+        onClose
+          ? "flex min-h-full flex-col p-4"
+          : "hidden w-64 shrink-0 flex-col border-r border-white/[0.08] bg-white/[0.02] p-4 sm:flex"
+      }
+    >
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Đóng menu"
+          className="absolute right-3 top-2 h-11 w-11 rounded-xl text-2xl hover:bg-white/10"
+        >
+          ×
+        </button>
+      )}
+      <Link
+        onNavigate={onClose}
+        href="/"
+        className="mb-8 flex items-center gap-2 px-2 text-lg font-extrabold tracking-tight"
+      >
         <span className="bg-gradient-to-br from-emerald-400 to-teal-300 bg-clip-text text-transparent">▲</span>
         ANSER
       </Link>
@@ -80,6 +108,7 @@ export default function Sidebar({ laAdmin = false, demo = false }: { laAdmin?: b
             <Link
               key={item.label}
               href={item.href}
+              onNavigate={onClose}
               className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                 active
                   ? "bg-gradient-to-r from-violet-600/20 to-sky-500/10 text-white"
