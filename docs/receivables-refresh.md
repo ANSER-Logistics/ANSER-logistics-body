@@ -17,3 +17,4 @@ Mỗi lần tải báo cáo doanh thu hoặc bảng công nợ dùng dữ liệu
 
 - Nếu vừa bán thêm 100.000đ giữa hai truy vấn, cả tổng doanh thu và số theo kho cùng giữ giá trị cũ. Tải lại để thấy khoản bán mới.
 - Nếu vừa bỏ hạn thanh toán, hoá đơn vẫn thuộc nhóm có hạn trong lần tải đang chạy. Lần tải sau chuyển hoá đơn sang nhóm chưa có hạn.
+- Nếu tải báo cáo qua nửa đêm, tổng doanh thu, số theo kho và hai biểu đồ vẫn dùng chung kỳ 7 ngày. Ví dụ, kỳ 25–31/12 chuyển sang 26/12–01/01 khi tải lại sau giao thừa.
