@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   }
   if (total === 0) return bad("Chưa chọn tệp nào.");
   if (total > MAX_TOTAL_BYTES) {
-    return bad(`Các tệp nặng tổng cộng ${megabytes(total)} MB, tối đa 5 MB. Bỏ bớt tệp rồi lập lại.`, 413);
+    return bad(`Các tệp nặng tổng cộng ${megabytes(total)} MB, tối đa 4 MB. Bỏ bớt tệp rồi lập lại.`, 413);
   }
 
   for (const [field, limit] of Object.entries(TEXT_LIMITS)) {

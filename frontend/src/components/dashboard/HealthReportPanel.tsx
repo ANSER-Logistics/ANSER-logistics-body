@@ -90,7 +90,7 @@ export default function HealthReportPanel() {
 
   async function submit(chosen: ChosenFiles) {
     if (totalBytes(chosen) > MAX_TOTAL_BYTES) {
-      setError(`Các tệp nặng tổng cộng ${megabytes(totalBytes(chosen))} MB, tối đa 5 MB.`);
+      setError(`Các tệp nặng tổng cộng ${megabytes(totalBytes(chosen))} MB, tối đa 4 MB.`);
       return;
     }
     abort.current?.abort();
@@ -207,7 +207,7 @@ export default function HealthReportPanel() {
 
         {tooBig && (
           <p role="alert" className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-            Các tệp đang chọn nặng {megabytes(total)} MB, vượt giới hạn 5 MB. Bỏ bớt tệp rồi lập lại.
+            Các tệp đang chọn nặng {megabytes(total)} MB, vượt giới hạn 4 MB. Bỏ bớt tệp rồi lập lại.
           </p>
         )}
 

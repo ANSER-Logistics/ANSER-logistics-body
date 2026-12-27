@@ -114,7 +114,7 @@ describe("POST /api/ai/health-report", () => {
   it.each([
     ["không có tệp nào", {}, 400],
     [
-      "tổng quá 5 MB",
+      "tổng quá 4 MB",
       { inventory_file: xlsx("a.xlsx", 3 * 1024 * 1024), stock_count_file: xlsx("b.xlsx", 3 * 1024 * 1024) },
       413,
     ],

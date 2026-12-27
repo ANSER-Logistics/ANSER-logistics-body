@@ -3,7 +3,8 @@
  * và vòng chờ kết quả. Không đụng DOM hay DB để test được trong node.
  */
 
-export const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
+// Vercel từ chối thân yêu cầu trên 4,5 MB trước khi tới route, nên trần phải thấp hơn.
+export const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 
 /**
  * Tên phần multipart đúng theo hợp đồng Brain `/api/v1/health-report/jobs/files`.
