@@ -90,6 +90,11 @@ export default function StaffPage() {
   const [accountForm, setAccountForm] = useState<AccountForm>(emptyAccountForm);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [savingAccount, setSavingAccount] = useState(false);
+  const [passwordResetTarget, setPasswordResetTarget] = useState<AccountUser | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordResetError, setPasswordResetError] = useState<string | null>(null);
+  const [passwordResetSuccess, setPasswordResetSuccess] = useState<string | null>(null);
+  const [savingPasswordReset, setSavingPasswordReset] = useState(false);
 
   const [loadError, setLoadError] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -280,6 +285,45 @@ export default function StaffPage() {
     await load();
   }
 
+  function openPasswordReset(account: AccountUser) {
+    setPasswordResetTarget(account);
+    setNewPassword("");
+    setPasswordResetError(null);
+    setPasswordResetSuccess(null);
+  }
+
+  async function handlePasswordResetSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!passwordResetTarget) return;
+    if (newPassword.length < 6) {
+      setPasswordResetError("Mật khẩu phải có ít nhất 6 ký tự.");
+      return;
+    }
+
+    setSavingPasswordReset(true);
+    setPasswordResetError(null);
+    try {
+      const res = await fetch(`/api/users/${passwordResetTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPasswordResetError(data.message ?? "Không thể đặt lại mật khẩu.");
+        return;
+      }
+
+      setPasswordResetTarget(null);
+      setNewPassword("");
+      setPasswordResetSuccess("Đặt lại mật khẩu thành công.");
+    } catch {
+      setPasswordResetError("Không thể kết nối. Vui lòng thử lại.");
+    } finally {
+      setSavingPasswordReset(false);
+    }
+  }
+
   if (loading) {
     return <p className="text-sm text-zinc-500">Đang tải...</p>;
   }
@@ -392,6 +436,11 @@ export default function StaffPage() {
             Thêm tài khoản
           </button>
         </div>
+        {passwordResetSuccess && (
+          <p role="status" className="text-sm text-emerald-400">
+            {passwordResetSuccess}
+          </p>
+        )}
 
         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
           <div className="overflow-x-auto">
@@ -431,14 +480,26 @@ export default function StaffPage() {
                       )}
                     </td>
                     <td className="px-5 py-3">
-                      <button
-                        onClick={() => handleDeleteAccount(acc.id)}
-                        disabled={acc.id === currentUserId}
-                        className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
-                        title="Xoá"
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openPasswordReset(acc)}
+                          disabled={acc.id === currentUserId}
+                          className="rounded-lg px-2 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/10 disabled:cursor-not-allowed disabled:opacity-30"
+                          title="Đặt lại mật khẩu"
+                        >
+                          Đặt lại mật khẩu
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAccount(acc.id)}
+                          disabled={acc.id === currentUserId}
+                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
+                          title="Xoá"
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -661,6 +722,66 @@ export default function StaffPage() {
                 className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
               >
                 {savingAccount ? "Đang tạo..." : "Tạo tài khoản"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {passwordResetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="password-reset-title"
+            className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6"
+          >
+            <div className="mb-5 flex items-center justify-between">
+              <h2 id="password-reset-title" className="text-lg font-bold">
+                Đặt lại mật khẩu
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPasswordResetTarget(null)}
+                disabled={savingPasswordReset}
+                className="rounded-lg p-1 text-zinc-400 hover:text-white disabled:opacity-60"
+                aria-label="Đóng"
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mb-4 text-sm text-zinc-400">
+              Tài khoản: {passwordResetTarget.firstName} {passwordResetTarget.lastName}
+            </p>
+            <form onSubmit={handlePasswordResetSubmit} className="flex flex-col gap-4">
+              {passwordResetError && (
+                <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                  {passwordResetError}
+                </p>
+              )}
+              <div>
+                <label htmlFor="new-password" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Mật khẩu mới
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordResetError(null);
+                  }}
+                  className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingPasswordReset}
+                className="mt-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-black transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+              >
+                {savingPasswordReset ? "Đang lưu..." : "Lưu"}
               </button>
             </form>
           </div>

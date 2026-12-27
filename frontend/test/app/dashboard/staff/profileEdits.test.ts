@@ -167,8 +167,95 @@ async function staffSetup() {
   await mount(staff);
   return { emp, call };
 }
+type PasswordResetAccount = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  role: "staff" | "admin";
+  employeeId: string | null;
+};
+const accountForReset: PasswordResetAccount = {
+  id: "staff-1",
+  firstName: "Lan",
+  lastName: "Nguyen",
+  email: "lan@example.test",
+  phone: null,
+  role: "staff",
+  employeeId: null,
+};
+const currentAdmin: PasswordResetAccount = {
+  ...accountForReset,
+  id: "admin",
+  firstName: "Admin",
+  email: "admin@example.test",
+  role: "admin",
+};
+async function passwordResetSetup(
+  accounts: PasswordResetAccount[] = [accountForReset],
+  patchResponse = () => Response.json({ user: accounts[0] }),
+) {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") {
+      calls.push({ url, init });
+      return patchResponse();
+    }
+    if (url === "/api/employees") return Response.json({ employees: [] });
+    if (url === "/api/users") return Response.json({ users: accounts });
+    if (url === "/api/warehouses") return Response.json({ warehouses: [] });
+    return Response.json({ user: { id: "admin" } });
+  });
+  await mount(staff);
+  return calls;
+}
 const edit = () => find(staff(), (e) => e.props.title === "Sửa").props.onClick();
 const submit = () => find(staff(), (e) => e.type === "form").props.onSubmit({ preventDefault() {} });
+const openPasswordReset = () =>
+  find(staff(), (e) => e.type === "button" && e.props.title === "Đặt lại mật khẩu").props.onClick();
+const passwordInput = () => find(staff(), (e) => e.type === "input" && e.props.type === "password").props;
+const submitPasswordReset = () => find(staff(), (e) => e.type === "form").props.onSubmit({ preventDefault() {} });
+it("không gửi mật khẩu ngắn hơn 6 ký tự", async () => {
+  const calls = await passwordResetSetup();
+  openPasswordReset();
+  set(passwordInput(), "12345");
+  await submitPasswordReset();
+  expect(calls).toHaveLength(0);
+  expect(find(staff(), (e) => e.props.role === "alert").props.children).toBe("Mật khẩu phải có ít nhất 6 ký tự.");
+});
+it("đặt lại mật khẩu qua API rồi đóng form và báo thành công", async () => {
+  const calls = await passwordResetSetup();
+  openPasswordReset();
+  expect(find(staff(), (e) => e.props.title === "Đặt lại mật khẩu").props.disabled).toBe(false);
+  set(passwordInput(), "abc123");
+  await submitPasswordReset();
+  expect(calls).toHaveLength(1);
+  expect(calls[0].url).toBe("/api/users/staff-1");
+  expect(calls[0].init).toMatchObject({
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ newPassword: "abc123" }),
+  });
+  expect(() => find(staff(), (e) => e.type === "form")).toThrow();
+  expect(find(staff(), (e) => e.props.role === "status").props.children).toBe("Đặt lại mật khẩu thành công.");
+});
+it("hiển thị lỗi API và giữ form mở khi không đặt lại được", async () => {
+  await passwordResetSetup([accountForReset], () =>
+    Response.json({ message: "Chỉ được đặt lại mật khẩu cho nhân viên." }, { status: 403 }),
+  );
+  openPasswordReset();
+  set(passwordInput(), "abc123");
+  await submitPasswordReset();
+  expect(find(staff(), (e) => e.props.role === "alert").props.children).toBe(
+    "Chỉ được đặt lại mật khẩu cho nhân viên.",
+  );
+  expect(find(staff(), (e) => e.type === "form")).toBeTruthy();
+});
+it("vô hiệu hoá nút đặt lại mật khẩu cho tài khoản đang đăng nhập", async () => {
+  await passwordResetSetup([currentAdmin]);
+  expect(find(staff(), (e) => e.type === "button" && e.props.title === "Đặt lại mật khẩu").props.disabled).toBe(true);
+});
 it("sửa chức vụ giữ số điện thoại mới", async () => {
   const { emp, call } = await staffSetup();
   edit();
