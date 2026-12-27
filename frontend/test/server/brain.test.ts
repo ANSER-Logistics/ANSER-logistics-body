@@ -986,3 +986,9 @@ describe("ký HMAC-SHA256 ANSER-HMAC-V1 (#38)", () => {
     expect(new Set(sigs).size).toBe(3);
   });
 });
+it("dịch vụ chưa bật hướng dẫn liên hệ quản trị viên", async () => {
+  vi.stubEnv("BRAIN_URL", undefined);
+  const err = await caught(buildReport({ sales: [] }));
+  expect(err.message).toContain("quản trị viên");
+  expect(err.message).not.toContain("BRAIN_URL");
+});

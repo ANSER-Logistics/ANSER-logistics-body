@@ -140,7 +140,7 @@ export function isBrainConfigured(): boolean {
 function brainUrl(path: string): string {
   const base = process.env.BRAIN_URL;
   if (!base) {
-    throw new BrainError("not_configured", "Chưa cấu hình BRAIN_URL — Body không biết gọi Brain ở đâu.");
+    throw new BrainError("not_configured", "Dịch vụ AI chưa bật. Vui lòng liên hệ quản trị viên.");
   }
   return `${base.replace(/\/$/, "")}${path}`;
 }
