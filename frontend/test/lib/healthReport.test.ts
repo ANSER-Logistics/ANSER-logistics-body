@@ -90,19 +90,17 @@ describe("tệp", () => {
   const file = (name: string, size: number) => new File([new Uint8Array(size)], name);
 
   it("tổng dung lượng cộng mọi tệp đã chọn", () => {
-    expect(totalBytes({ inventory_file: file("a", 3), customers_file: file("b", 4) })).toBe(7);
+    expect(totalBytes({ inventory_file: file("a", 3), products_file: file("b", 4) })).toBe(7);
   });
 
   it("tệp không dùng được hiện theo tên tệp của người dùng", () => {
-    expect(unusedFiles({ customers_file: "Không đọc được." }, { customers_file: file("KH tháng 11.xlsx", 1) })).toEqual(
-      [
-        {
-          part: "customers_file",
-          label: "Danh sách khách hàng",
-          fileName: "KH tháng 11.xlsx",
-          reason: "Không đọc được.",
-        },
-      ],
-    );
+    expect(unusedFiles({ products_file: "Không đọc được." }, { products_file: file("DM tháng 11.xlsx", 1) })).toEqual([
+      {
+        part: "products_file",
+        label: "Danh mục hàng hoá",
+        fileName: "DM tháng 11.xlsx",
+        reason: "Không đọc được.",
+      },
+    ]);
   });
 });

@@ -73,6 +73,20 @@ describe("POST /api/ai/health-report", () => {
     expect(form.has("documents_until")).toBe(false);
   });
 
+  it("không chuyển tệp khách hàng, nhà cung cấp, công nợ sang Brain", async () => {
+    fetchMock.mockResolvedValue(accepted());
+    const personal = {
+      customers_file: xlsx("kh.xlsx"),
+      suppliers_file: xlsx("ncc.xlsx"),
+      invoices_file: xlsx("cn.xlsx"),
+    };
+    await upload({ inventory_file: xlsx("a.xlsx"), ...personal });
+
+    expect([...(sent().body as FormData).keys()]).toEqual(["inventory_file"]);
+    expect((await upload(personal)).status).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("không nhận danh tính từ trình duyệt và không chuyển phần lạ", async () => {
     fetchMock.mockResolvedValue(accepted());
     await upload({ inventory_file: xlsx("a.xlsx"), user_id: "u-khac", store_id: "kho-khac", la: xlsx("la.xlsx") });

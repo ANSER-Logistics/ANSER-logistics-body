@@ -165,13 +165,11 @@ export default function HealthReportPanel() {
           Chọn được tệp nào thì gửi tệp đó, ít nhất một tệp. Tệp chỉ đi qua để đọc, ANSER không lưu lại. Không phải phần
           mềm nào xuất ra cũng đọc được: tệp không dùng được sẽ được nói rõ kèm lý do.
         </p>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">{PARTS.filter((p) => p.main).map(fileRow)}</div>
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-semibold text-zinc-400 hover:text-zinc-200">
-            Thêm tệp khách hàng, nhà cung cấp, hàng hoá, công nợ
-          </summary>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">{PARTS.filter((p) => !p.main).map(fileRow)}</div>
-        </details>
+        <p className="mt-2 text-sm font-semibold text-amber-300">
+          Trước khi nộp, xoá các cột tên khách hàng, tên nhà cung cấp và diễn giải. Không nộp danh sách khách hàng hay
+          công nợ.
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">{PARTS.map(fileRow)}</div>
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-sm text-zinc-300">

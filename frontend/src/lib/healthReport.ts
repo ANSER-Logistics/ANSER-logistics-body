@@ -5,16 +5,17 @@
 
 export const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
 
-/** Tên phần multipart đúng theo hợp đồng Brain `/api/v1/health-report/jobs/files`. */
+/**
+ * Tên phần multipart đúng theo hợp đồng Brain `/api/v1/health-report/jobs/files`.
+ * Brain còn nhận khách hàng, nhà cung cấp và công nợ; bản pilot không nhận ba tệp đó vì có dữ liệu cá nhân.
+ * Route chỉ chuyển tiếp các phần có trong danh sách này.
+ */
 export const PARTS = [
-  { part: "inventory_file", label: "Tổng hợp nhập – xuất – tồn", main: true },
-  { part: "stock_count_file", label: "Phiếu đếm kho đã điền", main: true },
-  { part: "stock_ledger_file", label: "Sổ chi tiết vật tư hàng hoá", main: true },
-  { part: "previous_inventory_file", label: "Bản nhập – xuất – tồn xuất lần trước", main: true },
-  { part: "customers_file", label: "Danh sách khách hàng", main: false },
-  { part: "suppliers_file", label: "Danh sách nhà cung cấp", main: false },
-  { part: "products_file", label: "Danh mục hàng hoá", main: false },
-  { part: "invoices_file", label: "Chi tiết công nợ theo hoá đơn", main: false },
+  { part: "inventory_file", label: "Tổng hợp nhập – xuất – tồn" },
+  { part: "stock_count_file", label: "Phiếu đếm kho đã điền" },
+  { part: "stock_ledger_file", label: "Sổ chi tiết vật tư hàng hoá" },
+  { part: "previous_inventory_file", label: "Bản nhập – xuất – tồn xuất lần trước" },
+  { part: "products_file", label: "Danh mục hàng hoá" },
 ] as const;
 
 export type PartName = (typeof PARTS)[number]["part"];
