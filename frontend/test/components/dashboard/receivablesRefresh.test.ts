@@ -120,7 +120,7 @@ it.each(["503", "offline"])("mở lại hồ sơ sau lỗi %s", async (kind) => 
     url.includes("chiDem") ? Promise.resolve(Response.json({ summary: {} })) : read(),
   );
   const top = await mount(Topbar);
-  find(top, (e) => e.type === "button" && !!e.props.onClick).props.onClick();
+  find(top, (e) => e.props["aria-label"] === "Menu tài khoản").props.onClick();
   find(render(Topbar), (e) => e.props.children === "Hồ sơ của tôi").props.onClick();
   await find(render(Topbar), (e) => e.props.children === "Tải lại hồ sơ").props.onClick();
   expect(find(render(Topbar), (e) => e.type === RetryProfile).props.user).toEqual(retryUser);

@@ -1,15 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RECEIVABLES_CHANGED } from "@/lib/receivablesEvents";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
+import Sidebar from "./Sidebar";
 import ProfileModal from "@/components/dashboard/ProfileModal";
 
 type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null; role?: string };
 
-export default function Topbar() {
+export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: boolean; demo?: boolean } = {}) {
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    if (!navOpen) return;
+    const desktop = window.matchMedia("(min-width: 40rem)");
+    const close = () => drawer.current?.close();
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [navOpen]);
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -73,10 +83,35 @@ export default function Topbar() {
 
   return (
     <>
-      <header className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
+      <header className="relative max-sm:z-30 max-sm:px-2 max-sm:gap-1 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
+        <button
+          type="button"
+          aria-label="Mở menu"
+          aria-haspopup="dialog"
+          aria-controls="mobile-nav"
+          aria-expanded={navOpen}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-white/10 sm:hidden"
+          onClick={() => {
+            drawer.current?.showModal();
+            setNavOpen(true);
+          }}
+        >
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+        </button>
         <form
           role="search"
-          className="relative hidden max-w-xs flex-1 sm:block"
+          className="relative min-w-0 flex-1 sm:max-w-xs"
           onSubmit={(e) => {
             e.preventDefault();
             const q = tuKhoa.trim();
@@ -94,7 +129,7 @@ export default function Topbar() {
           />
         </form>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1 sm:gap-4">
           <Link
             href="/dashboard/receivables"
             aria-label={quaHan ? `${quaHan} hoá đơn quá hạn thanh toán` : "Công nợ phải thu"}
@@ -112,6 +147,8 @@ export default function Topbar() {
           <div className="relative">
             <button
               type="button"
+              aria-label="Menu tài khoản"
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
               className="flex items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-white/[0.06]"
             >
@@ -152,6 +189,18 @@ export default function Topbar() {
           </div>
         </div>
       </header>
+      <dialog
+        ref={drawer}
+        id="mobile-nav"
+        aria-label="Điều hướng"
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[90vw] overflow-y-auto overscroll-contain bg-zinc-950 p-0 text-white backdrop:bg-black/60"
+        onClose={() => setNavOpen(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        {navOpen && <Sidebar demo={demo} laAdmin={laAdmin} onClose={() => drawer.current?.close()} />}
+      </dialog>
 
       {profileOpen && !user && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">

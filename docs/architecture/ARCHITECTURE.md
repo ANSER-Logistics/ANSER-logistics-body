@@ -326,7 +326,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `page.tsx` | `/` | Landing: navbar, hero, bento-grid 4 tính năng, footer CTA. |
 | `login/page.tsx` | `/login` | Client component, gọi `fetch("/api/auth/login")` (đường dẫn tương đối, không cần `credentials`), nút demo tự điền form, `router.push("/dashboard")` khi thành công. |
 | `register/page.tsx` | `/register` | Tương tự login, gọi `/api/auth/register`. |
-| `dashboard/layout.tsx` | `/dashboard/*` | `<Sidebar/>` + `<Topbar/>` + `<main>{children}</main>`. |
+| `dashboard/layout.tsx` | `/dashboard/*` | `<Sidebar/>` + `<Topbar/>` + `<main>{children}</main>`. Dưới 640px, nút Mở menu trên Topbar mở Sidebar trong hộp thoại. Cả hai dùng chung `navItems` và quyền từ layout. |
 | `dashboard/page.tsx` | `/dashboard` | Banner, 4 `StatCard`, `BarChartCard`, tồn kho theo danh mục, nhập kho gần đây, bảng sản phẩm, cảnh báo — dữ liệu thật từ `getReportSummary()`. |
 | `dashboard/products/page.tsx` | `/dashboard/products` | Client Component — bảng sản phẩm **gộp mọi kho**, tìm kiếm/lọc danh mục, modal thêm/sửa (có chọn "Kho" cho sản phẩm), xoá. Gọi `/api/products*` không kèm `warehouseIds`. |
 | `dashboard/inventory/page.tsx` | `/dashboard/inventory` | Client Component — **trang duy nhất có bộ chọn kho** (`<WarehouseSwitcher>`, state cục bộ, không dùng Context/cookie toàn cục). Form tạo phiếu Nhập/Xuất kho + lịch sử giao dịch, cả 2 đều lọc theo kho đang chọn qua `?warehouseIds=` tường minh khi gọi `/api/products` và `/api/inventory/transactions`. |
