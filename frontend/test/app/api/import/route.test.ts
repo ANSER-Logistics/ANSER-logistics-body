@@ -200,3 +200,31 @@ it("không đoán mã khi mẫu số chứa tiền tố", async () => {
   expect(preview.tomTat.loi).toBe(1);
   expect(await db.select().from(products)).toHaveLength(0);
 });
+
+it.each([false, true])("giữ giá vốn nửa đồng khi nhập bổ sung, đảo dòng %s", async (reverse) => {
+  const [w] = await wh();
+  const old = ["B", "Tea", "L", 1, 100];
+  await importFile(await xlsx(header, old), w.id);
+  const rows = [old, ["A", "Oil", "L", 0.272, 3451]];
+  const file = await xlsx(header, ...(reverse ? rows.reverse() : rows));
+  expect((await importFile(file, w.id)).themMoi[0].cost).toBe(12688);
+  expect((await importFile(file, w.id)).tomTat.khongDoi).toBe(2);
+  const [p] = await db.select().from(products).where(eq(products.code, "A"));
+  expect(p.cost).toBe(12688);
+  expect(await db.select().from(inventoryTransactions).where(eq(inventoryTransactions.productId, p.id))).toMatchObject([
+    { unitCost: 12688 },
+  ]);
+});
+
+it.each([
+  { cols: ["Mã khách hàng", "Tên khách hàng", "Công nợ"], table: customers },
+  { cols: ["Mã nhà cung cấp", "Tên nhà cung cấp", "Công nợ"], table: suppliers },
+])("nhập lại công nợ đã làm tròn không báo cập nhật $cols", async ({ cols, table }) => {
+  const file = await xlsx(cols, ["A", "Lan", 123.456], ["B", "An", -1.005], ["C", "Tam", 1.005], ["D", "Mai", 1e-7]);
+  const preview = await importFile(file);
+  const expected = [123.46, -1.01, 1.01, 0];
+  expect(preview.themMoi.map((d: { openingDebt: number }) => d.openingDebt)).toEqual(expected);
+  expect(preview.themMoi[0].canhBao).toHaveLength(1);
+  expect((await db.select().from(table).orderBy(table.code)).map((r) => r.openingDebt)).toEqual(expected);
+  expect((await importFile(file)).tomTat).toMatchObject({ khongDoi: 4, capNhat: 0 });
+});
