@@ -142,7 +142,7 @@ export default function BrainChat() {
 
   // Tách khỏi backdrop-filter của thanh đầu trang để định vị theo màn hình.
   return createPortal(
-    <div className="fixed right-6 bottom-6 z-40 flex h-[32rem] max-h-[calc(100dvh-3rem)] w-[min(24rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-zinc-950 shadow-2xl">
+    <div className="fixed right-6 bottom-6 z-40 flex h-[32rem] max-h-[calc(100dvh-3rem)] w-[min(24rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-zinc-950 text-white shadow-2xl">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
         <div>
           <p className="text-sm font-bold">Hỏi ANSER</p>

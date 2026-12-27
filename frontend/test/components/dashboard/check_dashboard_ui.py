@@ -37,6 +37,7 @@ def run(page):
         expect(button("Đăng xuất")).to_be_hidden()
         button("Hỏi ANSER").click()
         inside(button("Đóng"))
+        expect(page.get_by_text("Hỏi ANSER", exact=True)).to_have_css("color", "rgb(255, 255, 255)")
         page.keyboard.press("Escape")
         expect(button("Hỏi ANSER")).to_be_visible()
         button("Thêm dòng").click()
