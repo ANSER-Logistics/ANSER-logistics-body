@@ -146,6 +146,7 @@ export function KhungTaiFile({
       <p className="mt-1 text-xs leading-relaxed text-zinc-500">{goiY}</p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <input
+          aria-label={nhan}
           type="file"
           accept={accept}
           onChange={(e) => onChon(e.target.files?.[0] ?? null)}

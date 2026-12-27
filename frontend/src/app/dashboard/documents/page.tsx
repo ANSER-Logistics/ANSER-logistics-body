@@ -140,6 +140,7 @@ function KhoTaiLieu() {
         <div className="mt-4 flex flex-col gap-3">
           <input
             type="file"
+            aria-label="Tệp tài liệu nội bộ"
             accept=".pdf,.docx,.txt,.md"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
@@ -315,6 +316,7 @@ function DocHoaDon() {
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
             type="file"
+            aria-label="Ảnh hoá đơn nhà xe"
             accept="image/*"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);

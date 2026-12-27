@@ -146,6 +146,7 @@ export default function NhapExcelModal({
                 này.
               </p>
               <input
+                aria-label="Tệp Excel cần nhập"
                 type="file"
                 accept=".xlsx"
                 onChange={(e) => {

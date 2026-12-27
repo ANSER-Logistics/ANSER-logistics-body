@@ -81,6 +81,7 @@ export default function BrainProfitPanel() {
         </div>
         <div className="flex items-center gap-2">
           <select
+            aria-label="Kỳ báo cáo lãi gộp"
             value={granularity}
             onChange={(e) => {
               setGranularity(e.target.value);

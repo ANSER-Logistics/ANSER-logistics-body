@@ -139,6 +139,7 @@ export default function CustomersPage() {
       )}
 
       <input
+        aria-label="Tìm khách hàng theo tên, số điện thoại hoặc mã số thuế"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Tìm theo tên, số điện thoại, mã số thuế..."
