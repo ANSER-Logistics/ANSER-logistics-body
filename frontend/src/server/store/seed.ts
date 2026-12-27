@@ -1,4 +1,4 @@
-import { isNull } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { automationRules, inventoryTransactions, products, warehouses } from "@/server/db/schema";
 import { LOW_STOCK_THRESHOLD } from "@/server/store/products";
@@ -36,15 +36,15 @@ const SEED_IMPORTS = [
 
 // Idempotent: ensures at least 1 warehouse exists, and backfills any product
 // left over from before multi-warehouse support (warehouse_id IS NULL) into it.
-export async function ensureDefaultWarehouseAndBackfill() {
-  let all = await listWarehouses();
+export async function ensureDefaultWarehouseAndBackfill(writer: Pick<typeof db, "select" | "insert" | "update"> = db) {
+  let all = await listWarehouses(writer);
   if (all.length === 0) {
-    await db.insert(warehouses).values({ name: "Kho 1" });
-    all = await listWarehouses();
+    await writer.insert(warehouses).values({ name: "Kho 1" });
+    all = await listWarehouses(writer);
   }
   const defaultWarehouseId = all[0].id;
 
-  await db.update(products).set({ warehouseId: defaultWarehouseId }).where(isNull(products.warehouseId));
+  await writer.update(products).set({ warehouseId: defaultWarehouseId }).where(isNull(products.warehouseId));
 
   return defaultWarehouseId;
 }
@@ -53,15 +53,29 @@ export async function ensureDefaultWarehouseAndBackfill() {
 // Does NOT seed categories itself — call seedCategories() separately (see runStartupSeed).
 // A DB that already has products from before categories existed must still get categories,
 // which this function's products-emptiness guard would otherwise prevent.
+type SeedTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export async function seedInitialData() {
-  const existing = await db.select({ id: products.id }).from(products).limit(1);
+  return db.transaction(async (tx) => {
+    await lockSeed(tx);
+    await insertSampleData(tx);
+  });
+}
+
+async function lockSeed(tx: SeedTx) {
+  // Khoá theo transaction, kể cả lúc chưa có dòng nào để SELECT FOR UPDATE.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('anser:startup-seed', 0))`);
+}
+
+async function insertSampleData(tx: SeedTx) {
+  const existing = await tx.select({ id: products.id }).from(products).limit(1);
   if (existing.length > 0) return;
 
-  const warehouseId = await ensureDefaultWarehouseAndBackfill();
-  const categoryList = await listCategories();
+  const warehouseId = await ensureDefaultWarehouseAndBackfill(tx);
+  const categoryList = await listCategories(tx);
   const categoryMap = new Map(categoryList.map((c) => [c.name, c.id]));
 
-  const inserted = await db
+  const inserted = await tx
     .insert(products)
     .values(
       SEED_PRODUCTS.map((p) => ({
@@ -79,7 +93,7 @@ export async function seedInitialData() {
   for (const seed of SEED_IMPORTS) {
     const product = inserted.find((p) => p.code === seed.code);
     if (!product) continue;
-    await db.insert(inventoryTransactions).values({
+    await tx.insert(inventoryTransactions).values({
       productId: product.id,
       warehouseId,
       type: "import",
@@ -88,7 +102,7 @@ export async function seedInitialData() {
     });
   }
 
-  await db.insert(automationRules).values({
+  await tx.insert(automationRules).values({
     name: "Cảnh báo tồn kho thấp",
     type: "low_stock_alert",
     thresholdQty: LOW_STOCK_THRESHOLD,
@@ -100,9 +114,12 @@ export async function seedInitialData() {
 // table's state, so no step's precondition can accidentally skip another (see the
 // products/categories bug this replaced, in seedInitialData's comment above).
 export async function runStartupSeed() {
-  await seedDemoUser();
-  await ensureDefaultWarehouseAndBackfill();
-  await seedCategories();
-  await seedInitialData();
-  await ensureCompanySettingsRow();
+  await db.transaction(async (tx) => {
+    await lockSeed(tx);
+    await seedDemoUser(tx);
+    await ensureDefaultWarehouseAndBackfill(tx);
+    await seedCategories(tx);
+    await insertSampleData(tx);
+    await ensureCompanySettingsRow(tx);
+  });
 }

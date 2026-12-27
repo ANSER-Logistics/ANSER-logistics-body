@@ -200,3 +200,63 @@ it("không đoán mã khi mẫu số chứa tiền tố", async () => {
   expect(preview.tomTat.loi).toBe(1);
   expect(await db.select().from(products)).toHaveLength(0);
 });
+
+it.each(["D2:D3", "E2:E3", "D2:E2"])("chặn mọi dòng dùng ô gộp %s, vẫn ghi hàng hợp lệ", async (range) => {
+  const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+  const wb = new ExcelJS.Workbook(),
+    ws = wb.addWorksheet("MISA");
+  ws.addRows([header, ["A", "Dầu", "L", 10, 100000], ["B", "Nước", "L", 5, 50000], ["C", "Khác", "L", 2, 20000]]);
+  ws.mergeCells(range);
+  const preview = await importFile(new File([new Uint8Array(await wb.xlsx.writeBuffer())], "m.xlsx"), w.id);
+  const expected = range === "D2:E2" ? [2] : [2, 3];
+  expect(preview.loi.map((x: { dongExcel: number }) => x.dongExcel)).toEqual(expected);
+  expect((await db.select().from(products)).map((x) => x.code).sort()).toEqual(
+    expected.length === 1 ? ["B", "C"] : ["C"],
+  );
+  expect(await db.select().from(inventoryTransactions)).toHaveLength(3 - expected.length);
+});
+it.each(["khách hàng", "nhà cung cấp"])("không nhân đôi nợ %s khi gộp ô", async (type) => {
+  const wb = new ExcelJS.Workbook(),
+    ws = wb.addWorksheet("MISA");
+  ws.addRows([
+    ["Danh sách"],
+    ["Mã " + type, "Tên " + type, "Công nợ"],
+    ["A", "Lan", 100000],
+    ["B", "Mai", 50000],
+    ["C", "Minh", 30000],
+  ]);
+  ws.mergeCells("A1:C1");
+  ws.mergeCells("C3:C4");
+  const preview = await importFile(new File([new Uint8Array(await wb.xlsx.writeBuffer())], "m.xlsx"));
+  expect(preview.tomTat).toMatchObject({ loi: 2, themMoi: 1 });
+  const rows = await db.select().from(type === "khách hàng" ? customers : suppliers);
+  expect(rows).toMatchObject([{ code: "C", openingDebt: 30000 }]);
+});
+it("bỏ tiêu đề lặp trước khi đếm mã trùng, không bỏ khách tên Tổng công ty", async () => {
+  const h = ["Mã khách hàng", "Tên khách hàng", "Địa chỉ"];
+  const preview = await importFile(
+    await xlsx(h, ["A", "Tổng công ty ABC", "HN"], h, ["B", "Mai", "HCM"], h, ["CONG", "Công", "HN"]),
+  );
+  expect(preview.tomTat).toMatchObject({ loi: 0, boQua: 2, themMoi: 3 });
+  expect(await db.select().from(customers)).toHaveLength(3);
+});
+it("không tạo sản phẩm từ tiêu đề lặp và dòng cộng", async () => {
+  const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+  const h = header.slice(0, 3);
+  await importFile(await xlsx(h, ["A", "Dầu", "L"], h, ["B", "Nhớt", "L"]), w.id);
+  await importFile(await xlsx(header, ["Cộng", "Nhóm 1", "L", 15, 150000]), w.id);
+  expect((await db.select().from(products)).map((p) => p.code).sort()).toEqual(["A", "B"]);
+});
+it("không cộng SUBTOTAL lần hai vào nợ đầu kỳ", async () => {
+  const h = ["Mã khách hàng", "Tên khách hàng", "Công nợ"];
+  await importFile(
+    await xlsx(
+      h,
+      ["A", "Lan", 100000],
+      ["B", "Mai", 50000],
+      ["Tổng cộng", "Nhóm 1", { formula: "SUBTOTAL(9,C2:C3)", result: 150000 }],
+    ),
+  );
+  const rows = await db.select().from(customers);
+  expect(rows.reduce((sum, x) => sum + Number(x.openingDebt), 0)).toBe(150000);
+});
