@@ -5,6 +5,7 @@ import { RECEIVABLES_CHANGED } from "@/lib/receivablesEvents";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BellIcon, ChevronDownIcon, SearchIcon } from "@/components/dashboard/icons";
+import BrainChat from "./BrainChat";
 import Sidebar from "./Sidebar";
 import ProfileModal from "@/components/dashboard/ProfileModal";
 
@@ -23,6 +24,28 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
   const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const account = useRef<HTMLDivElement>(null);
+  const accountButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    function outside(e: Event) {
+      if (e.target instanceof Node && !account.current?.contains(e.target)) setMenuOpen(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        accountButton.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menuOpen]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [tuKhoa, setTuKhoa] = useState("");
   // `null` = chưa biết (đang tải hoặc lỗi): không hiện số, cũng không giả là 0.
@@ -83,7 +106,7 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
 
   return (
     <>
-      <header className="relative max-sm:z-30 max-sm:px-2 max-sm:gap-1 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
+      <header className="relative z-30 max-md:px-2 max-md:gap-1 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#030305]/70 px-6 py-4 backdrop-blur-xl">
         <button
           type="button"
           aria-label="Mở menu"
@@ -109,6 +132,7 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
             <path d="M3 6h18M3 12h18M3 18h18" />
           </svg>
         </button>
+        <BrainChat />
         <form
           role="search"
           className="relative min-w-0 flex-1 sm:max-w-xs"
@@ -124,7 +148,7 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
             value={tuKhoa}
             onChange={(e) => setTuKhoa(e.target.value)}
             aria-label="Tìm sản phẩm"
-            placeholder="Tìm sản phẩm theo mã hoặc tên, bấm Enter"
+            placeholder="Tìm sản phẩm"
             className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] py-2 pl-9 pr-3 text-sm text-white placeholder-zinc-500 outline-none focus:border-sky-500"
           />
         </form>
@@ -144,8 +168,9 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
             ) : null}
           </Link>
 
-          <div className="relative">
+          <div className="relative" ref={account}>
             <button
+              ref={accountButton}
               type="button"
               aria-label="Menu tài khoản"
               aria-expanded={menuOpen}
@@ -155,18 +180,17 @@ export default function Topbar({ laAdmin = false, demo = false }: { laAdmin?: bo
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-sm font-bold">
                 {initial}
               </div>
-              <div className="hidden text-left sm:block">
+              <div className="hidden text-left md:block">
                 <p className="text-sm font-semibold">{fullName}</p>
                 <p className="text-xs text-zinc-500">
                   {user?.role ? (user.role === "admin" ? "Quản trị viên" : "Nhân viên") : ""}
                 </p>
               </div>
-              <ChevronDownIcon className="h-4 w-4 text-zinc-500" />
+              <ChevronDownIcon className="h-4 w-4 text-zinc-500 max-sm:hidden" />
             </button>
 
             {menuOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
                 <div className="absolute right-0 z-50 mt-2 w-48 rounded-xl border border-white/[0.08] bg-zinc-950 p-1.5 shadow-xl">
                   <button
                     onClick={() => {

@@ -126,8 +126,11 @@ export default function SettingsPage() {
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên doanh nghiệp</label>
+              <label htmlFor="settings-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                Tên doanh nghiệp
+              </label>
               <input
+                id="settings-1"
                 required
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -137,8 +140,11 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Địa chỉ</label>
+              <label htmlFor="settings-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                Địa chỉ
+              </label>
               <input
+                id="settings-2"
                 value={form.address ?? ""}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                 placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"
@@ -148,16 +154,22 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
+                <label htmlFor="settings-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Số điện thoại
+                </label>
                 <input
+                  id="settings-3"
                   value={form.phone ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Email</label>
+                <label htmlFor="settings-4" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Email
+                </label>
                 <input
+                  id="settings-4"
                   type="email"
                   value={form.email ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -168,16 +180,22 @@ export default function SettingsPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Mã số thuế</label>
+                <label htmlFor="settings-5" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Mã số thuế
+                </label>
                 <input
+                  id="settings-5"
                   value={form.taxCode ?? ""}
                   onChange={(e) => setForm((f) => ({ ...f, taxCode: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Đơn vị tiền tệ</label>
+                <label htmlFor="settings-6" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Đơn vị tiền tệ
+                </label>
                 <select
+                  id="settings-6"
                   value={form.currency}
                   onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"

@@ -204,10 +204,13 @@ export default function SalesPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Khách hàng</label>
+                <label htmlFor="sales-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  Khách hàng
+                </label>
                 <select
+                  id="sales-1"
                   value={customerId}
                   onChange={(e) => setCustomerId(e.target.value)}
                   className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -223,8 +226,11 @@ export default function SalesPage() {
               </div>
               {!customerId && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên khách vãng lai</label>
+                  <label htmlFor="sales-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Tên khách vãng lai
+                  </label>
                   <input
+                    id="sales-2"
                     required
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
@@ -235,8 +241,11 @@ export default function SalesPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Ghi chú (tuỳ chọn)</label>
+              <label htmlFor="sales-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                Ghi chú (tuỳ chọn)
+              </label>
               <input
+                id="sales-3"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -251,7 +260,7 @@ export default function SalesPage() {
                   min={ngayCuaVN(new Date())}
                   value={hanTra}
                   onChange={(e) => setHanTra(e.target.value)}
-                  className="rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                  className="max-w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 />
               </label>
               {[7, 15, 30].map((n) => (
@@ -259,7 +268,7 @@ export default function SalesPage() {
                   key={n}
                   type="button"
                   onClick={() => setHanTra(congNgay(ngayCuaVN(new Date()), n))}
-                  className="rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.05]"
+                  className="max-w-full rounded-xl border border-white/[0.08] px-3 py-2.5 text-xs font-semibold text-zinc-300 hover:bg-white/[0.05]"
                 >
                   {n} ngày
                 </button>
@@ -267,14 +276,15 @@ export default function SalesPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-zinc-400">Sản phẩm</label>
+              <span className="text-xs font-semibold text-zinc-400">Sản phẩm</span>
               {items.map((row, i) => (
-                <div key={i} className="flex items-center gap-2">
+                <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-2 xl:flex">
                   <select
+                    aria-label={`Sản phẩm dòng ${i + 1}`}
                     required
                     value={row.productId}
                     onChange={(e) => updateItem(i, { productId: e.target.value })}
-                    className="flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    className="col-span-2 w-full min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   >
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -288,12 +298,14 @@ export default function SalesPage() {
                     type="number"
                     min={0.001}
                     step={0.001}
+                    aria-label={`Số lượng dòng ${i + 1}`}
                     value={row.quantity}
                     onChange={(e) => updateItem(i, { quantity: e.target.value })}
-                    className="w-24 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                    className="min-w-0 w-full xl:w-24 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                   />
                   <button
                     type="button"
+                    aria-label={`Xoá dòng ${i + 1}`}
                     onClick={() => removeItem(i)}
                     disabled={items.length === 1}
                     className="rounded-lg p-2 text-zinc-400 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-30"

@@ -1,5 +1,4 @@
 import { demoEnabled } from "@/server/demo";
-import BrainChat from "@/components/dashboard/BrainChat";
 import Sidebar from "@/components/dashboard/Sidebar";
 import Topbar from "@/components/dashboard/Topbar";
 import { getSessionUser } from "@/server/session";
@@ -19,13 +18,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex min-h-screen bg-[#030305] text-white">
       <Sidebar demo={demo} laAdmin={laAdmin} />
-      <div className="flex min-h-screen max-sm:min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <Topbar laAdmin={laAdmin} demo={demo} />
         <main className="flex-1 overflow-y-auto p-6">{children}</main>
       </div>
-      {/* Nút nổi thay vì một mục sidebar riêng: câu hỏi thường nảy ra KHI đang
-          xem một trang cụ thể, bắt rời trang để đi hỏi là làm mất ngữ cảnh. */}
-      <BrainChat />
     </div>
   );
 }

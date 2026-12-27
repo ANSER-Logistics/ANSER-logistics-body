@@ -1,5 +1,6 @@
 "use client";
 
+import DashboardDialog from "@/components/dashboard/DashboardDialog";
 import { useSearchParams } from "next/navigation";
 import { useDirectory } from "@/app/dashboard/useDirectory";
 import { FormEvent, Suspense, useEffect, useState } from "react";
@@ -185,12 +186,12 @@ function ProductsView() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
           <h1 className="text-2xl font-bold">Sản phẩm</h1>
           <p className="mt-1 text-sm text-zinc-400">Quản lý danh mục sản phẩm và tồn kho hiện tại.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {/* Nhập hàng loạt đứng CẠNH nút thêm tay, không nằm trong menu ba chấm:
               161 mặt hàng gõ tay là chuyện không ai làm, nên đây mới là đường
               chính khi dựng dữ liệu lần đầu. */}
@@ -210,17 +211,19 @@ function ProductsView() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-3 lg:flex-row">
         <input
+          aria-label="Tìm sản phẩm theo mã hoặc tên"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Tìm theo mã hoặc tên sản phẩm..."
-          className="flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-sky-500"
+          className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-sky-500"
         />
         <select
+          aria-label="Lọc theo danh mục"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          className="rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-sky-500"
+          className="min-w-0 max-w-full rounded-xl border border-white/[0.08] bg-black/30 px-4 py-2.5 text-sm outline-none focus:border-sky-500"
         >
           <option value="">Tất cả danh mục</option>
           {categories.map((c) => (
@@ -242,8 +245,8 @@ function ProductsView() {
         )}
         {loading && <p role="status">Đang tải danh sách…</p>}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
+          <table className="w-full text-left text-sm max-lg:block">
+            <thead className="max-lg:sr-only">
               <tr className="border-b border-white/[0.08] text-xs text-zinc-500 uppercase">
                 <th className="px-5 py-3 font-medium">Mã SP</th>
                 <th className="px-5 py-3 font-medium">Tên sản phẩm</th>
@@ -255,7 +258,7 @@ function ProductsView() {
                 <th className="px-5 py-3 font-medium" />
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-lg:block">
               {!loading && !listError && products.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-5 py-8 text-center text-zinc-500">
@@ -266,33 +269,48 @@ function ProductsView() {
               {products.map((p) => {
                 const status = productStatus(p.stock);
                 return (
-                  <tr key={p.id} className="border-b border-white/[0.05] last:border-0">
+                  <tr
+                    key={p.id}
+                    className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-y-1 max-lg:p-4 max-lg:[&>td]:p-0 max-lg:[&>td]:wrap-anywhere border-b border-white/[0.05] last:border-0"
+                  >
                     <td className="px-5 py-3 font-mono text-xs text-zinc-400">{p.code}</td>
-                    <td className="px-5 py-3 font-medium">{p.name}</td>
-                    <td className="px-5 py-3 text-zinc-400">{warehouseName(p.warehouseId)}</td>
-                    <td className="px-5 py-3 text-zinc-400">{p.category ?? "Chưa phân loại"}</td>
-                    <td className="px-5 py-3 text-zinc-400">
+                    <td className="px-5 py-3 font-medium max-lg:col-start-1">{p.name}</td>
+                    <td className="px-5 py-3 text-zinc-400 max-lg:col-span-2">
+                      <span className="lg:hidden">Kho: </span>
+                      {warehouseName(p.warehouseId)}
+                    </td>
+                    <td className="px-5 py-3 text-zinc-400 max-lg:col-span-2">
+                      <span className="lg:hidden">Danh mục: </span>
+                      {p.category ?? "Chưa phân loại"}
+                    </td>
+                    <td className="px-5 py-3 text-zinc-400 max-lg:col-span-2">
+                      <span className="lg:hidden">Tồn: </span>
                       {p.stock} {p.unit}
                     </td>
-                    <td className="px-5 py-3 text-zinc-400">{formatVnd(p.price)}</td>
+                    <td className="px-5 py-3 text-zinc-400 max-lg:col-span-2">
+                      <span className="lg:hidden">Giá bán: </span>
+                      {formatVnd(p.price)}
+                    </td>
                     <td className="px-5 py-3">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>
                         {status}
                       </span>
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3 max-lg:col-start-2 max-lg:row-start-1 max-lg:row-span-2 max-lg:self-center">
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEdit(p)}
-                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                          className="rounded-lg p-1.5 max-lg:p-3 text-zinc-400 hover:bg-white/[0.06] hover:text-white"
                           title="Sửa"
+                          aria-label={`Sửa ${p.code}`}
                         >
                           <EditIcon className="h-4 w-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(p.id)}
-                          className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-400"
+                          className="rounded-lg p-1.5 max-lg:p-3 text-zinc-400 hover:bg-red-500/10 hover:text-red-400"
                           title="Xoá"
+                          aria-label={`Xoá ${p.code}`}
                         >
                           <TrashIcon className="h-4 w-4" />
                         </button>
@@ -317,11 +335,15 @@ function ProductsView() {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <DashboardDialog titleId="products0-title" busy={submitting} onDismiss={() => setModalOpen(false)}>
           <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold">{editingId ? "Sửa sản phẩm" : "Thêm sản phẩm"}</h2>
+              <h2 id="products0-title" className="text-lg font-bold">
+                {editingId ? "Sửa sản phẩm" : "Thêm sản phẩm"}
+              </h2>
               <button
+                aria-label="Đóng"
+                type="button"
                 disabled={submitting}
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg p-1 text-zinc-400 hover:text-white"
@@ -335,8 +357,11 @@ function ProductsView() {
                 {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</p>}
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên sản phẩm</label>
+                  <label htmlFor="products-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Tên sản phẩm
+                  </label>
                   <input
+                    id="products-1"
                     required
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
@@ -346,8 +371,11 @@ function ProductsView() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Danh mục</label>
+                    <label htmlFor="products-2" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Danh mục
+                    </label>
                     <select
+                      id="products-2"
                       value={form.categoryId}
                       onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
                       className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
@@ -361,8 +389,11 @@ function ProductsView() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Kho</label>
+                    <label htmlFor="products-3" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Kho
+                    </label>
                     <select
+                      id="products-3"
                       required
                       value={form.warehouseId}
                       onChange={(e) => setForm((f) => ({ ...f, warehouseId: e.target.value }))}
@@ -379,8 +410,11 @@ function ProductsView() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Đơn vị đóng gói</label>
+                    <label htmlFor="products-4" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Đơn vị đóng gói
+                    </label>
                     <input
+                      id="products-4"
                       required
                       placeholder="VD: Chai 1L, Thùng 20L, Phuy 200L..."
                       value={form.unit}
@@ -389,8 +423,11 @@ function ProductsView() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tồn kho</label>
+                    <label htmlFor="products-5" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                      Tồn kho
+                    </label>
                     <input
+                      id="products-5"
                       required
                       type="number"
                       min={0}
@@ -404,8 +441,11 @@ function ProductsView() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá bán (₫)</label>
+                  <label htmlFor="products-6" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Giá bán (₫)
+                  </label>
                   <input
+                    id="products-6"
                     required
                     type="number"
                     min={0}
@@ -416,8 +456,11 @@ function ProductsView() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Giá vốn (₫) — tuỳ chọn</label>
+                  <label htmlFor="products-7" className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                    Giá vốn (₫) — tuỳ chọn
+                  </label>
                   <input
+                    id="products-7"
                     type="number"
                     min={0}
                     placeholder="Bỏ trống nếu chưa biết"
@@ -441,7 +484,7 @@ function ProductsView() {
               </fieldset>
             </form>
           </div>
-        </div>
+        </DashboardDialog>
       )}
     </div>
   );
