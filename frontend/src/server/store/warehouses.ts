@@ -1,3 +1,4 @@
+import { normalizeIdentifier } from "@/lib/normalizeIdentifier";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { warehouses } from "@/server/db/schema";
@@ -8,12 +9,25 @@ export async function listWarehouses(reader: Pick<typeof db, "select"> = db) {
   return reader.select().from(warehouses).orderBy(asc(warehouses.name));
 }
 
-export async function createWarehouse(name: string) {
-  const [existing] = await db.select().from(warehouses).where(eq(warehouses.name, name)).limit(1);
-  if (existing) {
-    throw new Error("Tên kho đã tồn tại.");
+export class WarehouseNameTakenError extends Error {
+  constructor() {
+    super("Tên kho đã tồn tại.");
   }
-  const [warehouse] = await db.insert(warehouses).values({ name }).returning();
+}
+
+export async function createWarehouse(rawName: string) {
+  const name = normalizeIdentifier(rawName);
+  if (!name) throw new Error("Thiếu tên kho.");
+  // Kho cũ có thể lưu dấu tổ hợp. Với hai lần tạo đồng thời, UNIQUE
+  // trên tên đã chuẩn hoá phân xử ngay cả khi cả hai cùng đọc thấy trống.
+  const rows = await db.select({ name: warehouses.name }).from(warehouses);
+  if (rows.some((row) => normalizeIdentifier(row.name) === name)) throw new WarehouseNameTakenError();
+  const [warehouse] = await db
+    .insert(warehouses)
+    .values({ name })
+    .onConflictDoNothing({ target: warehouses.name })
+    .returning();
+  if (!warehouse) throw new WarehouseNameTakenError();
   return warehouse;
 }
 

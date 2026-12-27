@@ -16,6 +16,7 @@
 // người xem trước -> người xác nhận -> mới ghi. Một hàm vừa đọc vừa ghi thì
 // không chèn được người vào giữa.
 
+import { normalizeIdentifier } from "@/lib/normalizeIdentifier";
 import ExcelJS from "exceljs";
 
 export type LoaiFile = "hang_hoa" | "khach_hang" | "nha_cung_cap";
@@ -289,7 +290,7 @@ export async function docExcel(buf: ArrayBuffer | Buffer): Promise<KetQuaDoc> {
   for (let i = td.i + 1; i < rows.length; i++) {
     const r = rows[i];
     const rawCode = o(r, "code");
-    let code = chuoi(rawCode);
+    let code = normalizeIdentifier(chuoi(rawCode));
     // row.values bỏ định dạng. Mã số 1 với mẫu 000 là mã 001, khác hàng có mã 1.
     const numericCode = typeof rawCode === "object" && rawCode && "result" in rawCode ? rawCode.result : rawCode;
     let maMoHo = false;

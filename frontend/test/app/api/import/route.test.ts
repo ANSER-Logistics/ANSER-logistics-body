@@ -200,3 +200,45 @@ it("không đoán mã khi mẫu số chứa tiền tố", async () => {
   expect(preview.tomTat.loi).toBe(1);
   expect(await db.select().from(products)).toHaveLength(0);
 });
+
+const customerHeader = ["Mã khách hàng", "Tên khách hàng", "Công nợ"];
+it.each(["DẦU".normalize("NFD"), "D\u200bẦU"])("nhập lại mã %s giữ nguyên tồn và nợ đầu kỳ", async (code) => {
+  const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+  for (const c of ["DẦU", code]) {
+    await importFile(await xlsx(header, [c, "Dầu", "L", 10, 100000]), w.id);
+    await importFile(await xlsx(customerHeader, [c, "Lan", 100000]));
+  }
+  expect(await db.select().from(products)).toMatchObject([{ stock: 10, code: "DẦU" }]);
+  expect(await db.select().from(inventoryTransactions)).toHaveLength(1);
+  expect(await db.select().from(customers)).toMatchObject([{ openingDebt: 100000, code: "DẦU" }]);
+});
+it("loại cả hai dòng trùng dấu và mã vô hình, giữ số 0 và khoảng trắng giữa mã", async () => {
+  const file = await xlsx(
+    customerHeader,
+    ...["DẦU", "DẦU".normalize("NFD"), "\u200B", "001", "1", "A B", "AB"].map((c) => [c, "Lan", 100]),
+  );
+  const preview = await importFile(file);
+  expect(preview.tomTat).toMatchObject({ loi: 3, themMoi: 4 });
+  expect((await db.select().from(customers)).map((c) => c.code).sort()).toEqual(["001", "1", "A B", "AB"]);
+});
+it("cập nhật đúng ID cũ dù mã lưu theo NFD", async () => {
+  const [old] = await db
+    .insert(customers)
+    .values({ code: "DẦU".normalize("NFD"), name: "Lan", openingDebt: 10 })
+    .returning();
+  await importFile(await xlsx(customerHeader, ["DẦU", "Lan", 20]));
+  expect(await db.select().from(customers)).toMatchObject([{ id: old.id, openingDebt: 20, code: old.code }]);
+});
+it("không tự chọn giữa hai mã cũ tương đương, vẫn nhập dòng rõ ràng", async () => {
+  const [w] = await db.insert(warehouses).values({ name: "A" }).returning();
+  for (const code of ["DẦU", "DẦU".normalize("NFD")]) {
+    await db.insert(products).values({ code, name: "Oil", unit: "L", warehouseId: w.id, stock: 1, price: 100 });
+    await db.insert(customers).values({ code, name: "Lan", openingDebt: 10 });
+  }
+  const a = await importFile(await xlsx(header, ["DẦU", "Oil", "L", 5, 500]), w.id);
+  const b = await importFile(await xlsx(customerHeader, ["DẦU", "Lan", 20], ["KH2", "Mai", 30]));
+  expect(a.tomTat.loi).toBe(1);
+  expect(b.tomTat.loi).toBe(1);
+  expect((await db.select().from(products)).map((p) => p.stock)).toEqual([1, 1]);
+  expect((await db.select().from(customers)).map((c) => c.openingDebt).sort()).toEqual([10, 10, 30]);
+});

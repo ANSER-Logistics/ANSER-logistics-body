@@ -10,6 +10,7 @@ import { compareProductIds } from "@/server/productLocks";
 import { createHash } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 
+import { normalizeIdentifier } from "@/lib/normalizeIdentifier";
 import { db } from "@/server/db/client";
 import { categories, customers, inventoryTransactions, products, suppliers, warehouses } from "@/server/db/schema";
 import { getOrCreateCategoryByName } from "@/server/store/categories";
@@ -91,10 +92,15 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
   //  - products: unique `code` PHÂN BIỆT hoa thường, nên DB có thể có cả "VT001"
   //    lẫn "vt001". Khớp CHÍNH XÁC trước; chỉ khi không có mã nào khớp chính xác
   //    mới khớp không phân biệt hoa thường — và chỉ khi đúng MỘT ứng viên.
-  const map = new Map<string, Record<string, unknown>>();
-  /** products: mã chính xác -> dòng, và lower(mã) -> các dòng. */
-  const chinhXac = new Map<string, Record<string, unknown>>();
-  const theoThuong = new Map<string, Record<string, unknown>[]>();
+  // Mã cũ có thể khác cách ghép dấu. Giữ mọi ứng viên để không ghi đè nhầm.
+  type Row = Record<string, unknown>;
+  const theoThuong = new Map<string, Row[]>();
+  function indexRow(code: string, row: Row) {
+    const key = normalizeIdentifier(code).toLowerCase();
+    const group = theoThuong.get(key);
+    if (group) group.push(row);
+    else theoThuong.set(key, [row]);
+  }
   if (kq.loai === "hang_hoa") {
     const rows = await reader
       .select({
@@ -112,11 +118,7 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
       .from(products)
       .innerJoin(warehouses, eq(products.warehouseId, warehouses.id))
       .leftJoin(categories, eq(products.categoryId, categories.id));
-    for (const r of rows) {
-      chinhXac.set(r.code, r);
-      const k = r.code.toLowerCase();
-      theoThuong.set(k, [...(theoThuong.get(k) ?? []), r]);
-    }
+    for (const r of rows) indexRow(r.code, r);
   } else {
     const bang = kq.loai === "khach_hang" ? customers : suppliers;
     const rows = await reader
@@ -132,32 +134,29 @@ export async function lapKeHoach(kq: KetQuaDoc, reader: Pick<typeof db, "select"
       .from(bang)
       .where(isNotNull(bang.code));
     rows.forEach((r) => {
-      if (r.code) map.set(r.code.toLowerCase(), r);
+      if (r.code) indexRow(r.code, r);
     });
   }
 
   for (const d of nhap) {
-    let ht: Record<string, unknown> | undefined;
-    if (kq.loai === "hang_hoa") {
-      ht = chinhXac.get(d.code);
-      if (!ht) {
-        const ungVien = theoThuong.get(d.code.toLowerCase()) ?? [];
-        if (ungVien.length > 1) {
-          // Câu lỗi nằm trong dấu xem trước nên thứ tự mã phải ổn định.
-          const danhSachMa = ungVien
-            .map((r) => r.code)
-            .sort()
-            .join(", ");
-          // Không đoán: ghi nhầm vào mặt hàng khác là sai số liệu không ai thấy.
-          kh.loi.push({
-            ...d,
-            loi: [`mã khớp nhiều mặt hàng chỉ khác hoa thường (${danhSachMa})`],
-          });
-          continue;
-        }
-        ht = ungVien[0];
-      }
-    } else ht = map.get(d.code.toLowerCase());
+    const code = normalizeIdentifier(d.code);
+    const matches = theoThuong.get(code.toLowerCase()) ?? [];
+    const exact = kq.loai === "hang_hoa" ? matches.filter((r) => normalizeIdentifier(String(r.code)) === code) : [];
+    const candidates = exact.length ? exact : matches;
+    if (candidates.length > 1) {
+      // Thứ tự phải ổn định vì câu lỗi nằm trong dấu xem trước.
+      const codes = candidates
+        .map((r) => String(r.code))
+        .sort()
+        .join(", ");
+      const reason =
+        kq.loai === "hang_hoa" && !exact.length
+          ? "mã khớp nhiều mặt hàng chỉ khác hoa thường"
+          : "mã khớp nhiều bản ghi sau khi chuẩn hoá Unicode";
+      kh.loi.push({ ...d, loi: [reason + " (" + codes + ")"] });
+      continue;
+    }
+    const ht = candidates[0];
     if (!ht) {
       kh.themMoi.push({ dong: d });
       continue;
