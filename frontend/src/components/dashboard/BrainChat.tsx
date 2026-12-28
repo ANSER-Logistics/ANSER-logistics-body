@@ -1,10 +1,11 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { CHAT_OFF_MESSAGE, isMockReply, readChatHealth } from "./brainChatHealth.mjs";
 
 /**
- * Khung hỏi đáp với Brain — nút nổi, dùng được ở mọi trang trong dashboard.
+ * Khung hỏi đáp với Brain — nút trên thanh đầu trang, dùng được ở mọi trang trong dashboard.
  *
  * Ba điều màn hình này phải làm đúng, vì làm sai thì người dùng tin vào thứ
  * không có thật:
@@ -114,6 +115,14 @@ export default function BrainChat() {
     }
   }
 
+  useEffect(() => {
+    if (!open) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(false);
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [open]);
   if (!open) {
     return (
       <button
@@ -122,7 +131,7 @@ export default function BrainChat() {
           setHealth("checking");
           setOpen(true);
         }}
-        className="fixed right-6 bottom-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-2xl shadow-lg shadow-violet-900/40 transition-transform hover:-translate-y-0.5"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-sky-500 text-2xl shadow-lg shadow-violet-900/40 transition-transform hover:-translate-y-0.5"
         title="Hỏi ANSER"
         aria-label="Hỏi ANSER"
       >
@@ -131,8 +140,9 @@ export default function BrainChat() {
     );
   }
 
-  return (
-    <div className="fixed right-6 bottom-6 z-40 flex h-[32rem] w-[min(24rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-zinc-950 shadow-2xl">
+  // Tách khỏi backdrop-filter của thanh đầu trang để định vị theo màn hình.
+  return createPortal(
+    <div className="fixed right-6 bottom-6 z-40 flex h-[32rem] max-h-[calc(100dvh-3rem)] w-[min(24rem,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-zinc-950 text-white shadow-2xl">
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
         <div>
           <p className="text-sm font-bold">Hỏi ANSER</p>
@@ -232,9 +242,10 @@ export default function BrainChat() {
           value={input}
           disabled={chatLocked}
           onChange={(e) => setInput(e.target.value)}
+          aria-label="Câu hỏi cho ANSER"
           placeholder="Hỏi về doanh thu, tồn kho, lãi lỗ..."
           maxLength={4000}
-          className="flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+          className="min-w-0 flex-1 rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
         />
         <button
           type="submit"
@@ -244,6 +255,7 @@ export default function BrainChat() {
           Gửi
         </button>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

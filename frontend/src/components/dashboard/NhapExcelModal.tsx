@@ -8,6 +8,7 @@
 // liệu, hoặc làm gãy giữa chừng. Ở đây chúng hiện thành ba nhóm rõ ràng và
 // người quyết có ghi hay không.
 
+import DashboardDialog from "@/components/dashboard/DashboardDialog";
 import { useState } from "react";
 import { XIcon } from "@/components/dashboard/icons";
 
@@ -16,6 +17,7 @@ type Dong = {
   code: string;
   name: string;
   stock?: number;
+  giaTriTon?: number;
   cost?: number | null;
   unit?: string;
   taxCode?: string;
@@ -107,11 +109,18 @@ export default function NhapExcelModal({
   const canKho = xem?.loai === "hang_hoa";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
+    <DashboardDialog titleId="excel-title" wide busy={dangChay} onDismiss={dong}>
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-zinc-950 p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">Nhập từ Excel</h2>
-          <button onClick={dong} className="rounded-lg p-1 text-zinc-400 hover:text-white">
+          <h2 id="excel-title" className="text-lg font-bold">
+            Nhập từ Excel
+          </h2>
+          <button
+            aria-label="Đóng"
+            disabled={dangChay}
+            onClick={dong}
+            className="rounded-lg p-1 text-zinc-400 hover:text-white"
+          >
             <XIcon className="h-5 w-5" />
           </button>
         </div>
@@ -137,6 +146,7 @@ export default function NhapExcelModal({
                 này.
               </p>
               <input
+                aria-label="Tệp Excel cần nhập"
                 type="file"
                 accept=".xlsx"
                 onChange={(e) => {
@@ -174,10 +184,11 @@ export default function NhapExcelModal({
 
               {canKho && (
                 <div className="mb-4">
-                  <label className="mb-1.5 block text-xs font-semibold text-zinc-400">
+                  <label htmlFor="excel-1" className="mb-1.5 block text-xs font-semibold text-zinc-400">
                     Kho nhận hàng mới. Hàng đã có sẽ cập nhật tại kho hiện tại.
                   </label>
                   <select
+                    id="excel-1"
                     value={warehouseId}
                     disabled={dangChay}
                     onChange={(e) => {
@@ -260,7 +271,15 @@ export default function NhapExcelModal({
                     <tr key={d.dongExcel} className="border-t border-white/[0.05]">
                       <td className="py-2 pr-3 text-zinc-500">dòng {d.dongExcel}</td>
                       <td className="py-2 pr-3">{d.code}</td>
-                      <td className="py-2 pr-3">{d.name}</td>
+                      <td className="py-2 pr-3">
+                        {d.name}
+                        {xem.loai === "hang_hoa" && (
+                          <p className="mt-1 text-xs text-zinc-300">
+                            Tồn: {hienGiaTri(d.stock)} {d.unit} · Giá trị tồn: {hienGiaTri(d.giaTriTon)}
+                            {d.giaTriTon != null ? " ₫" : ""}
+                          </p>
+                        )}
+                      </td>
                       <td className="py-2 text-xs text-amber-400">{d.canhBao.length ? d.canhBao.join(", ") : ""}</td>
                     </tr>
                   ))}
@@ -301,7 +320,7 @@ export default function NhapExcelModal({
           )}
         </div>
       </div>
-    </div>
+    </DashboardDialog>
   );
 }
 

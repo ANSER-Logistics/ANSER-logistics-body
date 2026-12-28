@@ -4,16 +4,30 @@
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 10;
 
-const attempts = new Map<string, { count: number; resetAt: number }>();
+const attempts = new Map<string, { count: number; failures: number; resetAt: number }>();
 
-export function checkLoginRateLimit(key: string): boolean {
+// Giữ chỗ trước khi kiểm tra mật khẩu để các yêu cầu đồng thời cùng chịu giới hạn.
+// Callback chỉ cập nhật cửa sổ đã cấp chỗ, kể cả khi xác thực kết thúc muộn.
+export function checkLoginRateLimit(key: string) {
   const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || now > entry.resetAt) {
-    attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
+  let entry = attempts.get(key);
+  if (!entry || now >= entry.resetAt) {
+    entry = { count: 0, failures: 0, resetAt: now + WINDOW_MS };
+    attempts.set(key, entry);
   }
-  if (entry.count >= MAX_ATTEMPTS) return false;
-  entry.count += 1;
-  return true;
+  if (entry.count >= MAX_ATTEMPTS) {
+    return {
+      allowed: false as const,
+      retryAfter: Math.ceil((entry.resetAt - now) / 1000),
+      allFailed: entry.failures === MAX_ATTEMPTS,
+    };
+  }
+  entry.count++;
+  const windowEntry = entry;
+  return {
+    allowed: true as const,
+    recordFailure() {
+      windowEntry.failures++;
+    },
+  };
 }

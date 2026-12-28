@@ -16,15 +16,19 @@ export async function POST(request: Request) {
   // Giới hạn theo IP + email (không chỉ IP) — tránh 1 IP chia sẻ (NAT văn phòng) bị khoá
   // chung vì 1 người gõ sai mật khẩu nhiều lần.
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  if (!checkLoginRateLimit(`${ip}:${String(email).toLowerCase()}`)) {
+  const attempt = checkLoginRateLimit(`${ip}:${String(email).toLowerCase()}`);
+  if (!attempt.allowed) {
+    const reason = attempt.allFailed ? "Đăng nhập sai quá nhiều lần." : "Bạn đã đạt giới hạn số lượt đăng nhập.";
+    const wait = attempt.retryAfter >= 60 ? `${Math.ceil(attempt.retryAfter / 60)} phút` : `${attempt.retryAfter} giây`;
     return NextResponse.json(
-      { message: "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút." },
-      { status: 429 },
+      { message: `${reason} Vui lòng thử lại sau ${wait}.` },
+      { status: 429, headers: { "Retry-After": String(attempt.retryAfter) } },
     );
   }
 
   const user = await findUserByEmail(email);
   if (!user || blockedDemo(user.email) || !(await bcrypt.compare(password, user.passwordHash))) {
+    attempt.recordFailure();
     return NextResponse.json({ message: "Email hoặc mật khẩu không đúng." }, { status: 401 });
   }
 

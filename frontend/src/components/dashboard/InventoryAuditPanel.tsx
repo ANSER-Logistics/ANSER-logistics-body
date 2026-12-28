@@ -165,6 +165,7 @@ export default function InventoryAuditPanel() {
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <input
+            aria-label="Tệp tồn kho"
             type="file"
             disabled={busy || costBusy}
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
