@@ -286,7 +286,11 @@ it("xoá số lượng và giá nháp khi đổi kho", async () => {
     "1",
   );
   await submit();
-  expect(JSON.parse(mock.mock.calls[2][1].body)).toMatchObject({ productId: "B", unitCost: null });
+  expect(JSON.parse(mock.mock.calls[2][1].body)).toMatchObject({
+    productId: "B",
+    expectedWarehouseId: "B",
+    unitCost: null,
+  });
 });
 it("mở lại được phiếu sau khi mất mạng", async () => {
   await start();

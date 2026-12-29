@@ -1,9 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { profileDelta } from "@/lib/profileDelta";
 import { XIcon } from "@/components/dashboard/icons";
 
 type PublicUser = { firstName: string; lastName: string; email: string; phone: string | null };
+
+async function sendUpdate(url: string, init: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch {
+    return Response.json(
+      { message: "Mất kết nối. Chưa xác nhận được kết quả. Kiểm tra lại trước khi gửi lần nữa." },
+      { status: 503 },
+    );
+  }
+}
 
 export default function ProfileModal({
   user,
@@ -33,20 +45,24 @@ export default function ProfileModal({
     setProfileError(null);
     setProfileSaved(false);
 
-    const res = await fetch("/api/auth/me", {
+    const res = await sendUpdate("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstName, lastName, phone: phone || null }),
+      body: JSON.stringify(profileDelta(user, { firstName, lastName, phone: phone || null })),
     });
     const data = await res.json().catch(() => ({}));
     setSavingProfile(false);
 
-    if (!res.ok) {
-      setProfileError(data.message ?? "Có lỗi xảy ra.");
+    if (!res.ok || !data?.user) {
+      setProfileError(data?.message ?? "Có lỗi xảy ra.");
       return;
     }
     setProfileSaved(true);
     onUpdated(data.user);
+    // Nhận cả những trường vừa được tab khác sửa, giữ phần gõ sau khi gửi.
+    setFirstName((v: string) => (v === firstName ? data.user.firstName : v));
+    setLastName((v: string) => (v === lastName ? data.user.lastName : v));
+    setPhone((v: string) => (v === phone ? (data.user.phone ?? "") : v));
   }
 
   async function savePassword() {
@@ -59,7 +75,7 @@ export default function ProfileModal({
     }
 
     setSavingPassword(true);
-    const res = await fetch("/api/auth/me", {
+    const res = await sendUpdate("/api/auth/me", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ currentPassword, newPassword }),
@@ -67,8 +83,8 @@ export default function ProfileModal({
     const data = await res.json().catch(() => ({}));
     setSavingPassword(false);
 
-    if (!res.ok) {
-      setPasswordError(data.message ?? "Có lỗi xảy ra.");
+    if (!res.ok || !data?.user) {
+      setPasswordError(data?.message ?? "Có lỗi xảy ra.");
       return;
     }
     setPasswordSaved(true);
@@ -97,7 +113,11 @@ export default function ProfileModal({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Họ</label>
               <input
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  setProfileSaved(false);
+                  setLastName(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -105,7 +125,11 @@ export default function ProfileModal({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Tên</label>
               <input
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                disabled={savingProfile}
+                onChange={(e) => {
+                  setProfileSaved(false);
+                  setFirstName(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -124,7 +148,11 @@ export default function ProfileModal({
             <label className="mb-1.5 block text-xs font-semibold text-zinc-400">Số điện thoại</label>
             <input
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              disabled={savingProfile}
+              onChange={(e) => {
+                setProfileSaved(false);
+                setPhone(e.target.value);
+              }}
               className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
             />
           </div>
@@ -150,7 +178,11 @@ export default function ProfileModal({
             <input
               type="password"
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
+              disabled={savingPassword}
+              onChange={(e) => {
+                setPasswordSaved(false);
+                setCurrentPassword(e.target.value);
+              }}
               className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
             />
           </div>
@@ -160,7 +192,11 @@ export default function ProfileModal({
               <input
                 type="password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={savingPassword}
+                onChange={(e) => {
+                  setPasswordSaved(false);
+                  setNewPassword(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>
@@ -169,7 +205,11 @@ export default function ProfileModal({
               <input
                 type="password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                disabled={savingPassword}
+                onChange={(e) => {
+                  setPasswordSaved(false);
+                  setConfirmPassword(e.target.value);
+                }}
                 className="w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
               />
             </div>

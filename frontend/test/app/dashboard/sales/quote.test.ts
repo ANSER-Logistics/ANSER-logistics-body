@@ -99,8 +99,8 @@ it.each(["-2", "", "0", "0.0001", "100000000000"])("chặn cả báo giá nếu 
   change("2");
   expect(quote().khoa).toBe(false);
   expect(quote().yeuCau().items).toEqual([
-    { productId: "A", quantity: 2 },
-    { productId: "A", quantity: 1 },
+    { productId: "A", expectedUnitPrice: 30000, quantity: 2 },
+    { productId: "A", expectedUnitPrice: 30000, quantity: 1 },
   ]);
 });
 it("giữ số lượng lẻ hợp lệ", async () => {

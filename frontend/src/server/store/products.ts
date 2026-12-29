@@ -19,12 +19,15 @@ export function productStatus(stock: number, threshold = LOW_STOCK_THRESHOLD) {
   return "Còn hàng" as const;
 }
 
-export async function listProducts(filter?: {
-  search?: string;
-  categoryId?: string;
-  category?: string;
-  warehouseIds?: string[];
-}): Promise<Product[]> {
+export async function listProducts(
+  filter?: {
+    search?: string;
+    categoryId?: string;
+    category?: string;
+    warehouseIds?: string[];
+  },
+  reader: Pick<typeof db, "select"> = db,
+): Promise<Product[]> {
   const conditions = [];
   if (filter?.categoryId) {
     conditions.push(eq(products.categoryId, filter.categoryId));
@@ -35,7 +38,7 @@ export async function listProducts(filter?: {
     conditions.push(inArray(products.warehouseId, filter.warehouseIds));
   }
 
-  const rows = await db
+  const rows = await reader
     .select({
       id: products.id,
       code: products.code,
@@ -219,7 +222,24 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(id: string) {
-  await db.delete(products).where(eq(products.id, id));
+  return db.transaction(async (tx) => {
+    // Cùng khóa với createTransaction và apDung trước khi kiểm tra sổ kho.
+    // Phiếu đang ghi sẽ hoàn tất trước lần kiểm tra này, hoặc chờ sản phẩm bị xoá.
+    const [product] = await tx.select({ id: products.id }).from(products).where(eq(products.id, id)).for("update");
+    if (!product) return false;
+
+    const [ticket] = await tx
+      .select({ id: inventoryTransactions.id })
+      .from(inventoryTransactions)
+      .where(eq(inventoryTransactions.productId, id))
+      .limit(1);
+    if (ticket) throw new ProductHasInventoryHistoryError();
+
+    await tx.delete(products).where(eq(products.id, id));
+    return true;
+  });
 }
 
 export class WarehouseChangeError extends Error {}
+
+export class ProductHasInventoryHistoryError extends Error {}

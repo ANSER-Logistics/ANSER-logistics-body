@@ -1,3 +1,4 @@
+import { blockedDemo } from "@/server/demo";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { COOKIE_NAME, credentialVersion, verifyToken } from "@/server/auth";
@@ -9,7 +10,9 @@ export async function getSessionUser() {
   const payload = token ? verifyToken(token) : null;
   if (!payload) return undefined;
   const user = await findUserById(payload.sub);
-  return user && credentialVersion(user.passwordHash) === payload.credential ? user : undefined;
+  return user && !blockedDemo(user.email) && credentialVersion(user.passwordHash) === payload.credential
+    ? user
+    : undefined;
 }
 
 export async function requireAdmin() {

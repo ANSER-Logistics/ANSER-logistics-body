@@ -1,3 +1,4 @@
+import { compareProductIds } from "@/server/productLocks";
 // Đối chiếu dòng đã đọc với dữ liệu đang có, rồi ghi — khi người đã xác nhận.
 //
 // HAI BƯỚC, KHÔNG PHẢI MỘT. `lapKeHoach` chỉ ĐỌC và trả về "sẽ thêm bao nhiêu,
@@ -306,7 +307,8 @@ export async function apDung(
           });
           ra.them++;
         }
-        for (const m of kh.capNhat) {
+        const byProduct = [...kh.capNhat].sort((a, b) => compareProductIds(a.idHienTai!, b.idHienTai!));
+        for (const m of byProduct) {
           const d = m.dong;
           // Chỉ ghi trường file CÓ nhắc tới (bất biến 7): `undefined` = giữ nguyên,
           // đúng như bảng xem trước đã hứa với người bấm Xác nhận. Ghi `stock ?? 0`

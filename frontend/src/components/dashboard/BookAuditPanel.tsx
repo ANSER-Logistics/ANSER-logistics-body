@@ -1,7 +1,9 @@
 "use client";
 
+import { vatVerdict } from "./vatVerdict";
 import { useState } from "react";
 import type { BrainFinding, BrainPeriodDiff, BrainProductImport } from "@/server/brain";
+import { periodAmount } from "./periodAmount";
 import FindingList, { KhungTaiFile, O, TuChoiKiem, vnd } from "./FindingList";
 
 /**
@@ -19,6 +21,7 @@ import FindingList, { KhungTaiFile, O, TuChoiKiem, vnd } from "./FindingList";
  */
 
 type KetQuaDiff = BrainPeriodDiff & {
+  summary: BrainPeriodDiff["summary"] & { số_phát_hiện_chưa_quy_ra_tiền?: number };
   imports?: { truoc?: { file_name?: string | null }; sau?: { file_name?: string | null } };
 };
 
@@ -29,6 +32,7 @@ export default function BookAuditPanel() {
   const [fTruoc, setFTruoc] = useState<File | null>(null);
   const [fSau, setFSau] = useState<File | null>(null);
   const [diff, setDiff] = useState<KetQuaDiff | null>(null);
+  const amount = diff && diff.summary.so_sánh_được ? periodAmount(diff.summary, diff.findings) : null;
 
   // --- thuế suất ---
   const [fThue, setFThue] = useState<File | null>(null);
@@ -84,6 +88,7 @@ export default function BookAuditPanel() {
   }
 
   const s = thue?.audit?.summary;
+  const verdict = s && vatVerdict(s);
 
   return (
     <div className="space-y-6">
@@ -165,7 +170,12 @@ export default function BookAuditPanel() {
                   gia_tri={diff.summary.có_sửa_hồi_tố ? "CÓ" : "Không"}
                   tone={diff.summary.có_sửa_hồi_tố ? "text-red-400" : "text-emerald-400"}
                 />
-                <O nhan="Tiền liên quan" gia_tri={`${vnd(diff.summary.tổng_tiền_ảnh_hưởng ?? 0)}đ`} />
+                <O
+                  nhan="Tiền liên quan"
+                  gia_tri={amount?.total == null ? "Chưa xác định" : `${vnd(amount.total)}đ`}
+                  phu={amount?.note}
+                  tone={amount?.note ? "text-amber-300" : undefined}
+                />
               </div>
 
               {diff.findings.length ? (
@@ -231,11 +241,13 @@ export default function BookAuditPanel() {
 
               {thue?.audit?.findings.length ? (
                 <FindingList findings={thue.audit.findings as BrainFinding[]} />
-              ) : (
-                <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 text-sm text-emerald-300">
-                  Cờ thuế của danh mục khớp với quy định hiện hành.
+              ) : verdict ? (
+                <p
+                  className={`rounded-xl border p-4 text-sm ${verdict.complete ? "border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-300" : "border-amber-500/25 bg-amber-500/[0.06] text-amber-300"}`}
+                >
+                  {verdict.message}
                 </p>
-              )}
+              ) : null}
             </>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { compareProductIds } from "@/server/productLocks";
 import { salesLineTotal, validSalesQuantity } from "@/lib/salesQuantity";
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
@@ -46,13 +47,16 @@ export function invoiceIdsInWarehouses(warehouseIds: string[]) {
     .where(invoiceInWarehouses(warehouseIds));
 }
 
-export async function listInvoices(filter?: { limit?: number; warehouseIds?: string[] }) {
+export async function listInvoices(
+  filter?: { limit?: number; warehouseIds?: string[] },
+  reader: Pick<typeof db, "select"> = db,
+) {
   const limit = filter?.limit ?? 50;
 
   if (filter?.warehouseIds) {
     const scopedInvoiceIds = invoiceIdsInWarehouses(filter.warehouseIds);
 
-    return db
+    return reader
       .select()
       .from(salesInvoices)
       .where(inArray(salesInvoices.id, scopedInvoiceIds))
@@ -60,7 +64,7 @@ export async function listInvoices(filter?: { limit?: number; warehouseIds?: str
       .limit(limit);
   }
 
-  return db.select().from(salesInvoices).orderBy(desc(salesInvoices.createdAt)).limit(limit);
+  return reader.select().from(salesInvoices).orderBy(desc(salesInvoices.createdAt)).limit(limit);
 }
 
 export async function getInvoiceById(id: string) {
@@ -105,7 +109,7 @@ export async function createInvoice(input: {
     }[] = [];
 
     const lockedProducts = new Map<string, typeof products.$inferSelect>();
-    for (const [productId, thousandths] of quantityByProduct) {
+    for (const [productId, thousandths] of [...quantityByProduct].sort(([a], [b]) => compareProductIds(a, b))) {
       const quantity = thousandths / 1000;
       const [product] = await tx.select().from(products).where(eq(products.id, productId)).limit(1).for("update");
       if (!product) {

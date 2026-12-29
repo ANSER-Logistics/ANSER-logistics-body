@@ -1,3 +1,4 @@
+import { sumStockQuantity } from "@/lib/stockQuantity";
 import BarChartCard from "@/components/dashboard/BarChartCard";
 import StatCard from "@/components/dashboard/StatCard";
 import { AlertTriangleIcon, ArrowDownIcon, ArrowUpIcon, BoxIcon, ChartIcon } from "@/components/dashboard/icons";
@@ -83,13 +84,13 @@ export default async function DashboardPage() {
             <StatCard label="Tổng sản phẩm" value={String(totalProducts)} accent="sky" icon={BoxIcon} />
             <StatCard
               label="Nhập kho 7 ngày qua"
-              value={String(dailyFlow.reduce((s, d) => s + d.a, 0))}
+              value={String(sumStockQuantity(dailyFlow.map((d) => d.a)))}
               accent="emerald"
               icon={ArrowDownIcon}
             />
             <StatCard
               label="Xuất kho 7 ngày qua"
-              value={String(dailyFlow.reduce((s, d) => s + d.b, 0))}
+              value={String(sumStockQuantity(dailyFlow.map((d) => d.b)))}
               accent="violet"
               icon={ArrowUpIcon}
             />

@@ -24,10 +24,6 @@ import { inventoryTransactions, products } from "@/server/db/schema";
  * GET /api/inventory/reconcile?productId=...
  */
 
-// Dung sai làm tròn cho numeric(14,3) — dưới ngưỡng này coi là bằng nhau, không
-// phải sai lệch thật. Không dùng so sánh `!==` trực tiếp trên số thực.
-const EPSILON = 0.001;
-
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
@@ -43,13 +39,16 @@ export async function GET(request: Request) {
   // Group theo products.id là đủ để select thêm code/name/stock của cùng bảng
   // (Postgres cho phép nhờ functional dependency qua primary key) — không cần
   // liệt kê hết vào GROUP BY.
+  const ledger = sql<string>`coalesce(sum(${inventoryTransactions.quantity}), 0)`;
   const rows = await db
     .select({
       productId: products.id,
       code: products.code,
       name: products.name,
       productStock: products.stock,
-      ledgerBalance: sql<string>`coalesce(sum(${inventoryTransactions.quantity}), 0)`,
+      ledgerBalance: ledger,
+      // Trừ trên numeric trước khi chuyển kết quả sang số JavaScript.
+      diff: sql<string>`${products.stock} - ${ledger}`,
     })
     .from(products)
     .leftJoin(inventoryTransactions, eq(inventoryTransactions.productId, products.id))
@@ -67,10 +66,10 @@ export async function GET(request: Request) {
         name: r.name,
         productStock,
         ledgerBalance,
-        diff: productStock - ledgerBalance,
+        diff: Number(r.diff),
       };
     })
-    .filter((r) => Math.abs(r.diff) > EPSILON);
+    .filter((r) => r.diff !== 0);
 
   return NextResponse.json({
     checkedAt: new Date().toISOString(),

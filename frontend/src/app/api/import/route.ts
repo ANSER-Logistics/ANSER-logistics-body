@@ -1,3 +1,4 @@
+import { isDeadlock } from "@/server/productLocks";
 import { NextResponse } from "next/server";
 
 import { docExcel } from "@/server/import/doc-excel";
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
     // Drizzle có thể bọc lỗi PostgreSQL trong cause.
     const pgCode = (err: unknown): unknown =>
       err instanceof Error ? ("code" in err ? err.code : pgCode(err.cause)) : undefined;
-    if (e instanceof KeHoachDaDoiError || pgCode(e) === "40001" || pgCode(e) === "23505") {
+    if (e instanceof KeHoachDaDoiError || isDeadlock(e) || pgCode(e) === "40001" || pgCode(e) === "23505") {
       return NextResponse.json({ message: new KeHoachDaDoiError().message }, { status: 409 });
     }
     return NextResponse.json({ message: e instanceof Error ? e.message : "Ghi thất bại." }, { status: 400 });

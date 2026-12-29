@@ -10,10 +10,11 @@ import { listReceivables } from "@/server/store/receivables";
 import { getCompanySettings } from "@/server/store/settings";
 
 /**
- * Gom dữ liệu cho một biểu mẫu. Số liệu lấy từ database, KHÔNG nhận giá hay
- * tổng từ trình duyệt; trình duyệt chỉ nói hoá đơn nào, hàng nào, bao nhiêu.
+ * Gom dữ liệu cho một biểu mẫu. Đơn giá từ trình duyệt chỉ dùng để đối chiếu.
+ * Đơn giá và thành tiền gửi Brain lấy từ dữ liệu của hệ thống.
  */
 
+export class BaoGiaDaDoi extends Error {}
 export class YeuCauKhongHopLe extends Error {}
 
 export type YeuCauBieuMau =
@@ -22,7 +23,7 @@ export type YeuCauBieuMau =
       mau: "bao_gia";
       customerId?: string;
       customerName?: string;
-      items: { productId: string; quantity: number }[];
+      items: { productId: string; quantity: number; expectedUnitPrice: number }[];
       hieuLucDen?: string;
     };
 
@@ -61,6 +62,8 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
     ) {
       throw new YeuCauKhongHopLe("Chọn ít nhất một mặt hàng với số lượng dương, tối đa 3 chữ số thập phân.");
     }
+    if (items.some((i) => !Number.isSafeInteger(i.expectedUnitPrice) || i.expectedUnitPrice < 0))
+      throw new YeuCauKhongHopLe("Thiếu hoặc sai đơn giá đã xem. Hãy tải lại trang bán hàng.");
     if (yc.customerId && !UUID.test(yc.customerId)) throw new YeuCauKhongHopLe("Khách hàng không hợp lệ.");
     const hang = await db
       .select()
@@ -75,6 +78,10 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
     const dong = items.map((i) => {
       const p = theoId.get(i.productId);
       if (!p) throw new YeuCauKhongHopLe("Có mặt hàng không còn trong danh mục.");
+      if (p.price !== i.expectedUnitPrice)
+        throw new BaoGiaDaDoi(
+          "Giá của " + p.name + " đã đổi. Hãy tải lại trang và kiểm tra giá trước khi tải báo giá.",
+        );
       return {
         ten: p.name,
         don_vi: p.unit,
@@ -84,10 +91,13 @@ export async function duLieuBieuMau(yc: YeuCauBieuMau): Promise<BrainDocumentReq
         thanh_tien: salesLineTotal(p.price, i.quantity),
       };
     });
+    const doi_tac = await benKhach(yc.customerId, yc.customerId ? "" : String(yc.customerName ?? "").trim());
+    if (yc.customerId && !doi_tac.ten?.trim())
+      throw new BaoGiaDaDoi("Không còn hồ sơ khách hàng hợp lệ. Hãy tải lại trang và chọn lại khách.");
     return {
       mau: yc.mau,
       ben_lap,
-      doi_tac: await benKhach(yc.customerId, String(yc.customerName ?? "").trim()),
+      doi_tac,
       dong,
       hieu_luc_den: yc.hieuLucDen || null,
     };

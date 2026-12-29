@@ -50,7 +50,7 @@ const CHI_QUAN_TRI = new Set([
   "/dashboard/settings",
 ]);
 
-export default function Sidebar({ laAdmin = false }: { laAdmin?: boolean }) {
+export default function Sidebar({ laAdmin = false, demo = false }: { laAdmin?: boolean; demo?: boolean }) {
   const pathname = usePathname();
   const muc = navItems.filter((item) => laAdmin || !item.href || !CHI_QUAN_TRI.has(item.href));
 
@@ -105,7 +105,7 @@ export default function Sidebar({ laAdmin = false }: { laAdmin?: boolean }) {
       <div className="space-y-3 rounded-xl border border-white/[0.08] bg-black/30 p-4">
         <div>
           <p className="text-xs font-semibold text-zinc-300">ANSER Engine v2.0</p>
-          <p className="mt-1 text-[11px] text-zinc-500">Bản demo — dữ liệu mẫu</p>
+          {demo && <p className="mt-1 text-[11px] text-zinc-500">Bản demo — dữ liệu mẫu</p>}
         </div>
         <div className="border-t border-white/[0.06] pt-3">
           <TrangThaiAI />

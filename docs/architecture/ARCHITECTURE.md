@@ -79,7 +79,7 @@ ANSER-logistics/
         │   ├── import/                         # nhập Excel MISA (doc-excel.ts đọc, ap-dung.ts lập kế hoạch/ghi)
         │   ├── brain.ts, brainReport.ts, uploadGuard.ts   # gọi Brain AI
         │   ├── n8n.ts, n8nApi.ts               # webhook và REST của n8n
-        │   └── reports.ts
+        │   └── reports.ts     # Tổng quan cộng lượng nhập, xuất theo phần nghìn cho từng ngày và cả tuần. Tiền nhập làm tròn từng phiếu đến đồng trong tongQuan.ts.
         └── components/                         # AmbientOrbs, AuthShell, FloatingInput, dashboard/*
 ```
 
@@ -231,6 +231,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
   route chỉ cần `if (response) return response;`.
 - Trang Nhân sự tự hiện màn hình "Không có quyền truy cập" nếu `GET /api/employees` hoặc
   `GET /api/users` trả `403` (không dựa vào ẩn/hiện menu — kiểm tra thật ở API).
+- Khi ghi tài khoản, `POST /api/users` trả 409 nếu email vừa được dùng hoặc hồ sơ liên kết vừa bị xoá. Không ghi tài khoản khi có xung đột.
 - An toàn khi quản lý tài khoản (`/api/users/[id]`): không cho tự xoá chính mình; không cho hạ
   quyền hoặc xoá **admin cuối cùng** (đếm qua `countAdmins()`) — tránh khoá hết quyền quản trị.
 - **`role: "admin"` dành riêng cho đội dev ANSER** — `ASSIGNABLE_ROLES = ["staff"]`
@@ -244,7 +245,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
   (02/11/2026). Tài khoản nhân viên chỉ tạo được qua trang Nhân sự (admin).
 - `seedDemoUser()` đảm bảo tài khoản demo có `role: "admin"` — đây là tài khoản chủ duy nhất
   để vào được trang Nhân sự lần đầu. Nó chạy trong `runStartupSeed()`, và `instrumentation.ts`
-  chỉ gọi hàm đó khi `ENABLE_STARTUP_SEED=true`. Production để tắt: seed tạo dữ liệu mẫu và một
+  chỉ gọi hàm đó khi `ENABLE_STARTUP_SEED=true`. Cờ này mặc định tắt. Khi tắt, trang đăng nhập không gửi thông tin mẫu, thanh bên ẩn nhãn demo và máy chủ từ chối đăng nhập lẫn phiên cũ của tài khoản mẫu. Khởi động lại sau khi đổi cờ. Trước bàn giao, kiểm tra tài khoản mẫu trong database khách và đổi mật khẩu nếu đã tạo. Không tự xoá tài khoản. Production để tắt: seed tạo dữ liệu mẫu và một
   tài khoản admin có mật khẩu công khai, nên không được chạy trên database của khách.
 
 | File | Vai trò |
@@ -258,7 +259,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/server/db/client.ts` | Singleton `db` (`drizzle(new Pool(...))`, driver `neon-serverless`). |
 | `drizzle.config.ts` | Config cho `drizzle-kit` (đọc `DATABASE_URL` từ `.env.local` qua `dotenv`). Script: `pnpm db:generate` (sinh migration SQL từ schema), `pnpm db:migrate` (áp dụng lên database; không chạy trên nhánh Neon `production`). |
 | `src/instrumentation.ts` | Hook chuẩn của Next.js, chạy 1 lần lúc server khởi động. Chỉ khi `ENABLE_STARTUP_SEED=true` mới gọi `runStartupSeed()` (`store/seed.ts`): `seedDemoUser()`, `ensureDefaultWarehouseAndBackfill()`, `seedCategories()`, `seedInitialData()`, `ensureCompanySettingsRow()`, mỗi bước tự kiểm bảng của mình nên chạy lại không hại. |
-| `src/server/brain.ts`, `brainReport.ts`, `uploadGuard.ts` | Client gọi Brain AI (`BRAIN_URL`, `BRAIN_API_TOKEN`); `brainReport.ts` đổi dữ liệu bán hàng trong DB thành đúng dạng Brain cần; `uploadGuard.ts` chặn file `.xlsx` quá cỡ trước khi gửi sang Brain. |
+| `src/server/brain.ts`, `brainReport.ts`, `uploadGuard.ts` | Client gọi Brain AI (`BRAIN_URL`, `BRAIN_API_TOKEN`, tuỳ chọn ký HMAC-SHA256 qua `BRAIN_HMAC_KEY_ID`/`BRAIN_HMAC_KEY`); `brainReport.ts` đổi dữ liệu bán hàng trong DB thành đúng dạng Brain cần; `uploadGuard.ts` chặn file `.xlsx` quá cỡ trước khi gửi sang Brain. |
 | `src/server/import/` | Nhập danh mục MISA: `doc-excel.ts` đọc 3 bản xuất (hàng hoá, khách hàng, nhà cung cấp) mà không ghi gì; `ap-dung.ts` lập kế hoạch (`lapKeHoach`) rồi ghi (`apDung`) sau khi người dùng xác nhận. |
 | `src/server/store/categories.ts` | `listCategories()`, `getCategoryById()`, `getOrCreateCategoryByName()` (chuẩn hoá tên: Unicode NFC, bỏ khoảng trắng thừa, để "Dầu nhớt" và "dầu nhớt" không thành hai danh mục), `seedCategories()`. |
 | `src/server/store/inventoryCost.ts`, `inventoryCostMatch.ts`, `inventoryCostImport.ts` | Giá vốn bình quân gia quyền (`weightedAverageCost`, trả `null` khi chưa đủ cơ sở, không quy về 0), khớp dòng giá vốn từ file với danh mục hàng, và nạp vào `products.cost` (luôn xem trước, mặc định chỉ điền chỗ đang trống). Hai file đầu thuần, không đụng DB. |
@@ -275,7 +276,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/server/store/customers.ts` | `listCustomers(search?)` (JOIN `salesInvoices`, trả kèm `invoiceCount`/`totalSpent`/`lastOrderAt` tính từ dữ liệu thật), `getCustomerById`, `createCustomer`, `updateCustomer`, `deleteCustomer` (xoá khách không xoá hoá đơn cũ — `salesInvoices.customerId` dùng `onDelete: "set null"`), hàm `customerType(invoiceCount)` → `"Khách hàng mới"` nếu `invoiceCount === 0`, ngược lại `"Khách hàng cũ"` (tự động, không gán tay). PATCH không có trường thay đổi trả khách hàng hiện tại. Khách hàng dùng chung toàn doanh nghiệp — không gắn `warehouseId`. |
 | `src/server/store/sales.ts` | `listInvoices`, `getInvoiceById`, `createInvoice` (nhận `customerId?` tuỳ chọn — liên kết khách hàng đã lưu, hoặc để trống cho khách vãng lai chỉ có `customerName` tự do) — 1 `db.transaction()` gộp cả 3 việc: insert hoá đơn + dòng hàng (snapshot `productName`/`unitPrice` tại thời điểm bán — không dùng giá hiện tại để không làm sai lịch sử doanh thu khi giá đổi), trừ `products.stock`, và ghi 1 dòng `inventoryTransactions` (`type: "export"`) để lịch sử kho vẫn đầy đủ. Gộp số lượng nếu cùng sản phẩm xuất hiện nhiều dòng trong 1 hoá đơn trước khi kiểm tra tồn kho. **Làm tròn tiền (#68):** số lượng dương, tối đa 3 chữ số thập phân (`validSalesQuantity()`); thành tiền **từng dòng** = `salesLineTotal(đơn giá, số lượng)`, tính bằng số nguyên theo phần nghìn rồi làm tròn **nửa đồng lên** (`2,75 × 33.333₫ = 91.665,75 → 91.666₫`); tổng hoá đơn = tổng các dòng đã làm tròn. Báo giá (`server/bieuMau.ts`) và ô "Tổng cộng" ở trang Bán hàng dùng đúng hai hàm này trong `src/lib/salesQuantity.ts`, nên ba nơi ra cùng số. Không dùng `Math.round(giá × số lượng)`: `33.500 × 1,001` ra `33533,49999…` và bị làm tròn xuống. Từ chối cả hoá đơn bằng `InvoiceAmountError` (route trả `400`) khi có dòng làm tròn ra ≤ 0₫, hoặc tổng vượt `2.147.483.647₫` (giới hạn cột `integer` cho tới khi #67 chuyển tiền sang `bigint`). |
 | `src/server/reports.ts` | `getReportSummary()` — tổng hợp tồn kho/nhập-xuất/cảnh báo/**doanh thu** (từ `salesInvoices`/`salesInvoiceItems`) dùng chung bởi trang Dashboard và trang Báo cáo. `getSalesReportForPeriod("day"\|"week"\|"month")` — tổng đơn/doanh thu/top 5 sản phẩm trong khung thời gian, dùng bởi endpoint n8n. |
-| `src/app/api/health/route.ts` | `GET` → `{ status: "ok" }`. |
+| `src/app/api/health/route.ts` | Kiểm tra kết nối bằng `SELECT 1` trong tối đa 10 giây. Nên gọi cách nhau ít nhất 5 phút để Neon có thể ngủ. |
 | `src/app/api/auth/{register,login,logout}/route.ts` | Như cũ, nay `await` các hàm store bất đồng bộ. |
 | `src/app/api/warehouses/route.ts`, `.../[id]/route.ts` | `GET` → `{warehouses}`, `POST` tạo kho mới, `PATCH /{id}` sửa `notificationEmail`. |
 | `src/app/api/n8n/internal/warehouses/route.ts` | `GET` → `{ warehouses: [{id, name, notification_email}] }` — không cần cookie đăng nhập (n8n gọi server-to-server). |
@@ -296,7 +297,7 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `src/app/api/categories/route.ts`, `src/app/api/n8n/status/route.ts` | `GET` danh mục; `GET` trạng thái kết nối n8n (`/healthz`) cho pill trên trang Tự động hoá. |
 | `src/app/api/automation/rules/[id]/run/route.ts`, `.../schedule/route.ts` | `POST` chạy rule (đảm bảo Active; loại webhook thì gọi webhook ngay 1 lần); `PATCH` đổi giờ/ngày chạy báo cáo bằng cách sửa node Schedule Trigger trong n8n. |
 | `src/app/api/auth/me/route.ts` | `GET` thông tin tài khoản đang đăng nhập (đọc cookie qua `getSessionUser()`), `PATCH` sửa tên/SĐT và/hoặc đổi mật khẩu (yêu cầu đúng `currentPassword`). |
-| `src/app/api/employees/route.ts`, `.../[id]/route.ts` | CRUD hồ sơ nhân viên (tên, chức vụ, liên hệ, kho phụ trách, ngày vào làm) — chỉ admin (`requireAdmin()`). |
+| `src/app/api/employees/route.ts`, `.../[id]/route.ts` | Xoá trả 409 nếu nhân viên đã lập phiếu kho để giữ người lập khi đối chiếu. CRUD hồ sơ nhân viên (tên, chức vụ, liên hệ, kho phụ trách, ngày vào làm) — chỉ admin (`requireAdmin()`). |
 | `src/app/api/users/route.ts`, `.../[id]/route.ts` | Chỉ admin. `GET`/`POST` liệt kê hoặc tạo tài khoản (có thể gắn `employeeId`, gán `role`). `PATCH` đổi role hoặc đặt lại mật khẩu cho tài khoản `staff` (`newPassword` tối thiểu 6 ký tự). Tự đổi mật khẩu qua `PATCH /api/auth/me`. `DELETE` xoá tài khoản. Chặn hạ quyền/xoá admin cuối cùng và tự xoá chính mình. |
 
 ### Endpoint chi tiết
@@ -306,11 +307,13 @@ Route Handler trong phạm vi (trừ vài route công khai hoặc dùng token ri
 | `POST /api/auth/register` | `firstName, lastName, email, phone?, password` | `201` + set cookie + `{ user }` | `400` thiếu field/mật khẩu <6 ký tự, `409` email đã tồn tại |
 | `POST /api/auth/login` | `email, password` | `200` + set cookie + `{ user }` | `400` thiếu field, `401` sai email/mật khẩu |
 | `POST /api/auth/logout` | — | `204`, xoá cookie | — |
-| `GET /api/health` | — | `200 { status: "ok" }` | — |
+| `GET /api/health` | Công khai | `200 { status: "ok" }` | `503 {"status":"unavailable"}` khi lỗi hoặc hết giờ |
 
 **Vì sao dùng `cookies()` từ `next/headers` thay vì set header thủ công?** Route Handlers
 trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` — không cần tự dựng
 `Set-Cookie` header hay dùng thư viện như `cookie-parser` (khác Express).
+
+**Ngày chứng từ gần đây.** API tổng hợp hiển thị ngày nhập và ngày bán theo giờ Việt Nam. Ví dụ, 17:00 UTC ngày 31/12 là 00:00 ngày 1/1 tại Việt Nam.
 
 ## 5. Frontend — UI
 
@@ -334,7 +337,7 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/cashflow/page.tsx` | `/dashboard/cashflow` | Chỉ tính vốn khi đủ phải thu, phải trả và giá trị tồn kho. Bảng thiếu vai trò bị từ chối. Server Component bọc `CashHealthPanel` — quy tiền nằm trong công nợ phải thu, hàng tồn và công nợ phải trả về cùng đơn vị số ngày. |
 | `dashboard/audit/page.tsx` | `/dashboard/audit` | Server Component bọc `BookAuditPanel` — so hai bản xuất cùng kỳ để tìm chứng từ bị sửa hồi tố, và đối chiếu thuế suất GTGT từng mã hàng. |
 | `dashboard/documents/page.tsx` | `/dashboard/documents` | Client Component — nạp tài liệu nội bộ vào kho tri thức của Brain và đọc ảnh hoá đơn cước; hiện cảnh báo lúc nạp và cờ "không kiểm được" của hoá đơn. |
-| `dashboard/staff/page.tsx` | `/dashboard/staff` | Client Component — quản lý nhân sự và tài khoản, chỉ admin (mục 4.3). |
+| `dashboard/staff/page.tsx` | `/dashboard/staff` | Client Component — quản lý nhân sự và tài khoản, chỉ admin (mục 4.3). Khi trùng tên, ô chọn và bảng tài khoản hiện thêm chức vụ, điện thoại và mã hồ sơ nếu vẫn trùng. |
 | `dashboard/settings/page.tsx` | `/dashboard/settings` | Client Component — thông tin doanh nghiệp (`/api/settings/company`). |
 
 ### `src/components/`
@@ -353,6 +356,8 @@ trong Next.js hỗ trợ đọc/ghi cookie trực tiếp qua `await cookies()` �
 | `dashboard/StatCard.tsx` | Thẻ KPI. |
 | `dashboard/BarChartCard.tsx` | Biểu đồ cột vẽ bằng CSS. |
 | `dashboard/icons.tsx` | Icon SVG viết tay. |
+
+**Báo cáo theo danh mục.** Hàng chưa phân loại tham gia tính tỷ lệ tồn như các nhóm khác. Nếu tên “Không rõ danh mục” đã có người dùng, báo cáo thêm “(tự động)” và đánh số khi cần.
 
 ## 6. Các luồng hoạt động chính
 
@@ -432,6 +437,7 @@ kiểm tra quyền chi tiết theo role vẫn nằm ở từng Route Handler (`r
 | Validate input thủ công (`if (!x)`) | Lọt dữ liệu sai định dạng (email, phone...) | Dùng `zod` để validate schema request body |
 | Không có error handler tập trung | Lỗi runtime không kiểm soát trong Route Handler trả về 500 mặc định của Next, không có format nhất quán | Viết helper `apiError()`/wrapper dùng chung cho mọi route |
 | Rate-limit đăng nhập chỉ trong bộ nhớ 1 process (`src/server/rateLimit.ts`) | Không đồng bộ nếu scale ngang nhiều instance — giới hạn thật cao hơn số đặt ra | Chuyển sang Redis (hoặc tương tự) nếu scale ngang |
+| Chữ ký HMAC gửi Brain (`BRAIN_HMAC_KEY`) phủ đường dẫn đúng như Body gửi đi, kể cả tiền tố trong `BRAIN_URL`; Brain kiểm `scope["path"]` đúng như nó nhận (`src/api/hmac_auth.py`, không dùng `root_path` hay `X-Forwarded-Prefix`) | `BRAIN_URL` có đường dẫn con (`https://gw/brain`) sau một proxy cắt tiền tố thì hai bên ký hai đường dẫn khác nhau: chế độ `enforce` từ chối mọi lời gọi (401, Body báo `unauthorized`) | `BRAIN_URL` chỉ là origin, như cách triển khai Brain đang ghi (Cloudflare Tunnel `brain.<tên miền>` → `http://brain:8000`, giữ nguyên đường dẫn). Cần tiền tố thì thống nhất với team Brain trước khi đổi cách ký |
 | Phân quyền theo phòng ban (Kế toán/Kinh doanh/Kho) chưa làm — chỉ 2 cấp staff/admin | Không phân biệt được ai được xem/sửa gì trong cùng cấp `staff` | Chờ xác nhận nhu cầu thật từ khách hàng (`BLOCKERS.md` Q1, đã đóng theo hướng "không cần") |
 
 **Đã xử lý (Việc 3 — Siết xác thực & phân quyền, 02–04/11/2026):** `JWT_SECRET` fallback dev giờ
@@ -456,3 +462,5 @@ API và store dùng chung `validStockQuantity` trong `src/lib/stockQuantity.ts`.
 Giữ nguyên chuỗi người nhập cho tới khi kiểm tra để tránh làm tròn ngầm.
 Nếu quy đổi đơn vị, xử lý sai số ở bước tính trước khi gọi store.
 Ví dụ, `0.1 + 0.2` cho `0.30000000000000004`. Có thể cộng theo phần nghìn rồi chia lại cho 1.000.
+
+**Phiếu nhập kho.** Đơn giá để trống là chưa biết. Nếu có, nhập số nguyên từ 0 đến 2.147.483.647 đồng. API trả 400 nếu đơn giá sai hoặc tồn sau khi nhập vượt 99.999.999.999,999. Không ghi phiếu khi từ chối.

@@ -284,3 +284,30 @@ it("từ chối dữ liệu đối chiếu thiếu trường trước khi cập 
   expect((await PATCH(request({ name: "Mai", phone: null, expected: { name: "An" } }))).status).toBe(400);
   expect(await getCompanySettings()).toMatchObject({ name: "An", phone: "0901111111" });
 });
+
+async function picker(names: string[]) {
+  for (const [i, name] of names.entries())
+    await createEmployee({ name, phone: "090000000" + i, position: i ? "Kho" : "Bán hàng" });
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(
+      url === "/api/employees"
+        ? { employees: await listEmployees() }
+        : { users: [], warehouses: [], user: { id: "admin" } },
+    ),
+  );
+  await mount(staff);
+  find(staff(), (e) => e.type === "button" && String(e.props.children).includes("Thêm tài khoản")).props.onClick();
+  const opts = React.Children.toArray(
+    find(staff(), (e) => e.type === "select" && e.props.value === "").props.children,
+  ) as Element[];
+  const rows = opts.filter((e) => e.props.value);
+  expect(rows).toHaveLength(2);
+  expect(new Set(rows.map((e) => e.props.value)).size).toBe(2);
+  return rows.map((e) => String(e.props.children));
+}
+it("giữ nguyên tên khi không trùng", async () => expect(new Set(await picker(["Mai", "An"])).size).toBe(2));
+it("phân biệt hai nhân viên khi liên kết tài khoản", async () => {
+  const labels = await picker(["Lê Mai", "Lê Mai"]);
+  expect(labels).toEqual(expect.arrayContaining(["Lê Mai · Kho · 0900000001", "Lê Mai · Bán hàng · 0900000000"]));
+  expect(new Set(labels).size).toBe(2);
+});

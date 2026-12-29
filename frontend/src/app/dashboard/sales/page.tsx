@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { PlusIcon, TrashIcon, TruckIcon } from "@/components/dashboard/icons";
 import LichSuHoaDon from "@/components/dashboard/LichSuHoaDon";
 import NutBieuMau from "@/components/dashboard/NutBieuMau";
@@ -32,20 +32,41 @@ export default function SalesPage() {
   // Tăng sau mỗi hoá đơn mới để bảng lịch sử đọc lại.
   const [soHoaDonMoi, setSoHoaDonMoi] = useState(0);
 
-  const load = useCallback(async () => {
-    const [productsRes, invoicesRes, customersRes, warehousesRes] = await Promise.all([
+  const [saved, setSaved] = useState(false);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [recent, setRecent] = useState<"loading" | "ok" | "failed">("loading");
+  const requestId = useRef(0);
+  const loadRecent = useCallback(async () => {
+    const id = ++requestId.current;
+    setRecent("loading");
+    try {
+      const res = await fetch("/api/sales/invoices?limit=10", { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (!Array.isArray(data.invoices)) throw new Error();
+      if (id === requestId.current) {
+        setInvoices(data.invoices);
+        setRecent("ok");
+      }
+    } catch {
+      if (id === requestId.current) setRecent("failed");
+    }
+  }, []);
+  const loadCatalog = useCallback(async () => {
+    const [productsRes, customersRes, warehousesRes] = await Promise.all([
       fetch("/api/products"),
-      fetch("/api/sales/invoices?limit=10"),
+
       fetch("/api/customers"),
       fetch("/api/warehouses"),
     ]);
+    if (!productsRes.ok || !customersRes.ok || !warehousesRes.ok) throw new Error();
     const productsData = await productsRes.json();
-    const invoicesData = await invoicesRes.json();
+
     const customersData = await customersRes.json();
     const warehousesData = await warehousesRes.json();
     const nextProducts: Product[] = productsData.products ?? [];
     setProducts(nextProducts);
-    setInvoices(invoicesData.invoices ?? []);
+
     setCustomers(customersData.customers ?? []);
     setWarehouses(warehousesData.warehouses ?? []);
     setItems((rows) =>
@@ -54,6 +75,16 @@ export default function SalesPage() {
       ),
     );
   }, []);
+
+  const load = useCallback(async () => {
+    await Promise.all([
+      loadRecent(),
+      loadCatalog().then(
+        () => setCatalogFailed(false),
+        () => setCatalogFailed(true),
+      ),
+    ]);
+  }, [loadRecent, loadCatalog]);
 
   useEffect(() => {
     const timeout = setTimeout(load, 0);
@@ -95,6 +126,7 @@ export default function SalesPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting) return;
+    setSaved(false);
     if (!customerId && !customerName.trim()) {
       setError("Nhập tên khách hàng trước khi lập hoá đơn.");
       return;
@@ -132,6 +164,7 @@ export default function SalesPage() {
       return;
     }
 
+    setSaved(true);
     setCustomerId("");
     setCustomerName("");
     setNote("");
@@ -148,9 +181,22 @@ export default function SalesPage() {
         <p className="mt-1 text-sm text-zinc-400">Tạo hoá đơn bán hàng — tự động trừ tồn kho và ghi nhận doanh thu.</p>
       </div>
 
+      {saved && (
+        <p role="status" className="text-sm text-emerald-400">
+          Đã lưu hoá đơn.
+        </p>
+      )}
+      {catalogFailed && (
+        <p role="alert">
+          Không tải được dữ liệu bán hàng.{" "}
+          <button type="button" onClick={load} className="underline">
+            Tải lại dữ liệu
+          </button>
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <fieldset
-          disabled={submitting}
+          disabled={submitting || catalogFailed}
           className="min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 lg:col-span-2"
         >
           <h3 className="mb-4 text-sm font-semibold text-zinc-200">Tạo hoá đơn</h3>
@@ -287,7 +333,11 @@ export default function SalesPage() {
                 mau: "bao_gia",
                 customerId: customerId || undefined,
                 customerName: customerId ? undefined : customerName,
-                items: items.map((row) => ({ productId: row.productId, quantity: Number(row.quantity) })),
+                items: items.map((row) => ({
+                  productId: row.productId,
+                  quantity: Number(row.quantity),
+                  expectedUnitPrice: priceOf(row.productId),
+                })),
               })}
             />
 
@@ -306,19 +356,29 @@ export default function SalesPage() {
             <h3 className="text-sm font-semibold text-zinc-200">Hoá đơn gần đây</h3>
           </div>
           <div className="flex flex-col gap-3 p-5">
-            {invoices.length === 0 && <p className="text-sm text-zinc-500">Chưa có hoá đơn nào.</p>}
-            {invoices.map((inv) => (
-              <div key={inv.id} className="flex items-center gap-3 rounded-xl bg-black/30 p-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-                  <TruckIcon className="h-4 w-4" />
+            {recent === "failed" && (
+              <p role="alert" className="text-sm text-amber-300">
+                Không tải được hoá đơn gần đây.{" "}
+                <button type="button" className="underline" onClick={loadRecent}>
+                  Thử lại
+                </button>
+              </p>
+            )}
+            {recent === "loading" && <p>Đang tải hoá đơn…</p>}
+            {recent === "ok" && invoices.length === 0 && <p className="text-sm text-zinc-500">Chưa có hoá đơn nào.</p>}
+            {recent === "ok" &&
+              invoices.map((inv) => (
+                <div key={inv.id} className="flex items-center gap-3 rounded-xl bg-black/30 p-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+                    <TruckIcon className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{inv.customerName}</p>
+                    <p className="text-xs text-zinc-500">{new Date(inv.createdAt).toLocaleString("vi-VN")}</p>
+                  </div>
+                  <p className="text-sm font-semibold text-emerald-400">{formatVnd(inv.total)}</p>
                 </div>
-                <div className="flex-1">
-                  <p className="text-sm font-medium">{inv.customerName}</p>
-                  <p className="text-xs text-zinc-500">{new Date(inv.createdAt).toLocaleString("vi-VN")}</p>
-                </div>
-                <p className="text-sm font-semibold text-emerald-400">{formatVnd(inv.total)}</p>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       </div>

@@ -44,11 +44,18 @@ export default function Topbar() {
     };
   }, [trang]);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
-    const res = await fetch("/api/auth/me");
-    if (!res.ok) return;
-    const data = await res.json();
-    setUser(data.user);
+    setLoadFailed(false);
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (!data?.user) throw new Error();
+      setUser(data.user);
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -62,7 +69,7 @@ export default function Topbar() {
   }
 
   const initial = user ? user.firstName.charAt(0).toUpperCase() : "?";
-  const fullName = user ? `${user.firstName} ${user.lastName}` : "Đang tải...";
+  const fullName = user ? `${user.firstName} ${user.lastName}` : loadFailed ? "Lỗi tải hồ sơ" : "Đang tải...";
 
   return (
     <>
@@ -146,6 +153,23 @@ export default function Topbar() {
         </div>
       </header>
 
+      {profileOpen && !user && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div role="dialog" aria-label="Hồ sơ của tôi" className="rounded-xl bg-zinc-950 p-6 text-sm text-white">
+            <p role="status">{loadFailed ? "Không tải được hồ sơ." : "Đang tải hồ sơ..."}</p>
+            <div className="mt-4 flex gap-4">
+              {loadFailed && (
+                <button type="button" onClick={load}>
+                  Tải lại hồ sơ
+                </button>
+              )}
+              <button type="button" onClick={() => setProfileOpen(false)}>
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {profileOpen && user && (
         <ProfileModal user={user} onClose={() => setProfileOpen(false)} onUpdated={(u) => setUser(u)} />
       )}

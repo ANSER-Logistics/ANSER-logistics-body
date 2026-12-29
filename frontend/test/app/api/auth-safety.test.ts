@@ -97,7 +97,11 @@ it("hai tab đổi cùng mật khẩu chỉ ghi và cấp phiên cho một tab",
   }));
   const results = await Promise.all(
     tabs.map(({ name, cookies, newPassword }) =>
-      sessions.run(cookies, () => profile(req({ currentPassword: "old-test-password", newPassword, firstName: name }))),
+      sessions.run(cookies, () =>
+        profile(
+          req({ currentPassword: "old-test-password", newPassword, firstName: name, expected: { firstName: "A" } }),
+        ),
+      ),
     ),
   );
   expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -142,9 +146,39 @@ it.each(["a".repeat(73), "ế".repeat(25)])("từ chối mật khẩu dài trên
 it("body hồ sơ sai không thay đổi mật khẩu", async () => {
   const { u } = await login("staff");
   expect(
-    (await profile(req({ currentPassword: "old-test-password", newPassword: "new-test-password", firstName: " " })))
-      .status,
+    (
+      await profile(
+        req({
+          currentPassword: "old-test-password",
+          newPassword: "new-test-password",
+          firstName: " ",
+          expected: { firstName: "A" },
+        }),
+      )
+    ).status,
   ).toBe(400);
   expect(await bcrypt.compare("old-test-password", (await findUserById(u.id))!.passwordHash)).toBe(true);
 });
 it.todo("BUG: logout thu hồi token đã sao chép ở server khi migration phiên được điều phối");
+
+import { profileDelta } from "@/lib/profileDelta";
+it("sửa điện thoại từ tab cũ giữ tên mới và không thể ghi đè cùng trường", async () => {
+  const { u } = await login("staff");
+  const edit = (changes: Partial<Pick<typeof u, "firstName" | "lastName" | "phone">>) =>
+    profile(req(profileDelta(u, { ...u, ...changes })));
+  expect((await edit({ firstName: "Lan" })).status).toBe(200);
+  expect((await edit({ phone: "0900000001" })).status).toBe(200);
+  expect((await edit({ firstName: "Mai", lastName: "Mới" })).status).toBe(409);
+  expect((await edit({ phone: "0900000002" })).status).toBe(409);
+  expect(await findUserById(u.id)).toMatchObject({ firstName: "Lan", lastName: "B", phone: "0900000001" });
+  expect((await profile(req({ phone: null, expected: { phone: "0900000001" } }))).status).toBe(200);
+  expect((await findUserById(u.id))?.phone).toBeNull();
+});
+it("từ chối thiếu dữ liệu đối chiếu và cho phép đổi cùng trường đúng một lần", async () => {
+  const { u } = await login("staff");
+  expect((await profile(req({ firstName: "Lan" }))).status).toBe(400);
+  const results = await Promise.all(
+    ["Lan", "Mai"].map((firstName) => profile(req({ firstName, expected: { firstName: u.firstName } }))),
+  );
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+});

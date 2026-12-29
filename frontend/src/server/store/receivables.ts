@@ -28,10 +28,17 @@ function cachNgay(a: string, b: string): number {
 const tongDaThu = sql<string>`coalesce(sum(${invoicePayments.amount}), 0)`;
 
 export async function listReceivables(bayGio = new Date()) {
+  return db.transaction((reader) => readReceivables(reader, bayGio), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readReceivables(reader: Pick<typeof db, "select">, bayGio: Date) {
   const homNay = ngayCuaVN(bayGio);
   // MỘT truy vấn, chỉ giữ hoá đơn còn nợ. Bản trước nạp mọi hoá đơn có hạn (kể cả đã trả hết) rồi đưa cả danh sách id
   // vào truy vấn thứ hai: quá 65.535 hoá đơn thì Postgres từ chối vì quá số tham số, trang Công nợ lỗi 500.
-  const hoaDon = await db
+  const hoaDon = await reader
     .select({ ...getTableColumns(salesInvoices), daThu: tongDaThu })
     .from(salesInvoices)
     .leftJoin(invoicePayments, eq(invoicePayments.invoiceId, salesInvoices.id))
@@ -68,12 +75,12 @@ export async function listReceivables(bayGio = new Date()) {
   };
 
   // Không biết đã thu hay chưa (bán thu tiền ngay cũng nằm đây): chỉ đếm, không cộng vào công nợ.
-  const [chuaHan] = await db
+  const [chuaHan] = await reader
     .select({ count: sql<number>`count(*)::integer` })
     .from(salesInvoices)
     .where(isNull(salesInvoices.dueDate));
 
-  const [dauKy] = await db
+  const [dauKy] = await reader
     .select({
       amount: sql<string | null>`sum(${customers.openingDebt})`,
       count: sql<number>`count(${customers.openingDebt})::integer`,
@@ -201,16 +208,21 @@ export async function addPayment(input: {
   });
 }
 
+export class DueDateConflictError extends Error {}
 export class InvalidDueDateError extends Error {}
 
-export async function setDueDate(invoiceId: string, han: Date | null) {
+export async function setDueDate(invoiceId: string, han: Date | null, expectedDueDate: string | null) {
   return db.transaction(async (tx) => {
     const [invoice] = await tx
-      .select({ createdAt: salesInvoices.createdAt })
+      .select({ createdAt: salesInvoices.createdAt, dueDate: salesInvoices.dueDate })
       .from(salesInvoices)
       .where(eq(salesInvoices.id, invoiceId))
       .for("update");
     if (!invoice) throw new InvoiceNotFoundError("Không tìm thấy hoá đơn.");
+    // Đối chiếu sau khi khoá dòng để thấy cả thay đổi vừa được giao dịch khác ghi.
+    if ((invoice.dueDate ? ngayCuaVN(invoice.dueDate) : null) !== expectedDueDate) {
+      throw new DueDateConflictError("Hạn thanh toán đã thay đổi. Hãy mở lại hoá đơn để kiểm tra trước khi lưu.");
+    }
     if (han && ngayCuaVN(han) < ngayCuaVN(invoice.createdAt)) {
       throw new InvalidDueDateError("Hạn thanh toán không được trước ngày lập hoá đơn.");
     }

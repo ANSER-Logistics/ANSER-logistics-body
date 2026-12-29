@@ -1,3 +1,4 @@
+import { sumStockQuantity } from "@/lib/stockQuantity";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/server/db/client";
 import { categories, inventoryTransactions, products, salesInvoiceItems, salesInvoices } from "@/server/db/schema";
@@ -15,15 +16,19 @@ const WEEKDAY_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 // doanh thu cũ khỏi báo cáo, và chuyển kho sản phẩm kéo theo doanh thu cũ sang kho
 // mới — cả hai đều sai vì join vào trạng thái HIỆN TẠI của sản phẩm.
 
-async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date) {
+async function computeRevenueMetrics(
+  warehouseIds: string[],
+  sevenDaysAgo: Date,
+  reader: Pick<typeof db, "select"> = db,
+) {
   const scopedIds = invoiceIdsInWarehouses(warehouseIds);
 
-  const [{ totalRevenue }] = await db
+  const [{ totalRevenue }] = await reader
     .select({ totalRevenue: sql<number>`coalesce(sum(${salesInvoices.total}), 0)`.mapWith(Number) })
     .from(salesInvoices)
     .where(inArray(salesInvoices.id, scopedIds));
 
-  const recentInvoiceTotals = await db
+  const recentInvoiceTotals = await reader
     .select({ total: salesInvoices.total, createdAt: salesInvoices.createdAt })
     .from(salesInvoices)
     .where(and(gte(salesInvoices.createdAt, sevenDaysAgo), inArray(salesInvoices.id, scopedIds)));
@@ -34,17 +39,24 @@ async function computeRevenueMetrics(warehouseIds: string[], sevenDaysAgo: Date)
 }
 
 export async function getReportSummary() {
+  return db.transaction((reader) => readSummary(reader), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+}
+
+async function readSummary(reader: Pick<typeof db, "select">) {
   // Báo cáo luôn tổng hợp toàn bộ kho — lọc theo kho là tính năng riêng của trang Quản lý kho.
-  const allWarehouses = await listWarehouses();
+  const allWarehouses = await listWarehouses(reader);
   const warehouseIds = allWarehouses.map((w) => w.id);
 
-  const allProducts = await listProducts({ warehouseIds });
+  const allProducts = await listProducts({ warehouseIds }, reader);
   const totalProducts = allProducts.length;
   const totalStockValue = allProducts.reduce((sum, p) => sum + p.stock * p.price, 0);
 
   const sevenDaysAgo = vnStartOfDay(new Date(Date.now() - 6 * DAY_MS));
 
-  const recentTx = await db
+  const recentTx = await reader
     .select({
       type: inventoryTransactions.type,
       quantity: inventoryTransactions.quantity,
@@ -62,22 +74,34 @@ export async function getReportSummary() {
     const dayTx = recentTx.filter((t) => t.createdAt >= day && t.createdAt < nextDay);
     dailyFlow.push({
       label: WEEKDAY_LABELS[vnWeekday(day)],
-      a: dayTx.filter((t) => t.type === "import").reduce((s, t) => s + t.quantity, 0),
-      b: dayTx.filter((t) => t.type === "export").reduce((s, t) => s + Math.abs(t.quantity), 0),
+      a: sumStockQuantity(dayTx.filter((t) => t.type === "import").map((t) => t.quantity)),
+      b: sumStockQuantity(dayTx.filter((t) => t.type === "export").map((t) => Math.abs(t.quantity))),
     });
   }
 
-  const categoryList = await listCategories();
-  const maxCategoryStock = Math.max(
-    1,
-    ...categoryList.map((cat) => allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0)),
-  );
-  const stockByCategory = categoryList.map((cat) => {
-    const stock = allProducts.filter((p) => p.categoryId === cat.id).reduce((s, p) => s + p.stock, 0);
-    return { label: cat.name, pct: Math.round((stock / maxCategoryStock) * 100) };
-  });
+  const categoryList = await listCategories(reader);
+  // Tên nhóm mặc định cũng có thể là tên một danh mục thật.
+  const names = new Set(categoryList.map((cat) => cat.name));
+  const fallback = "Không rõ danh mục";
+  let unknownLabel = fallback;
+  for (let i = 1; names.has(unknownLabel); i++) {
+    unknownLabel = i === 1 ? fallback + " (tự động)" : fallback + " (tự động " + i + ")";
+  }
 
-  const recentImportsRaw = await db
+  const stockTotals = new Map<string | null, number>();
+  for (const product of allProducts) {
+    const id = product.categoryId ?? null;
+    stockTotals.set(id, (stockTotals.get(id) ?? 0) + product.stock);
+  }
+  const groups = categoryList.map((cat) => ({ label: cat.name, stock: stockTotals.get(cat.id) ?? 0 }));
+  if (stockTotals.has(null)) groups.push({ label: unknownLabel, stock: stockTotals.get(null) ?? 0 });
+  const maxCategoryStock = Math.max(1, ...groups.map((group) => group.stock));
+  const stockByCategory = groups.map(({ label, stock }) => ({
+    label,
+    pct: Math.round((stock / maxCategoryStock) * 100),
+  }));
+
+  const recentImportsRaw = await reader
     .select({
       counterparty: inventoryTransactions.counterparty,
       quantity: inventoryTransactions.quantity,
@@ -93,18 +117,19 @@ export async function getReportSummary() {
   const recentImports = recentImportsRaw.map((row) => ({
     supplier: row.counterparty || row.productName,
     quantity: row.quantity,
-    date: row.createdAt.toLocaleDateString("vi-VN"),
+    date: vnDisplayDate(row.createdAt),
   }));
 
   const lowStockCount = allProducts.filter((p) => p.stock < 20).length;
 
-  const alerts = await evaluateAlerts(warehouseIds);
+  const alerts = await evaluateAlerts(warehouseIds, reader);
 
   // --- Doanh thu (revenue) ---
 
   const { totalRevenue, revenue7Days, invoiceCount7Days, recentInvoiceTotals } = await computeRevenueMetrics(
     warehouseIds,
     sevenDaysAgo,
+    reader,
   );
 
   const dailyRevenue: { label: string; a: number }[] = [];
@@ -124,7 +149,7 @@ export async function getReportSummary() {
   // thuộc danh mục nào — INNER JOIN trước đây loại thẳng dòng đó khỏi mọi tổng hợp.
   // Nhóm "Không rõ danh mục" (category = null) gồm CẢ sản phẩm đã xoá LẪN sản phẩm
   // còn nhưng chưa gán danh mục — khác 0 không có nghĩa là đã có sản phẩm bị xoá.
-  const revenueByCategoryRaw = await db
+  const revenueByCategoryRaw = await reader
     .select({
       category: categories.name,
       revenue: sql<number>`coalesce(sum(${salesInvoiceItems.lineTotal}), 0)`.mapWith(Number),
@@ -144,17 +169,17 @@ export async function getReportSummary() {
   const uncategorizedRevenue = revenueByCategoryRaw.find((r) => r.category === null)?.revenue ?? 0;
   if (uncategorizedRevenue > 0) {
     revenueByCategory.push({
-      label: "Không rõ danh mục",
+      label: unknownLabel,
       pct: Math.round((uncategorizedRevenue / maxCategoryRevenue) * 100),
       revenue: uncategorizedRevenue,
     });
   }
 
-  const recentInvoiceRows = await listInvoices({ limit: 5, warehouseIds });
+  const recentInvoiceRows = await listInvoices({ limit: 5, warehouseIds }, reader);
   const recentInvoices = recentInvoiceRows.map((inv) => ({
     customerName: inv.customerName,
     total: inv.total,
-    date: inv.createdAt.toLocaleDateString("vi-VN"),
+    date: vnDisplayDate(inv.createdAt),
   }));
 
   // --- So sánh theo kho (hiện khi doanh nghiệp có nhiều hơn 1 kho) ---
@@ -162,8 +187,8 @@ export async function getReportSummary() {
   const byWarehouse = await Promise.all(
     warehouseIds.map(async (warehouseId) => {
       const warehouseName = allWarehouses.find((w) => w.id === warehouseId)?.name ?? "?";
-      const warehouseProducts = await listProducts({ warehouseIds: [warehouseId] });
-      const metrics = await computeRevenueMetrics([warehouseId], sevenDaysAgo);
+      const warehouseProducts = await listProducts({ warehouseIds: [warehouseId] }, reader);
+      const metrics = await computeRevenueMetrics([warehouseId], sevenDaysAgo, reader);
       return {
         warehouseId,
         warehouseName,

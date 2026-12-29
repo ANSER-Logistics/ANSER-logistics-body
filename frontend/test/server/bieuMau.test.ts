@@ -50,7 +50,7 @@ describe("dữ liệu biểu mẫu lấy từ database", () => {
     const kq = await duLieuBieuMau({
       mau: "bao_gia",
       customerId: khach.id,
-      items: [{ productId: dau.id, quantity: 2.5 }],
+      items: [{ productId: dau.id, expectedUnitPrice: 1500, quantity: 2.5 }],
     });
     expect(kq.dong).toEqual([{ ten: "Dầu mẫu", don_vi: "Lít", so_luong: 2.5, don_gia: 1500, thanh_tien: 3750 }]);
     expect(kq.doi_tac).toMatchObject({ ten: "Công ty Mẫu", ma_so_thue: "0990002918" });
@@ -58,7 +58,7 @@ describe("dữ liệu biểu mẫu lấy từ database", () => {
     const vangLai = await duLieuBieuMau({
       mau: "bao_gia",
       customerName: " Anh Ba ",
-      items: [{ productId: dau.id, quantity: 1 }],
+      items: [{ productId: dau.id, expectedUnitPrice: 1500, quantity: 1 }],
     });
     expect(vangLai.doi_tac).toEqual({ ten: "Anh Ba" });
   });
@@ -66,15 +66,24 @@ describe("dữ liệu biểu mẫu lấy từ database", () => {
   it("từ chối yêu cầu hỏng", async () => {
     const { dau } = await gieo();
     const KHONG_CO = "00000000-0000-0000-0000-000000000000";
-    for (const items of [[], [{ productId: dau.id, quantity: 0 }], [{ productId: "x", quantity: 1 }], [null]]) {
+    for (const items of [
+      [],
+      [{ productId: dau.id, expectedUnitPrice: 1500, quantity: 0 }],
+      [{ productId: "x", quantity: 1 }],
+      [null],
+    ]) {
       await expect(duLieuBieuMau({ mau: "bao_gia", items: items as never })).rejects.toThrow(YeuCauKhongHopLe);
     }
     await expect(
-      duLieuBieuMau({ mau: "bao_gia", customerId: "x", items: [{ productId: dau.id, quantity: 1 }] }),
+      duLieuBieuMau({
+        mau: "bao_gia",
+        customerId: "x",
+        items: [{ productId: dau.id, expectedUnitPrice: 1500, quantity: 1 }],
+      }),
     ).rejects.toThrow("Khách hàng không hợp lệ");
-    await expect(duLieuBieuMau({ mau: "bao_gia", items: [{ productId: KHONG_CO, quantity: 1 }] })).rejects.toThrow(
-      "không còn trong danh mục",
-    );
+    await expect(
+      duLieuBieuMau({ mau: "bao_gia", items: [{ productId: KHONG_CO, expectedUnitPrice: 1500, quantity: 1 }] }),
+    ).rejects.toThrow("không còn trong danh mục");
     await expect(duLieuBieuMau({ mau: "de_nghi_thanh_toan", invoiceId: "x" })).rejects.toThrow("Hoá đơn không hợp lệ");
     await expect(duLieuBieuMau({ mau: "de_nghi_thanh_toan", invoiceId: KHONG_CO })).rejects.toThrow(
       "Không tìm thấy hoá đơn",

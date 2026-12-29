@@ -5,8 +5,8 @@ import { listProducts, LOW_STOCK_THRESHOLD } from "@/server/store/products";
 
 export type AutomationRule = typeof automationRules.$inferSelect;
 
-export async function listRules(warehouseIds?: string[]) {
-  return db
+export async function listRules(warehouseIds?: string[], reader: Pick<typeof db, "select"> = db) {
+  return reader
     .select()
     .from(automationRules)
     .where(
@@ -100,11 +100,16 @@ export type AutomationAlert = {
   thresholdQty: number;
 };
 
-export async function evaluateAlerts(warehouseIds?: string[]): Promise<AutomationAlert[]> {
-  const rules = (await listRules(warehouseIds)).filter((rule) => rule.enabled && rule.type === "low_stock_alert");
+export async function evaluateAlerts(
+  warehouseIds?: string[],
+  reader: Pick<typeof db, "select"> = db,
+): Promise<AutomationAlert[]> {
+  const rules = (await listRules(warehouseIds, reader)).filter(
+    (rule) => rule.enabled && rule.type === "low_stock_alert",
+  );
   if (rules.length === 0) return [];
 
-  const products = await listProducts({ warehouseIds });
+  const products = await listProducts({ warehouseIds }, reader);
   const alerts: AutomationAlert[] = [];
 
   for (const rule of rules) {

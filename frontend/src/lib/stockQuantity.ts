@@ -8,5 +8,10 @@ export function validStockQuantity(value: unknown, allowZero = false): boolean {
   return amount < 1e11 && (allowZero || amount > 0);
 }
 
+/** Cộng theo phần nghìn giống độ chính xác của cột quantity. */
+export function sumStockQuantity(values: number[]) {
+  return values.reduce((sum, value) => sum + Math.round(value * 1000), 0) / 1000;
+}
+
 export const openingStockError = "Tồn đầu phải từ 0 đến 99.999.999.999,999 và có tối đa 3 chữ số thập phân.";
 export const quantityError = "Số lượng phải lớn hơn 0, dưới 100 tỷ và có tối đa 3 chữ số thập phân.";

@@ -1,3 +1,4 @@
+import { salesLineTotal } from "@/lib/salesQuantity";
 import { and, eq, gte } from "drizzle-orm";
 import { congNgay, dauNgayVN, ngayCuaVN } from "@/lib/ngayVN";
 import { db } from "@/server/db/client";
@@ -72,7 +73,7 @@ export async function layBayNgay(bayGio = new Date()): Promise<NgayTongQuan[]> {
     if (p.unitCost === null) {
       d.phieuThieuGia += 1;
     } else {
-      d.tienNhap += Math.round(p.quantity * p.unitCost);
+      d.tienNhap += salesLineTotal(p.unitCost, p.quantity);
       d.phieuCoGia += 1;
     }
   }

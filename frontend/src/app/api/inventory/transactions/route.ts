@@ -7,6 +7,7 @@ import {
   createTransaction,
   InsufficientStockError,
   InvalidTransactionError,
+  WarehouseMismatchError,
   listTransactions,
   ProductNotFoundError,
   SupplierNotFoundError,
@@ -47,9 +48,12 @@ export async function POST(request: Request) {
   const { user, response } = await requireSessionUser();
   if (response) return response;
 
-  const { productId, type, quantity, unitCost, counterparty, note, supplierId } = await request
-    .json()
-    .catch(() => ({}));
+  const { productId, expectedWarehouseId, type, quantity, unitCost, counterparty, note, supplierId } =
+    (await request.json().catch(() => null)) ?? {};
+
+  if (typeof expectedWarehouseId !== "string" || !expectedWarehouseId.trim()) {
+    return NextResponse.json({ message: "Hãy chọn kho và sản phẩm trước khi lập phiếu." }, { status: 400 });
+  }
 
   if (!productId || (type !== "import" && type !== "export")) {
     return NextResponse.json({ message: "Thiếu sản phẩm hoặc loại phiếu không hợp lệ." }, { status: 400 });
@@ -62,18 +66,18 @@ export async function POST(request: Request) {
   // Bỏ trống đơn giá = CHƯA BIẾT giá vốn, không phải 0. Chuỗi rỗng từ form phải
   // ra `null`, chứ Number("") = 0 sẽ ghi nhận "hàng không tốn đồng nào" và đẩy
   // lãi gộp lên 100%.
-  let unitCostNum: number | null = null;
-  if (unitCost !== undefined && unitCost !== null && String(unitCost).trim() !== "") {
-    unitCostNum = Number(unitCost);
-    if (!Number.isFinite(unitCostNum) || unitCostNum < 0) {
-      return NextResponse.json({ message: "Đơn giá phải là số không âm." }, { status: 400 });
-    }
-  }
+  const rawCost = typeof unitCost === "string" ? unitCost.trim() : unitCost;
+  const unitCostNum = rawCost == null || rawCost === ""
+    ? null
+    : typeof rawCost === "number" || (typeof rawCost === "string" && /^\d+$/.test(rawCost))
+      ? Number(rawCost)
+      : NaN;
 
   try {
     const transaction = await createTransaction({
       productId,
       type,
+      expectedWarehouseId,
       quantity: quantityNum,
       unitCost: unitCostNum,
       counterparty,
@@ -84,7 +88,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ transaction }, { status: 201 });
   } catch (error) {
-    if (error instanceof InsufficientStockError) {
+    if (error instanceof WarehouseMismatchError || error instanceof InsufficientStockError) {
       return NextResponse.json({ message: error.message }, { status: 409 });
     }
     if (error instanceof ProductNotFoundError || error instanceof SupplierNotFoundError) {

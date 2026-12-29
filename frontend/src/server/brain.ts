@@ -1,3 +1,5 @@
+import { createHash, createHmac, randomBytes } from "node:crypto";
+
 // Client gọi ANSER Brain (service AI Python, repo AI_ANSER).
 //
 // KHÁC HẲN `n8n.ts` — ở đó lỗi chỉ log rồi bỏ qua, vì n8n chết không được làm
@@ -143,6 +145,81 @@ function brainUrl(path: string): string {
   return `${base.replace(/\/$/, "")}${path}`;
 }
 
+const HMAC_VERSION = "ANSER-HMAC-V1";
+
+export type BrainHmacSignInput = {
+  keyId: string;
+  timestamp: string;
+  nonce: string;
+  method: string;
+  path: string;
+  rawQuery?: string;
+  body: Buffer;
+};
+
+/**
+ * Chuỗi chuẩn 8 dòng nối bằng `\n` (không có `\n` cuối) theo giao thức
+ * `ANSER-HMAC-V1` (Body#38, Brain#193/#252).
+ */
+export function chuoiCanKyBrain({
+  keyId,
+  timestamp,
+  nonce,
+  method,
+  path,
+  rawQuery = "",
+  body,
+}: BrainHmacSignInput): string {
+  const bodyHash = createHash("sha256").update(body).digest("hex");
+  return [HMAC_VERSION, keyId, timestamp, nonce, method.toUpperCase(), path, rawQuery, bodyHash].join("\n");
+}
+
+/**
+ * Tính chữ ký HMAC-SHA256 hex thường (không kèm tiền tố `v1=`).
+ * Khoá dùng nguyên văn như chuỗi UTF-8, KHÔNG giải mã hex.
+ */
+export function kyHmacBrain(secret: string, input: BrainHmacSignInput): string {
+  const canonical = chuoiCanKyBrain(input);
+  return createHmac("sha256", Buffer.from(secret, "utf8")).update(canonical, "utf8").digest("hex");
+}
+
+/**
+ * Sinh 4 header HMAC-SHA256 cho một lần gọi tới Brain.
+ *
+ * - Khi chưa đặt `BRAIN_HMAC_KEY` (giai đoạn chuyển tiếp): trả `{}` để không đổi hành vi.
+ * - Phải gọi lại CHO TỪNG LẦN GỬI (kể cả thử lại/poll) để có `X-Timestamp` và `X-Nonce` mới.
+ * - `BRAIN_HMAC_KEY` chỉ nằm trên server, không bao giờ đặt tiền tố `NEXT_PUBLIC_`.
+ */
+export function chuKyBrain(
+  method: string,
+  url: string,
+  body: Buffer,
+  opts: { nowMs?: number; nonce?: string } = {},
+): Record<string, string> {
+  // `trim()` như `nap_khoa()` bên Brain (`strip()`): khoá dán dính dấu cách/xuống dòng vẫn ký đúng.
+  const secret = process.env.BRAIN_HMAC_KEY?.trim();
+  if (!secret) return {};
+  const keyId = process.env.BRAIN_HMAC_KEY_ID?.trim() || "body";
+  const parsed = new URL(url);
+  const timestamp = String(Math.floor((opts.nowMs ?? Date.now()) / 1000));
+  const nonce = opts.nonce ?? randomBytes(16).toString("hex");
+  const sig = kyHmacBrain(secret, {
+    keyId,
+    timestamp,
+    nonce,
+    method,
+    path: parsed.pathname,
+    rawQuery: parsed.search.slice(1),
+    body,
+  });
+  return {
+    "X-Key-Id": keyId,
+    "X-Timestamp": timestamp,
+    "X-Nonce": nonce,
+    "X-Signature": `v1=${sig}`,
+  };
+}
+
 function authHeaders(identity?: BrainIdentity): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const token = process.env.BRAIN_API_TOKEN;
@@ -178,13 +255,17 @@ async function callBrain<T>(
   init: { method: "GET" | "POST" | "DELETE"; body?: unknown; identity?: BrainIdentity },
 ): Promise<T> {
   const url = brainUrl(path);
+  // Tuần tự hoá thân ĐÚNG MỘT LẦN để chữ ký HMAC khớp từng byte với nội dung gửi đi.
+  const bodyStr = init.body === undefined ? undefined : JSON.stringify(init.body);
   let response: Response;
 
   try {
+    // Ký TRONG `try`: BRAIN_URL sai làm `new URL` ném, phải ra `unreachable` như khi fetch ném.
+    const hmac = chuKyBrain(init.method, url, Buffer.from(bodyStr ?? "", "utf8"));
     response = await fetch(url, {
       method: init.method,
-      headers: authHeaders(init.identity),
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: { ...authHeaders(init.identity), ...hmac },
+      body: bodyStr,
       signal: AbortSignal.timeout(timeoutMs(op)),
       cache: "no-store",
     });
@@ -497,10 +578,21 @@ async function uploadToBrain<T>(path: string, form: FormData, op: "upload" | "vi
 
   let response: Response;
   try {
+    // Khi bật HMAC, dựng sẵn byte + boundary của multipart một lần bằng `Response` để
+    // ký trên đúng các byte gửi đi (tránh `fetch` tự sinh boundary khác lúc gửi).
+    // Nằm TRONG `try` như ở `callBrain`: lỗi đọc form hay dựng URL cũng thành `BrainError`.
+    let body: FormData | ArrayBuffer = form;
+    if (process.env.BRAIN_HMAC_KEY?.trim()) {
+      const probe = new Response(form);
+      headers["Content-Type"] = probe.headers.get("content-type")!;
+      const raw = await probe.arrayBuffer();
+      Object.assign(headers, chuKyBrain("POST", url, Buffer.from(raw)));
+      body = raw;
+    }
     response = await fetch(url, {
       method: "POST",
       headers,
-      body: form,
+      body,
       signal: AbortSignal.timeout(timeoutMs(op)),
       cache: "no-store",
     });

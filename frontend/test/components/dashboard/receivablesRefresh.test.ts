@@ -62,6 +62,7 @@ function render(Component: () => unknown) {
 }
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/dashboard/receivables" }));
+import Panel from "@/components/dashboard/ReceivablesPanel";
 import Pay from "@/components/dashboard/ThanhToanHoaDon";
 import Detail from "@/components/dashboard/ChiTietHoaDon";
 import Topbar from "@/components/dashboard/Topbar";
@@ -107,6 +108,48 @@ it("sau khi thu, ẩn form cũ nếu tải lỗi và cho đọc lại mà không
   expect(changed).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+
+import RetryProfile from "@/components/dashboard/ProfileModal";
+const retryUser = { firstName: "Lan", lastName: "Trần", phone: null, email: "lan@example.test" };
+it.each(["503", "offline"])("mở lại hồ sơ sau lỗi %s", async (kind) => {
+  const read = vi.fn();
+  if (kind === "503") read.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  else read.mockRejectedValueOnce(new Error("offline"));
+  read.mockResolvedValueOnce(Response.json({ user: retryUser }));
+  vi.stubGlobal("fetch", (url: string) =>
+    url.includes("chiDem") ? Promise.resolve(Response.json({ summary: {} })) : read(),
+  );
+  const top = await mount(Topbar);
+  find(top, (e) => e.type === "button" && !!e.props.onClick).props.onClick();
+  find(render(Topbar), (e) => e.props.children === "Hồ sơ của tôi").props.onClick();
+  await find(render(Topbar), (e) => e.props.children === "Tải lại hồ sơ").props.onClick();
+  expect(find(render(Topbar), (e) => e.type === RetryProfile).props.user).toEqual(retryUser);
+});
+it.each(["Lưu thông tin", "Đổi mật khẩu"])("mất kết nối khi %s vẫn cho thử lại", async (label) => {
+  const saved = vi.fn();
+  const show = () => render(() => RetryProfile({ user: retryUser, onUpdated: saved, onClose: vi.fn() }));
+  const btn = () => find(show(), (e) => e.type === "button" && e.props.children === label);
+  const fields: Element[] = [];
+  find(show(), (e) => {
+    if (e.props.type === "password") fields.push(e);
+    return fields.length === 3;
+  });
+  fields.forEach((input, i) => input.props.onChange({ target: { value: i ? "new-test" : "old-test" } }));
+  find(show(), (e) => e.props.value === "Lan").props.onChange({ target: { value: "Mai" } });
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ user: retryUser }));
+  vi.stubGlobal("fetch", send);
+  await btn().props.onClick();
+  expect(btn().props.disabled).toBe(false);
+  expect(JSON.stringify(show())).toContain("Mất kết nối");
+  expect(saved).not.toHaveBeenCalled();
+  await btn().props.onClick();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[0][1].body).toBe(send.mock.calls[1][1].body);
+  expect(JSON.stringify(show())).not.toContain("Mất kết nối");
+});
 const count = (n: number) => Response.json({ summary: { overdue: { count: n } } });
 const bell = () => find(render(Topbar), (e) => e.props.href === "/dashboard/receivables").props.title;
 it.each([503, 200])("không giữ số quá hạn cũ khi tải lại trả %i", async (status) => {
@@ -139,4 +182,88 @@ it("bỏ qua phản hồi chuông cũ đến sau khi đổi hạn", async () => 
   resolve(count(1));
   await vi.advanceTimersByTimeAsync(1);
   expect(bell()).toContain("2 hoá đơn");
+});
+
+function table(amount: number) {
+  const all = { count: amount ? 1 : 0, amount };
+  return Response.json({
+    summary: { all, overdue: all, dueSoon: all },
+    openingDebt: { count: 0 },
+    noDueDate: { count: 0 },
+    items: amount
+      ? [
+          {
+            invoiceId: "a",
+            customerName: "Lan",
+            createdAt: "2026-03-03T17:05Z",
+            dueDate: "2026-03-10",
+            total: 100000,
+            paid: 100000 - amount,
+            remaining: amount,
+            daysLeft: 1,
+          },
+        ]
+      : [],
+  });
+}
+it.each(["ok", "503", "network"])("bảng đã thu đủ bỏ qua phản hồi cũ %s", async (kind) => {
+  let resolve!: (r: Response) => void;
+  let reject!: (error: Error) => void;
+  const old = new Promise<Response>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValueOnce(table(100000)).mockReturnValueOnce(old).mockResolvedValueOnce(table(0)),
+  );
+  const initial = await mount(Panel);
+  find(initial, (e) => e.props.children === "Thu tiền").props.onClick();
+  const reload = find(render(Panel), (e) => e.type === Detail).props.khiDoi;
+  const first = reload();
+  await reload();
+  if (kind === "network") reject(new Error("Mất mạng"));
+  else resolve(kind === "503" ? Response.json({ message: "Lỗi cũ" }, { status: 503 }) : table(60000));
+  await first;
+  expect(JSON.stringify(render(Panel))).toContain("Không có hoá đơn có hạn nào còn nợ");
+});
+it("ngày bán lúc 00h05 ngày 4/3 theo giờ Việt Nam", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(table(100000)));
+  const initial = await mount(Panel);
+  expect(find(initial, (e) => e.type === "td" && e.props.children === "4/3/2026")).toBeDefined();
+});
+
+const draftUser = { firstName: "Minh", lastName: "Trần", phone: null, email: "minh@example.test" };
+function draftForm() {
+  return render(() => RetryProfile({ user: draftUser, onUpdated: vi.fn(), onClose: vi.fn() }));
+}
+it("khoá tên khi lưu và bỏ thông báo đã lưu khi sửa tiếp", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ user: draftUser }));
+  const name = () => find(draftForm(), (e) => e.props.value === "Minh");
+  const request = find(draftForm(), (e) => e.props.children === "Lưu thông tin").props.onClick();
+  expect(name().props.disabled).toBe(true);
+  await request;
+  expect(name().props.disabled).toBe(false);
+  expect(JSON.stringify(draftForm())).toContain("Đã lưu.");
+  name().props.onChange({ target: { value: "Mai" } });
+  expect(JSON.stringify(draftForm())).not.toContain("Đã lưu.");
+});
+it("chỉ khoá ba ô mật khẩu trong lúc chờ", async () => {
+  vi.stubGlobal("fetch", async () => Response.json({ user: draftUser }));
+  function passwords() {
+    const fields: Element[] = [];
+    find(draftForm(), (e) => {
+      if (e.props.type === "password") fields.push(e);
+      return fields.length === 3;
+    });
+    return fields;
+  }
+  passwords().forEach((input, i) => input.props.onChange({ target: { value: i ? "new-test" : "old-test" } }));
+  const request = find(draftForm(), (e) => e.type === "button" && e.props.children === "Đổi mật khẩu").props.onClick();
+  expect(passwords().every((e) => e.props.disabled)).toBe(true);
+  await request;
+  expect(passwords().every((e) => !e.props.disabled && e.props.value === "")).toBe(true);
+  expect(JSON.stringify(draftForm())).toContain("Đã đổi mật khẩu.");
+  passwords()[0].props.onChange({ target: { value: "next-test" } });
+  expect(JSON.stringify(draftForm())).not.toContain("Đã đổi mật khẩu.");
 });
