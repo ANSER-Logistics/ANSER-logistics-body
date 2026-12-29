@@ -23,7 +23,7 @@ export async function listCustomers(search?: string) {
       note: customers.note,
       createdAt: customers.createdAt,
       invoiceCount: sql<number>`count(${salesInvoices.id})::integer`,
-      totalSpent: sql<number>`coalesce(sum(${salesInvoices.total}), 0)::integer`,
+      totalSpent: sql<number>`coalesce(sum(${salesInvoices.total}), 0)`.mapWith(Number),
       lastOrderAt: sql<Date | null>`max(${salesInvoices.createdAt})`,
     })
     .from(customers)
